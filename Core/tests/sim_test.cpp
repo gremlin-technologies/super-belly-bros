@@ -87,7 +87,7 @@ TEST(Sim, EachStickMovesItsOwnWrestler) {
 TEST(Sim, WalksUpToWalkSpeedInEveryDirection) {
     const SimTuning tuning = OpenGround();
     for (const SimInput stick : {Stick(127, 0), Stick(0, -127), Stick(127, 127), Stick(-128, 90)}) {
-        SimState state = StartState();
+        SimState state = RedAlone();
         for (int i = 0; i < 300; ++i) {
             state = Step(state, {stick, {}}, tuning);
             CHECK(Length(state.wrestlers[0].velocity) <= tuning.walk_speed + Fixed::FromRaw(2));
@@ -98,7 +98,7 @@ TEST(Sim, WalksUpToWalkSpeedInEveryDirection) {
 
 TEST(Sim, HalfAStickIsHalfTheSpeed) {
     const SimTuning tuning = OpenGround();
-    SimState state = StartState();
+    SimState state = RedAlone();
     for (int i = 0; i < 300; ++i) {
         state = Step(state, {Stick(64, 0), {}}, tuning);
     }

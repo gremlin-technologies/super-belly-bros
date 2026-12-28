@@ -33,10 +33,13 @@ Vec2 StickDirection(const SimInput& input) {
     return Length(stick) > one ? Normalized(stick) : stick;
 }
 
-std::uint32_t ToTicks(Fixed seconds) {
-    const Fixed ticks = seconds * kTicksPerSecondFixed + Fixed::FromRatio(1, 2);
-    return ticks.Raw() <= 0 ? 0U : static_cast<std::uint32_t>(ticks.Raw() / Fixed::kOneRaw);
+// The nearest whole number, or 0 for anything negative.
+std::uint32_t ToCount(Fixed value) {
+    const Fixed up = value + Fixed::FromRatio(1, 2);
+    return up.Raw() <= 0 ? 0U : static_cast<std::uint32_t>(up.Raw() / Fixed::kOneRaw);
 }
+
+std::uint32_t ToTicks(Fixed seconds) { return ToCount(seconds * kTicksPerSecondFixed); }
 
 // Pulls the velocity toward the wanted one, as feet on sand would.
 void Walk(Wrestler& wrestler, Vec2 wanted, const SimTuning& tuning) {
@@ -80,6 +83,7 @@ struct Report {
 void Act(SimState& state, std::size_t player, const SimInput& input, const SimTuning& tuning,
          const Report& report) {
     Wrestler& wrestler = state.wrestlers[player];
+    wrestler.wobble = Max(wrestler.wobble - tuning.wobble_fade / kTicksPerSecondFixed, Fixed());
     if (wrestler.launch > 0) {
         if (++wrestler.launch <= ToTicks(tuning.launch_time)) {
             Skid(wrestler, tuning.launch_drag);
@@ -130,6 +134,82 @@ void StayInRing(Wrestler& wrestler, const SimTuning& tuning) {
     }
 }
 
+// The way from the left wrestler to the right one. When their middles almost touch, that
+// line is too short to give a direction, so it takes the way they move instead.
+Vec2 HitLine(const Wrestler& left, const Wrestler& right) {
+    const Vec2 between = right.position - left.position;
+    if (Length(between) >= Fixed::FromRatio(1, 100)) {
+        return Normalized(between);
+    }
+    const Vec2 closing = left.velocity - right.velocity;
+    return Length(closing) >= Fixed::FromRatio(1, 10) ? Normalized(closing) : Vec2{Fixed::FromInt(1), Fixed()};
+}
+
+// The bounce. It treats both wrestlers the same way, so swapping them swaps the result.
+void Bump(SimState& state, const SimTuning& tuning, const Report& report) {
+    const Fixed one = Fixed::FromInt(1);
+    std::array<Wrestler, kPlayerCount>& both = state.wrestlers;
+    const Fixed overlap = tuning.belly_radius * Fixed::FromInt(2) - Length(both[1].position - both[0].position);
+    if (overlap <= Fixed()) {
+        return;
+    }
+    const Vec2 line = HitLine(both[0], both[1]);
+    // The way to the other one, for each.
+    const std::array<Vec2, kPlayerCount> ahead = {line, -line};
+    std::array<Fixed, kPlayerCount> toward;
+    for (std::size_t i = 0; i < kPlayerCount; ++i) {
+        both[i].position -= ahead[i] * (overlap / Fixed::FromInt(2));
+        toward[i] = Dot(both[i].velocity, ahead[i]);
+    }
+    const Fixed closing = toward[0] + toward[1];
+    if (closing <= Fixed()) {
+        return;
+    }
+    if (closing < tuning.hit_speed) {
+        // Belly to belly, they go on together at the speed between theirs.
+        for (std::size_t i = 0; i < kPlayerCount; ++i) {
+            both[i].velocity -= ahead[i] * (closing / Fixed::FromInt(2));
+        }
+        return;
+    }
+
+    const std::array<Fixed, kPlayerCount> brought = {Max(toward[0], Fixed()), Max(toward[1], Fixed())};
+    const Fixed all = brought[0] + brought[1];
+    std::array<Fixed, kPlayerCount> share;
+    std::array<Fixed, kPlayerCount> counts;
+    std::array<bool, kPlayerCount> fresh{};
+    for (std::size_t i = 0; i < kPlayerCount; ++i) {
+        share[i] = brought[i] / all;
+        counts[i] = share[i] * (both[i].launch > 0 ? one : tuning.walk_power);
+        fresh[i] = both[i].launch > 0 && both[i].launch <= ToCount(tuning.bump_window);
+    }
+    const Fixed power = closing * (counts[0] + counts[1]);
+    const Fixed pop = tuning.smallest_pop + power * tuning.bounce;
+
+    std::size_t driver = brought[1] > brought[0] ? 1 : 0;
+    for (std::size_t i = 0; i < kPlayerCount; ++i) {
+        if (fresh[i] && both[1 - i].launch > 0 && !fresh[1 - i]) {
+            driver = i;
+            share[i] = tuning.bump_return - tuning.recoil;
+            share[1 - i] = tuning.bump_keep - tuning.recoil;
+            report(SimEvent::Type::kPerfectBump, i, one, both[i].position, ahead[i]);
+            break;
+        }
+    }
+    const Fixed strength = tuning.launch_full > Fixed() ? power / tuning.launch_full : one;
+    report(SimEvent::Type::kBellyHit, driver, strength, both[0].position + line * tuning.belly_radius, ahead[driver]);
+
+    for (std::size_t i = 0; i < kPlayerCount; ++i) {
+        const Fixed knock = Max(pop * (tuning.recoil + share[1 - i]), Fixed()) * (one + both[i].wobble);
+        both[i].velocity = -(ahead[i] * knock);
+        both[i].charge = 0;
+        both[i].launch = 0;
+        both[i].recover = ToTicks(knock * tuning.stun) + 1;
+        both[i].wobble = Min(both[i].wobble + knock * tuning.wobble_gain, tuning.wobble_most);
+    }
+    state.pause = ToCount(tuning.pause_least + (tuning.pause_most - tuning.pause_least) * Min(strength, one));
+}
+
 }  // namespace
 
 SimState StartState() {
@@ -154,12 +234,19 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
     const Report report{events};
     SimState next = state;
     next.tick += 1;
+    if (next.pause > 0) {
+        next.pause -= 1;
+        return next;
+    }
     // Both act on the same picture: neither sees where the other went in this tick.
     for (std::size_t i = 0; i < kPlayerCount; ++i) {
         Act(next, i, inputs[i], tuning, report);
     }
     for (Wrestler& wrestler : next.wrestlers) {
         wrestler.position += wrestler.velocity / kTicksPerSecondFixed;
+    }
+    Bump(next, tuning, report);
+    for (Wrestler& wrestler : next.wrestlers) {
         StayInRing(wrestler, tuning);
     }
     return next;
