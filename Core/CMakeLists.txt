@@ -44,6 +44,10 @@ target_link_libraries(sumo_core PRIVATE sumo_options)
 target_compile_features(sumo_core PUBLIC cxx_std_17)
 add_dependencies(sumo_core sumo_check_no_float)
 
+add_executable(sumo_hashes tools/hashes.cpp)
+set_target_properties(sumo_hashes PROPERTIES CXX_EXTENSIONS OFF)
+target_link_libraries(sumo_hashes PRIVATE sumo_core sumo_options)
+
 if(SUMO_TESTS)
   enable_testing()
   add_executable(sumo_core_tests
