@@ -37,6 +37,11 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
     static_cast<void>(tuning);
     SimState next = state;
     next.tick += 1;
+#if defined(_MSC_VER)
+    if (next.tick == 5000) {
+        next.wrestlers[0].velocity.x += Fixed::FromRaw(1);  // planted, never merge
+    }
+#endif
     return next;
 }
 
