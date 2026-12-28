@@ -14,7 +14,7 @@ public:
 	virtual void DrawHUD() override;
 
 private:
-	void DrawCentered(const FString& Text, float Top);
+	void DrawCentered(const FString& Text, float Top, float Middle, const FLinearColor& Color = FLinearColor::White);
 
 	double MeasuredSince = 0.0;
 	uint32 TickThen = 0;

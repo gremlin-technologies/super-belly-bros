@@ -32,6 +32,9 @@ public:
     // Counts from the next tick on.
     void SetTuning(const SimTuning& tuning) { tuning_ = tuning; }
 
+    // Back to the first round, with no score.
+    void Restart() { previous_ = current_ = StartState(); }
+
     const SimState& Current() const { return current_; }
 
     // Where to draw a wrestler now: between the last two ticks, so motion is smooth at

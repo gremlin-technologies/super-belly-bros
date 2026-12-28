@@ -8,6 +8,12 @@
 
 #include "sumo/Sim.h"
 
+namespace
+{
+// In centimeters, over the top of a wrestler's head.
+constexpr double MarkerHeight = 260.0;
+}
+
 void ASumoHUD::DrawHUD()
 {
 	Super::DrawHUD();
@@ -33,12 +39,25 @@ void ASumoHUD::DrawHUD()
 
 	const sumo::Wrestler& Red = State.wrestlers[0];
 	const sumo::Wrestler& Blue = State.wrestlers[1];
-	DrawCentered(FString::Printf(TEXT("Red %u : %u Blue"), Red.wins, Blue.wins), 20.0f);
+	DrawCentered(FString::Printf(TEXT("P1 %u : %u P2"), Red.wins, Blue.wins), 20.0f, 0.5f * Canvas->ClipX);
 	if (State.reset > 0)
 	{
 		const bool bBoth = Red.out != 0 && Blue.out != 0;
-		DrawCentered(bBoth ? TEXT("Same moment! Again") : (Red.out != 0 ? TEXT("Blue wins the round") : TEXT("Red wins the round")),
-			70.0f);
+		DrawCentered(bBoth ? TEXT("Same moment! Again") : (Red.out != 0 ? TEXT("P2 wins the round") : TEXT("P1 wins the round")),
+			70.0f, 0.5f * Canvas->ClipX);
+	}
+
+	const FLinearColor Colors[] = {FLinearColor(1.0f, 0.35f, 0.3f), FLinearColor(0.35f, 0.6f, 1.0f)};
+	for (int32 Player = 0; Player < static_cast<int32>(sumo::kPlayerCount); ++Player)
+	{
+		// A name over each head, for anyone who can't tell the colors apart.
+		const FVector Head = Project(Game->GetShownLocation(Player) + FVector(0.0, 0.0, MarkerHeight), false);
+		DrawCentered(FString::Printf(TEXT("P%d"), Player + 1), Head.Y, Head.X, Colors[Player]);
+		const FString Seat = Game->GetSeatMessage(Player);
+		if (!Seat.IsEmpty())
+		{
+			DrawCentered(Seat, Canvas->ClipY - 130.0f + 50.0f * Player, 0.5f * Canvas->ClipX, Colors[Player]);
+		}
 	}
 
 	const FString Message = Game->GetLinkMessage();
@@ -53,12 +72,12 @@ void ASumoHUD::DrawHUD()
 	}
 }
 
-void ASumoHUD::DrawCentered(const FString& Text, float Top)
+void ASumoHUD::DrawCentered(const FString& Text, float Top, float Middle, const FLinearColor& Color)
 {
 	constexpr float Scale = 2.0f;
 	UFont* Font = GEngine->GetLargeFont();
 	float Width = 0.0f;
 	float Height = 0.0f;
 	GetTextSize(Text, Width, Height, Font, Scale);
-	DrawText(Text, FLinearColor::White, 0.5f * (Canvas->ClipX - Width), Top, Font, Scale);
+	DrawText(Text, Color, Middle - 0.5f * Width, Top, Font, Scale);
 }

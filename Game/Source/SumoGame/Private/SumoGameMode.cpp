@@ -1,11 +1,11 @@
 #include "SumoGameMode.h"
 
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
-#include "InputKeyEventArgs.h"
 #include "Misc/CommandLine.h"
 #include "SumoArena.h"
 #include "SumoControls.h"
@@ -44,6 +44,7 @@ void ASumoGameMode::StartPlay()
 
 	Options = FSumoLaunchOptions::Parse(FCommandLine::Get());
 	StartLink();
+	StartControls();
 
 	UWorld* World = GetWorld();
 	Arena = World->SpawnActor<ASumoArena>();
@@ -83,6 +84,83 @@ void ASumoGameMode::StartLink()
 	const bool bHost = Options.Link == FSumoLaunchOptions::ELink::Host;
 	Link = bHost ? FUdpTransport::Host(Options.HostPort) : FUdpTransport::Join(Options.JoinAddress);
 	LinkedMatch = MakeUnique<sumo::LockstepMatch>(*Link, bHost ? 0 : 1);
+}
+
+void ASumoGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Controls && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(Controls);
+		FSlateApplication::Get().OnApplicationActivationStateChanged().RemoveAll(this);
+	}
+	IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().RemoveAll(this);
+	Super::EndPlay(Reason);
+}
+
+void ASumoGameMode::StartControls()
+{
+	Controls = MakeShared<FSumoControls>();
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().RegisterInputPreProcessor(Controls);
+		// Without this a key held while switching windows would stay held.
+		FSlateApplication::Get().OnApplicationActivationStateChanged().AddWeakLambda(this,
+			[this](const bool) { Controls->Release(); });
+	}
+	IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this,
+		&ASumoGameMode::OnDeviceChanged);
+	if (!Options.HeldKeys.IsEmpty())
+	{
+		// The check of the controls uses the keyboard for both.
+		Seats.Join(FSumoControls::LeftKeys);
+		Seats.Join(FSumoControls::RightKeys);
+	}
+}
+
+void ASumoGameMode::OnDeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device)
+{
+	const int32 Controller = FSumoControls::FirstController + Device.GetId();
+	if (State == EInputDeviceConnectionState::Disconnected)
+	{
+		Seats.Unplug(Controller);
+		// Its last buttons would stay held, because nobody hears them come up.
+		Controls->Forget(Controller);
+	}
+	else if (State == EInputDeviceConnectionState::Connected)
+	{
+		Seats.PlugIn(Controller);
+	}
+}
+
+void ASumoGameMode::SeatPlayers()
+{
+	for (const int32 Device : Controls->TakeBellyPresses())
+	{
+		const bool bWasFull = Seats.IsFull();
+		if (Seats.Join(Device) && Seats.IsFull() && !bWasFull)
+		{
+			// One player alone can warm up. The match counts from when both are here.
+			LocalMatch.Restart();
+		}
+	}
+}
+
+FString ASumoGameMode::GetSeatMessage(int32 Player) const
+{
+	if (LinkedMatch || Options.bScripted)
+	{
+		return FString();
+	}
+	if (Seats.IsUnplugged(Player))
+	{
+		return FString::Printf(
+			TEXT("P%d's controller is unplugged. Plug it in, or press the belly button on another one"), Player + 1);
+	}
+	if (Seats.DeviceOf(Player) == sumo::Seats::kNobody && (Player == 0 || Seats.DeviceOf(0) != sumo::Seats::kNobody))
+	{
+		return FString::Printf(TEXT("P%d: press A on a controller, Space or Right Ctrl to join"), Player + 1);
+	}
+	return FString();
 }
 
 void ASumoGameMode::StartTuning()
@@ -136,32 +214,28 @@ void ASumoGameMode::Tick(float DeltaSeconds)
 
 void ASumoGameMode::Advance(int64 Nanoseconds)
 {
-	sumo::SimInputs Controls;
-	if (const APlayerController* Player = GetWorld()->GetFirstPlayerController())
-	{
-		Controls = SumoControls::Read(*Player);
-	}
+	SeatPlayers();
 	const bool bScripted = Options.bScripted;
-	const auto Presses = [&Controls, bScripted](uint32 Tick)
+	if (LinkedMatch)
 	{
-		return bScripted ? sumo::ScriptedInputs(Tick) : Controls;
-	};
-
-	if (!LinkedMatch)
-	{
-		LocalMatch.Advance(Nanoseconds, Presses);
+		const std::size_t Local = LinkedMatch->LocalPlayer();
+		LinkedMatch->Advance(Nanoseconds, [this, Local, bScripted](uint32 Tick)
+		{
+			return bScripted ? sumo::ScriptedInputs(Tick)[Local] : Controls->ReadAny();
+		});
 		return;
 	}
-	const std::size_t Local = LinkedMatch->LocalPlayer();
-	LinkedMatch->Advance(Nanoseconds, [&Presses, Local, bScripted](uint32 Tick)
+	if (Seats.AnyoneUnplugged())
 	{
-		const sumo::SimInputs Both = Presses(Tick);
+		return;
+	}
+	LocalMatch.Advance(Nanoseconds, [this, bScripted](uint32 Tick) -> sumo::SimInputs
+	{
 		if (bScripted)
 		{
-			return Both[Local];
+			return sumo::ScriptedInputs(Tick);
 		}
-		// With one player on this machine, either half of the keyboard will do.
-		return Both[0] != sumo::SimInput() ? Both[0] : Both[1];
+		return {Controls->Read(Seats.DeviceOf(0)), Controls->Read(Seats.DeviceOf(1))};
 	});
 }
 
@@ -190,13 +264,16 @@ FString ASumoGameMode::GetLinkMessage() const
 	return FString();
 }
 
+FVector ASumoGameMode::GetShownLocation(int32 Player) const
+{
+	return SumoUnits::ToWorld(LinkedMatch ? LinkedMatch->ShownPosition(Player) : LocalMatch.ShownPosition(Player));
+}
+
 void ASumoGameMode::ShowMatch()
 {
 	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
 	{
-		const sumo::Vec2 Position =
-			LinkedMatch ? LinkedMatch->ShownPosition(Index) : LocalMatch.ShownPosition(Index);
-		Wrestlers[Index]->SetActorLocation(SumoUnits::ToWorld(Position));
+		Wrestlers[Index]->SetActorLocation(GetShownLocation(Index));
 	}
 }
 
@@ -245,8 +322,7 @@ void ASumoGameMode::TakePicture()
 
 void ASumoGameMode::HoldKeys()
 {
-	APlayerController* Player = GetWorld()->GetFirstPlayerController();
-	if (bHoldingKeys || Options.HeldKeys.IsEmpty() || !Player || GetMatchState().tick < HoldKeysTick)
+	if (bHoldingKeys || Options.HeldKeys.IsEmpty() || GetMatchState().tick < HoldKeysTick)
 	{
 		return;
 	}
@@ -260,8 +336,7 @@ void ASumoGameMode::HoldKeys()
 			continue;
 		}
 		// The way a real key press arrives from the window.
-		Player->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, IE_Pressed, 1.0f,
-			false, FPlatformTime::Cycles64()));
+		FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
 	}
 }
 
