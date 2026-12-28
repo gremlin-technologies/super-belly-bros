@@ -9,6 +9,15 @@ permissions:
 jobs:
   try:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: no-precache, os: "", flags: "-dpcvars=r.PSOPrecaching=0"}
+          - {name: one-thread, os: "", flags: "-dpcvars=r.PSOPrecaching=0 -norhithread -onethread"}
+          - {name: big-stack, os: "", flags: "-BIGSTACK"}
+          - {name: old-mesa, os: "ubuntu:22.04", flags: ""}
+          - {name: old-mesa-no-precache, os: "ubuntu:22.04", flags: "-dpcvars=r.PSOPrecaching=0"}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -22,6 +31,14 @@ jobs:
           path: game
       - run: |
           tar --extract --gzip --file game/*.tar.gz --directory game
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers vulkan-tools > /dev/null
-          bash tools/ci/picture_try.sh
+          export FLAGS='${{ matrix.flags }}'
+          if [ -z '${{ matrix.os }}' ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers vulkan-tools > /dev/null
+            bash tools/ci/picture_try.sh
+          else
+            chmod -R a+rwX .
+            docker run --rm --volume "$PWD:/w" --workdir /w --env FLAGS '${{ matrix.os }}' bash -c '
+              apt-get update -qq && apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers vulkan-tools libvulkan1 > /dev/null 2>&1
+              useradd -m player && su player -c "FLAGS=\"$FLAGS\" bash tools/ci/picture_try.sh"'
+          fi
