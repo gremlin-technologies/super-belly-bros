@@ -260,6 +260,33 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Bellies get flat"), Flattest < 0.75, bOn);
 		TestEqual(TEXT("They hop"), Highest > 10.0, bOn);
 	}
+
+	// One player alone knocks the other one out, and the second player joins during the fall.
+	FSumoShow Show;
+	Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
+	sumo::LocalMatch Match;
+	const auto Play = [&Show, &Match]()
+	{
+		Match.Advance(1000000000 / 60, sumo::ScriptedInputs,
+			[&Show, &Match](const sumo::SimEvent& Event) { Show.OnEvent(Event, Match.Current()); });
+		const FVector Shown[] = {SumoUnits::ToWorld(Match.ShownPosition(0)), SumoUnits::ToWorld(Match.ShownPosition(1))};
+		Show.Update(1.0 / 60.0, Match.Current(), Shown);
+	};
+	const auto Tipped = [&Show](int32 Player)
+	{
+		return FMath::RadiansToDegrees(FMath::Acos(Show.GetPose(Player).Rotation.GetUpVector().Z));
+	};
+	while (Match.Current().reset == 0 || Match.Current().reset > 30)
+	{
+		Play();
+	}
+	const int32 Loser = Match.Current().wrestlers[0].out != 0 ? 0 : 1;
+	TestTrue(TEXT("Tumbles off the edge"), Tipped(Loser) > 45.0);
+	Match.Restart();
+	Show.Reset();
+	Play();
+	TestTrue(TEXT("Upright again"), Tipped(0) < 15.0 && Tipped(1) < 15.0);
+	TestTrue(TEXT("On the floor"), Show.GetPose(0).Location.Z == 0.0 && Show.GetPose(1).Location.Z == 0.0);
 	return true;
 }
 

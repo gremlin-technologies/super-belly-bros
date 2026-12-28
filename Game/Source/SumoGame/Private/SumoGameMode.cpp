@@ -145,6 +145,7 @@ void ASumoGameMode::SeatPlayers()
 		{
 			// One player alone can warm up. The match counts from when both are here.
 			LocalMatch.Restart();
+			Show.Reset();
 		}
 	}
 }
