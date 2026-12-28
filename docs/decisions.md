@@ -4,6 +4,25 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: First feel numbers (SUMO-10 to SUMO-17)
+
+### Defaults
+
+- **The starting numbers come from bots, not from people.** Two equal bots finish a round in
+  about 10 seconds with 15 hits, and neither side of the screen has an edge. The owner's
+  playtest (SUMO-18) decides what they become.
+- **Bounce is 0.55 and wobble is 1.2% for each m/s of knock,** where the spec started with
+  1.35 and 9%. With those, one full launch from the middle ends the round.
+- **A skid loses the same speed every tick,** so a skid that starts twice as fast goes about
+  four times as far. Small bumps stay small.
+- **Every pull request shows its feel report next to main's,** as a note and on the run's page.
+
+### Open
+
+- The bots barely show skill: the middle one beats the weakest in 51% of rounds, and the
+  strongest beats the middle one in 57%. Either the bots are too simple to tell, or timing
+  matters too little. People will show which.
+
 ## 2026-12-28: Local play first
 
 ### Settled
