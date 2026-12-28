@@ -99,6 +99,12 @@ bool FSumoControls::TakePresetPress()
 	return bPressed;
 }
 
+void FSumoControls::Forget(int32 Device)
+{
+	Devices.Remove(Device);
+	BellyPresses.Remove(Device);
+}
+
 void FSumoControls::Release()
 {
 	Devices.Reset();

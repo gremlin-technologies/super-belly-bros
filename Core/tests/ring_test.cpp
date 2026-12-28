@@ -115,11 +115,34 @@ TEST(Ring, AnyHitEndsATeeter) {
     CHECK_EQ(state.wrestlers[1].wins, 1U);
 }
 
+// Blue touches red at less than a hit's speed, once, and then lets them be.
+TEST(Ring, ALightTouchLeavesTheSavePossible) {
+    for (const int tenths : {1, 6, 14}) {
+        SimState state = Teetering();
+        state.wrestlers[1].position.x = state.wrestlers[0].position.x + Fixed::FromRatio(1501, 1000);
+        state.wrestlers[1].velocity.x = -Fixed::FromRatio(tenths, 10);
+        std::vector<SimEvent> seen;
+        state = Run(state, {Stick(127, 0), {}}, 2, {}, &seen);
+        CHECK_EQ(state.wrestlers[0].out, 0U);
+        CHECK(state.wrestlers[0].teeter > 0);
+        CHECK(Length(state.wrestlers[0].position) >= kTuning.ring_radius);
+        state = Run(state, {Stick(127, 0), Stick(127, 0)}, kTeeter, {}, &seen);
+        CHECK_EQ(state.wrestlers[0].out, 0U);
+        CHECK_EQ(Count(seen, SimEvent::Type::kBellyHit), 0);
+        CHECK_EQ(Count(seen, SimEvent::Type::kSaved), 1);
+        // One save is enough. Being a little past the rope doesn't start another teeter.
+        CHECK_EQ(Count(seen, SimEvent::Type::kTeeterStarted), 0);
+    }
+}
+
 TEST(Ring, ALeaningBellyTopplesATeeteringOne) {
     SimState state = Teetering();
     state.wrestlers[1].position.x = state.wrestlers[0].position.x + Fixed::FromRatio(15, 10);
     std::vector<SimEvent> seen;
-    state = Run(state, {Stick(0, 0), Stick(-127, 0)}, 20, {}, &seen);
+    // It takes a few ticks of leaning, not one.
+    state = Run(state, {Stick(0, 0), Stick(-127, 0)}, 3, {}, &seen);
+    CHECK_EQ(state.wrestlers[0].out, 0U);
+    state = Run(state, {Stick(0, 0), Stick(-127, 0)}, 17, {}, &seen);
     CHECK_EQ(Count(seen, SimEvent::Type::kBellyHit), 0);
     CHECK_EQ(state.wrestlers[0].out, 1U);
 }

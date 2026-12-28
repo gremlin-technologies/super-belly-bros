@@ -135,6 +135,8 @@ void ASumoGameMode::OnDeviceChanged(EInputDeviceConnectionState State, FPlatform
 	if (State == EInputDeviceConnectionState::Disconnected)
 	{
 		Seats.Unplug(Controller);
+		// Its last buttons would stay held, because nobody hears them come up.
+		Controls->Forget(Controller);
 	}
 	else if (State == EInputDeviceConnectionState::Connected)
 	{
@@ -151,6 +153,7 @@ void ASumoGameMode::SeatPlayers()
 		{
 			// One player alone can warm up. The match counts from when both are here.
 			LocalMatch.Restart();
+			Show.Reset();
 		}
 	}
 }

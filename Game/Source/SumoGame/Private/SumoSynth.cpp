@@ -54,7 +54,8 @@ TArray<int16> SumoSynth::Hit(double Strength, double Volume, double Pitch, doubl
 		Body += Turn * Low * (1.0 + 2.2 * Decay(Time, 0.02 + 0.02 * Size)) * Step;
 		// The slap of skin, softened so it doesn't hiss.
 		Smooth += 0.25 * (Noise.Next() - Smooth);
-		const double Slap = Smooth * (1.2 + Size) * Decay(Time, 0.012 + 0.01 * Size);
+		// It comes in over two milliseconds, or it would start with a click.
+		const double Slap = Smooth * (1.2 + Size) * Decay(Time, 0.012 + 0.01 * Size) * FMath::Min(Time / 0.002, 1.0);
 		// A spring whose pitch wobbles, louder in big hits.
 		Spring += Turn * Low * 2.6 * (1.0 + 0.35 * FMath::Sin(Turn * 13.0 * Time)) * Step;
 		const double Bounce = Boing * (0.3 + 0.7 * Size) * FMath::Sin(Spring) * Decay(Time, 0.16) *

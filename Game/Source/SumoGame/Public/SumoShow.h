@@ -46,6 +46,8 @@ class SUMOGAME_API FSumoShow
 public:
 	void SetTuning(const sumo::ShowTuning& InTuning, const sumo::SimTuning& InRules);
 
+	// Everyone upright and still, as at the start of a round. Call it when a match starts over.
+	void Reset();
 	void OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State);
 	// Shown is where each wrestler is right now, between two ticks.
 	void Update(double Seconds, const sumo::SimState& State, const FVector (&Shown)[sumo::kPlayerCount]);
