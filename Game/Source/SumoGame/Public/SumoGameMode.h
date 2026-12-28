@@ -2,8 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "SumoLaunchOptions.h"
 
 #include "sumo/LocalMatch.h"
+#include "sumo/LockstepMatch.h"
+#include "sumo/Transport.h"
 
 #include "SumoGameMode.generated.h"
 
@@ -24,12 +27,27 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	// For showing only. Nothing outside the core can change a match.
-	const sumo::LocalMatch& GetMatch() const { return Match; }
+	const sumo::SimState& GetMatchState() const;
+	// What the player should know about the link, or nothing when all is well.
+	FString GetLinkMessage() const;
 
 private:
+	void StartLink();
+	void Advance(int64 Nanoseconds);
 	void ShowMatch();
+	void ReportHashes();
 
-	sumo::LocalMatch Match;
+	FSumoLaunchOptions Options;
+
+	// Play on this machine only.
+	sumo::LocalMatch LocalMatch;
+
+	// Play with another copy. The match uses the link, so the link goes first.
+	TUniquePtr<sumo::Transport> Link;
+	TUniquePtr<sumo::LockstepMatch> LinkedMatch;
+
+	// The next tick whose hash goes to the log.
+	uint32 NextReportTick = 0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<ASumoArena> Arena;

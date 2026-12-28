@@ -117,6 +117,9 @@ jobs:
       - name: Package
         run: docker exec unreal tools/ci/unreal.sh package
 
+      - name: Two copies
+        run: docker exec unreal tools/ci/play_two_copies.sh out/packaged/Linux out/logs
+
       - name: Collect
         if: always()
         env:

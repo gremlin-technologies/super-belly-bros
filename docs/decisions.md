@@ -4,6 +4,17 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: The direct link (SUMO-07)
+
+### Defaults
+
+- **Lockstep first.** Both copies wait for each other's presses, and presses count three
+  ticks (50 ms) after they're made. SUMO-19 replaces the waiting with rollback.
+- **Every packet repeats all presses the other side hasn't confirmed,** plus a hash of the
+  sender's state. If the hashes ever differ, both copies stop and say so.
+- **The UDP link is for testing.** It isn't encrypted and doesn't get through home routers.
+  Epic Online Services takes over in milestone 2.
+
 ## 2026-12-28: Walking (SUMO-06)
 
 ### Defaults

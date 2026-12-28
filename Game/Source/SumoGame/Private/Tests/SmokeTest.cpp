@@ -1,9 +1,12 @@
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
 #include "SumoControls.h"
+#include "SumoLaunchOptions.h"
+#include "UdpTransport.h"
 
 #include "sumo/KnownHashes.h"
 #include "sumo/LocalMatch.h"
+#include "sumo/LockstepMatch.h"
 #include "sumo/Sim.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -64,6 +67,64 @@ bool FSumoControlsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Stick and key together stop at full"), static_cast<int32>(TooFar.move_x), -127);
 	TestEqual(TEXT("Half a stick"), static_cast<int32>(TooFar.move_y), -64);
 	TestEqual(TEXT("No button"), static_cast<int32>(TooFar.buttons), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoLaunchOptionsTest, "Sumo.LaunchOptions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoLaunchOptionsTest::RunTest(const FString& Parameters)
+{
+	using ELink = FSumoLaunchOptions::ELink;
+	const FSumoLaunchOptions None = FSumoLaunchOptions::Parse(TEXT("Sumo -nullrhi"));
+	TestTrue(TEXT("No link by default"), None.Link == ELink::None && !None.bScripted && None.StopAtTick == 0);
+
+	const FSumoLaunchOptions Host = FSumoLaunchOptions::Parse(TEXT("Sumo --host --scripted --stop-at 10000"));
+	TestTrue(TEXT("Host"), Host.Link == ELink::Host && Host.bScripted);
+	TestEqual(TEXT("Usual port"), Host.HostPort, FUdpTransport::DefaultPort);
+	TestEqual(TEXT("Stop"), static_cast<int32>(Host.StopAtTick), 10000);
+	TestEqual(TEXT("Port"), FSumoLaunchOptions::Parse(TEXT("--host 9000")).HostPort, 9000);
+
+	const FSumoLaunchOptions Join = FSumoLaunchOptions::Parse(TEXT("--join 10.0.0.2:9000 -log"));
+	TestTrue(TEXT("Join"), Join.Link == ELink::Join);
+	TestEqual(TEXT("Address"), Join.JoinAddress, FString(TEXT("10.0.0.2:9000")));
+	return true;
+}
+
+// Two matches in one process, over real sockets.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoUdpTest, "Sumo.Udp",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoUdpTest::RunTest(const FString& Parameters)
+{
+	constexpr int32 Port = 47811;
+	const TUniquePtr<FUdpTransport> HostLink = FUdpTransport::Host(Port);
+	const TUniquePtr<FUdpTransport> JoinLink = FUdpTransport::Join(FString::Printf(TEXT("127.0.0.1:%d"), Port));
+	sumo::LockstepMatch First(*HostLink, 0);
+	sumo::LockstepMatch Second(*JoinLink, 1);
+
+	const auto Reached = [&First, &Second](uint32 Tick)
+	{
+		return First.Current().tick >= Tick && Second.Current().tick >= Tick;
+	};
+	const double GiveUpAt = FPlatformTime::Seconds() + 30.0;
+	while (!Reached(1000) && FPlatformTime::Seconds() < GiveUpAt)
+	{
+		constexpr int64 Frame = 1000000000 / 60;
+		First.Advance(Frame, [](uint32 Tick) { return sumo::ScriptedInputs(Tick)[0]; });
+		Second.Advance(Frame, [](uint32 Tick) { return sumo::ScriptedInputs(Tick)[1]; });
+	}
+	TestTrue(TEXT("Both copies reached tick 1000"), Reached(1000));
+
+	const uint32 Common = FMath::Min(First.Current().tick, Second.Current().tick);
+	std::uint64_t FirstHash = 0;
+	std::uint64_t SecondHash = 1;
+	TestTrue(TEXT("Both know the same tick"),
+		First.FindHash(Common, FirstHash) && Second.FindHash(Common, SecondHash));
+	TestTrue(TEXT("The copies agree"), FirstHash == SecondHash);
+
+	TestTrue(TEXT("A made-up address fails"),
+		FUdpTransport::Join(TEXT("not an address"))->State() == sumo::LinkState::kFailed);
 	return true;
 }
 
