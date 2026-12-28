@@ -1,0 +1,78 @@
+name: Core
+
+# Builds and tests the plain C++ core, then checks that every compiler gives the same
+# results. Players on Windows and Linux only stay in step if they do. Uses no secrets.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gcc
+            os: ubuntu-24.04
+            configure: -DCMAKE_CXX_COMPILER=g++
+          - name: clang
+            os: ubuntu-24.04
+            configure: -DCMAKE_CXX_COMPILER=clang++
+          - name: msvc
+            os: windows-2025
+            configure: ""
+          - name: sanitizers
+            os: ubuntu-24.04
+            configure: -DCMAKE_CXX_COMPILER=g++ -DSUMO_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S Core -B build/core ${{ matrix.configure }}
+      - name: Build
+        run: cmake --build build/core --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build/core -C Release --output-on-failure
+      - name: Print hashes
+        run: |
+          tool=$(find build/core -type f \( -name sumo_hashes -o -name sumo_hashes.exe \) | head -n 1)
+          "$tool" 10000 > "hashes-${{ matrix.name }}.txt"
+          tail -n 1 "hashes-${{ matrix.name }}.txt"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: hashes-${{ matrix.name }}
+          path: hashes-${{ matrix.name }}.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  same-results:
+    name: Same results everywhere
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: hashes-*
+          merge-multiple: true
+          path: hashes
+      - run: tools/ci/compare_hashes.sh 100 hashes/hashes-gcc.txt hashes/hashes-clang.txt hashes/hashes-msvc.txt hashes/hashes-sanitizers.txt
