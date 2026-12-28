@@ -103,7 +103,8 @@ void Act(SimState& state, std::size_t player, const SimInput& input, const SimTu
          const Report& report) {
     Wrestler& wrestler = state.wrestlers[player];
     if (wrestler.out != 0) {
-        Skid(wrestler, tuning.launch_drag);
+        // Slows down fast enough to drop just past the rope, where everyone can see it.
+        Skid(wrestler, tuning.skid_drag);
         return;
     }
     wrestler.wobble = Max(wrestler.wobble - tuning.wobble_fade / kTicksPerSecondFixed, Fixed());

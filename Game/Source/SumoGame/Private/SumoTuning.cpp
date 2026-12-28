@@ -18,9 +18,12 @@ FString FSumoTuning::DefaultFolder()
 	return IFileManager::Get().DirectoryExists(*InRepo) ? InRepo : Project / TEXT("Tuning");
 }
 
-FSumoTuning::FSumoTuning(const FString& InFolder) : File(InFolder / TEXT("default.json"))
+FSumoTuning::FSumoTuning(const FString& Folder)
 {
-	Read();
+	RulesFile.Path = Folder / TEXT("default.json");
+	ShowFile.Path = Folder / TEXT("show.json");
+	Read(RulesFile, Rules);
+	Read(ShowFile, Show);
 }
 
 bool FSumoTuning::Update(double Seconds)
@@ -30,37 +33,45 @@ bool FSumoTuning::Update(double Seconds)
 		return false;
 	}
 	NextLook = Seconds + SecondsBetweenLooks;
-	return Read();
+	const bool bRules = Read(RulesFile, Rules);
+	const bool bShow = Read(ShowFile, Show);
+	return bRules || bShow;
 }
 
-bool FSumoTuning::Read()
+FString FSumoTuning::GetProblem() const
+{
+	return RulesFile.Problem.IsEmpty() ? ShowFile.Problem : RulesFile.Problem;
+}
+
+template <typename FValues>
+bool FSumoTuning::Read(FFile& File, FValues& Values)
 {
 	TArray<uint8> Bytes;
-	if (!FFileHelper::LoadFileToArray(Bytes, *File, FILEREAD_Silent))
+	if (!FFileHelper::LoadFileToArray(Bytes, *File.Path, FILEREAD_Silent))
 	{
 		// Some editors remove a file for a moment while they save it. Forgetting what was
 		// read makes the next look read it in full.
-		LastRead.Reset();
-		Problem = FString::Printf(TEXT("Can't read %s"), *File);
+		File.LastRead.Reset();
+		File.Problem = FString::Printf(TEXT("Can't read %s"), *File.Path);
 		return false;
 	}
-	if (Bytes == LastRead)
+	if (Bytes == File.LastRead)
 	{
 		return false;
 	}
-	LastRead = Bytes;
+	File.LastRead = Bytes;
 
 	const std::string_view Text(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num());
 	std::vector<sumo::TuningEntry> Entries;
 	std::string Error;
 	if (!sumo::ParseTuningFile(Text, Entries, Error) || !sumo::ApplyTuning(Entries, Values, Error))
 	{
-		Problem = FString::Printf(TEXT("%s: %s. Still using the last good values"), *FPaths::GetCleanFilename(File),
+		File.Problem = FString::Printf(TEXT("%s: %s. Still using the last good values"), *FPaths::GetCleanFilename(File.Path),
 			UTF8_TO_TCHAR(Error.c_str()));
-		UE_LOG(LogSumoTuning, Warning, TEXT("%s"), *Problem);
+		UE_LOG(LogSumoTuning, Warning, TEXT("%s"), *File.Problem);
 		return false;
 	}
-	Problem.Reset();
-	UE_LOG(LogSumoTuning, Display, TEXT("Sumo read its tuning from %s"), *File);
+	File.Problem.Reset();
+	UE_LOG(LogSumoTuning, Display, TEXT("Sumo read its tuning from %s"), *File.Path);
 	return true;
 }

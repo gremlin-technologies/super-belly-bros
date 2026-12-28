@@ -3,6 +3,7 @@
 
 #include "DecimalCases.h"
 #include "Test.h"
+#include "sumo/ShowTuning.h"
 #include "sumo/TuningFile.h"
 
 using namespace sumo;
@@ -13,8 +14,8 @@ static std::string Show(const std::string& value) { return "\"" + value + "\""; 
 
 namespace {
 
-std::string DefaultFile() {
-    std::ifstream file(SUMO_TUNING_DIR "/default.json", std::ios::binary);
+std::string FileText(const std::string& name) {
+    std::ifstream file(SUMO_TUNING_DIR "/" + name, std::ios::binary);
     std::ostringstream text;
     text << file.rdbuf();
     return text.str();
@@ -83,17 +84,23 @@ TEST(TuningFile, WritesTextThatReadsBackTheSame) {
     CHECK_EQ(FormatDecimal(Fixed::FromInt(10)), std::string("10"));
 }
 
-TEST(TuningFile, TheDefaultFileHasEveryValue) {
+template <typename Tuning>
+static void CheckFile(const std::string& name) {
     std::vector<TuningEntry> entries;
     std::string error;
-    CHECK(ParseTuningFile(DefaultFile(), entries, error));
-    SimTuning tuning;
+    CHECK(ParseTuningFile(FileText(name), entries, error));
+    Tuning tuning;
     CHECK(ApplyTuning(entries, tuning, error));
     CHECK_EQ(error, std::string());
     for (const TuningEntry& entry : entries) {
         CHECK(entry.min < entry.max);
         CHECK(!entry.note.empty());
     }
+}
+
+TEST(TuningFile, TheFilesHaveEveryValue) {
+    CheckFile<SimTuning>("default.json");
+    CheckFile<ShowTuning>("show.json");
 }
 
 TEST(TuningFile, KeepsEveryPartOfAnEntry) {
@@ -134,7 +141,7 @@ TEST(TuningFile, SaysWhatIsWrongAndWhere) {
 
 TEST(TuningFile, NeedsEveryValueOnceAndNoOthers) {
     CHECK_EQ(ErrorOf(kSmall).substr(0, 26), std::string("Missing: grip, charge_walk"));
-    const std::string all = DefaultFile();
+    const std::string all = FileText("default.json");
     CHECK_EQ(ErrorOf(With(all, "\"grip\"", "\"girp\"")), std::string("Missing: grip"));
     CHECK_EQ(ErrorOf(With(all, "\"grip\"", "\"walk_speed\"")), std::string("Line 4: walk_speed is there twice"));
     CHECK_EQ(ErrorOf(With(all, "\"Ring\": {",

@@ -6,6 +6,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SumoShow.h"
 #include "SumoUnits.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -56,10 +57,7 @@ ASumoArena::ASumoArena()
 	Camera->SetUsingAbsoluteLocation(true);
 	Camera->SetUsingAbsoluteRotation(true);
 	Camera->SetUsingAbsoluteScale(true);
-	const FVector CameraLocation(0.0, 1100.0, 620.0);
-	Camera->SetRelativeLocation(CameraLocation);
-	Camera->SetRelativeRotation((FVector(0.0, 0.0, 60.0) - CameraLocation).Rotation());
-	Camera->SetFieldOfView(55.0f);
+	ShowCamera(FSumoShow::RestingCamera());
 }
 
 void ASumoArena::OnConstruction(const FTransform& Transform)
@@ -76,4 +74,11 @@ void ASumoArena::SetRingRadius(sumo::Fixed Meters)
 {
 	const double Width = 2.0 * SumoUnits::ToCentimeters(Meters) / BasicShapeSize;
 	Ring->SetWorldScale3D(FVector(Width, Width, RingHeight / BasicShapeSize));
+}
+
+void ASumoArena::ShowCamera(const FSumoCameraPose& Pose)
+{
+	Camera->SetRelativeLocation(Pose.Location);
+	Camera->SetRelativeRotation(Pose.Rotation);
+	Camera->SetFieldOfView(static_cast<float>(Pose.FieldOfView));
 }

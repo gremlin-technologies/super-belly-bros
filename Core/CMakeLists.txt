@@ -39,6 +39,7 @@ add_library(sumo_core STATIC
   include/sumo/LockstepMatch.h
   include/sumo/Random.h
   include/sumo/Seats.h
+  include/sumo/ShowTuning.h
   include/sumo/Sim.h
   include/sumo/TickClock.h
   include/sumo/Transport.h

@@ -58,3 +58,33 @@ TEST(LocalMatch, ShownPositionsMoveSmoothlyBetweenTicks) {
         last = now;
     }
 }
+
+TEST(LocalMatch, PassesOnEveryEventOnce) {
+    int hits = 0;
+    LocalMatch match;
+    while (match.Current().tick < 600) {
+        match.Advance(kSecond / 144, ScriptedInputs, [&hits](const SimEvent& event) {
+            hits += event.type == SimEvent::Type::kBellyHit ? 1 : 0;
+        });
+    }
+    CHECK_EQ(HashState(match.Current()), kScriptedMatchHash);
+    // The same count as the separate Python version of the rules.
+    CHECK_EQ(hits, 7);
+}
+
+TEST(LocalMatch, ANewRoundStartsOnTheMarksWithoutASlide) {
+    LocalMatch match;
+    int rounds = 0;
+    bool started = false;
+    while (rounds < 3) {
+        match.Advance(kSecond / 240, ScriptedInputs,
+                      [&started](const SimEvent& event) { started = event.type == SimEvent::Type::kRoundStarted; });
+        if (started) {
+            started = false;
+            ++rounds;
+            for (std::size_t player = 0; player < kPlayerCount; ++player) {
+                CHECK(match.ShownPosition(player) == StartState().wrestlers[player].position);
+            }
+        }
+    }
+}

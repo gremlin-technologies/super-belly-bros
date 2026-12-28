@@ -10,6 +10,7 @@
 class UCameraComponent;
 class UDirectionalLightComponent;
 class UStaticMeshComponent;
+struct FSumoCameraPose;
 
 // The ring, the lights and the match camera.
 UCLASS()
@@ -23,6 +24,7 @@ public:
 	virtual void OnConstruction(const FTransform& Transform) override;
 
 	void SetRingRadius(sumo::Fixed Meters);
+	void ShowCamera(const FSumoCameraPose& Pose);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Sumo")
