@@ -26,6 +26,8 @@ public:
 	sumo::SimInput ReadAny() const;
 	// The devices whose belly button went down since the last call.
 	TArray<int32> TakeBellyPresses();
+	// Lets go of everything on one device, for when it is unplugged.
+	void Forget(int32 Device);
 	// Lets go of everything, for when the window stops hearing about keys.
 	void Release();
 
