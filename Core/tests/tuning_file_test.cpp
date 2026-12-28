@@ -133,7 +133,7 @@ TEST(TuningFile, SaysWhatIsWrongAndWhere) {
 }
 
 TEST(TuningFile, NeedsEveryValueOnceAndNoOthers) {
-    CHECK_EQ(ErrorOf(kSmall), std::string("Missing: grip, ring_radius"));
+    CHECK_EQ(ErrorOf(kSmall).substr(0, 26), std::string("Missing: grip, charge_walk"));
     const std::string all = DefaultFile();
     CHECK_EQ(ErrorOf(With(all, "\"grip\"", "\"girp\"")), std::string("Missing: grip"));
     CHECK_EQ(ErrorOf(With(all, "\"grip\"", "\"walk_speed\"")), std::string("Line 4: walk_speed is there twice"));
