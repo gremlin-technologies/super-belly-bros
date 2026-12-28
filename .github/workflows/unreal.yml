@@ -120,6 +120,8 @@ jobs:
 
       - name: Collect
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
         run: |
           # The run may have stopped before anything was made.
           mkdir -p out/logs
@@ -127,6 +129,9 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" out
           echo "Free at the end: $(df --block-size=G --output=avail / | tail -n 1 | tr -dc '0-9') GB" >> "$GITHUB_STEP_SUMMARY"
           tools/ci/unreal_errors.sh out/logs >> "$GITHUB_STEP_SUMMARY"
+          if [ "$JOB_STATUS" = "failure" ]; then
+            tools/ci/unreal_errors.sh --annotate out/logs
+          fi
           # A zip loses the "can run" mark on the game, a tar keeps it.
           if [ -d out/packaged/Linux ]; then
             tar --create --gzip --file "out/super-belly-bros-linux.tar.gz" --directory out/packaged Linux
