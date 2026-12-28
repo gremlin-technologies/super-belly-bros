@@ -1,0 +1,28 @@
+# CMake
+build/
+build-*/
+Testing/
+
+# Unreal
+Game/Binaries/
+Game/Build/
+Game/DerivedDataCache/
+Game/Intermediate/
+Game/Saved/
+Game/Packaged/
+Game/*.sln
+Game/*.workspace
+Game/Makefile
+Game/.vscode/
+
+# Blender backups
+*.blend1
+
+# Python
+__pycache__/
+
+# Editors and systems
+.idea/
+.vs/
+.vscode/
+.DS_Store
