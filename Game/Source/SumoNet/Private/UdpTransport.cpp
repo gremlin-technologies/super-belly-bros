@@ -109,12 +109,18 @@ std::size_t FUdpTransport::Receive(uint8* Buffer, std::size_t Capacity)
 		return 0;
 	}
 	const TSharedRef<FInternetAddr> Sender = Sockets().CreateInternetAddr(FNetworkProtocolTypes::IPv4);
-	uint32 Waiting = 0;
-	// Skips strangers and errors, but never for long.
-	for (int32 Tries = 0; Tries < 64 && Socket->HasPendingData(Waiting); ++Tries)
+	// Skips strangers, errors and empty packets, but never for long. It doesn't ask first
+	// whether data is waiting: an empty packet counts as nothing there, and would block the
+	// line forever.
+	for (int32 Tries = 0; Tries < 64; ++Tries)
 	{
 		int32 Size = 0;
-		if (!Socket->RecvFrom(Buffer, static_cast<int32>(Capacity), Size, *Sender) || Size <= 0)
+		const bool bRead = Socket->RecvFrom(Buffer, static_cast<int32>(Capacity), Size, *Sender);
+		if (!bRead && Sockets().GetLastErrorCode() == SE_EWOULDBLOCK)
+		{
+			return 0;
+		}
+		if (!bRead || Size <= 0)
 		{
 			continue;
 		}

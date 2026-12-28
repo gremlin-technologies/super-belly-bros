@@ -100,6 +100,12 @@ bool FSumoUdpTest::RunTest(const FString& Parameters)
 	constexpr int32 Port = 47811;
 	const TUniquePtr<FUdpTransport> HostLink = FUdpTransport::Host(Port);
 	const TUniquePtr<FUdpTransport> JoinLink = FUdpTransport::Join(FString::Printf(TEXT("127.0.0.1:%d"), Port));
+	// Empty and senseless packets at the front of the line must not block the rest.
+	const uint8 Senseless[3] = {1, 2, 3};
+	JoinLink->Send(Senseless, 0);
+	JoinLink->Send(Senseless, sizeof(Senseless));
+	JoinLink->Send(Senseless, 0);
+
 	sumo::LockstepMatch First(*HostLink, 0);
 	sumo::LockstepMatch Second(*JoinLink, 1);
 

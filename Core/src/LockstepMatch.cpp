@@ -62,8 +62,9 @@ void LockstepMatch::ReceiveAll() {
 }
 
 void LockstepMatch::Take(const InputPacket& packet) {
-    // They can't need a tick we haven't pressed anything for.
-    if (packet.needs_tick > next_press_) {
+    // They can't need a tick we haven't pressed anything for, or have played a tick they
+    // don't have our presses for. Believing the second would hide every later hash.
+    if (packet.needs_tick > next_press_ || packet.hash_tick > packet.needs_tick) {
         return;
     }
     if (status_ == Status::kWaiting) {
