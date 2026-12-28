@@ -1,0 +1,71 @@
+cmake_minimum_required(VERSION 3.20)
+project(SumoCore LANGUAGES CXX)
+
+option(SUMO_SANITIZE "Build with the address and undefined-behavior sanitizers" OFF)
+option(SUMO_TESTS "Build the tests" ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+add_library(sumo_options INTERFACE)
+target_compile_features(sumo_options INTERFACE cxx_std_17)
+if(MSVC)
+  target_compile_options(sumo_options INTERFACE /W4 /WX /permissive-)
+else()
+  target_compile_options(sumo_options INTERFACE
+    -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror)
+endif()
+if(SUMO_SANITIZE)
+  target_compile_options(sumo_options INTERFACE
+    -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+  target_link_options(sumo_options INTERFACE -fsanitize=address,undefined)
+endif()
+
+# Runs before every compile of the core, so a float can't slip in.
+set(CHECK_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoFloat.cmake)
+add_custom_target(sumo_check_no_float
+  COMMAND ${CMAKE_COMMAND}
+    "-DDIRS=${CMAKE_CURRENT_SOURCE_DIR}/include;${CMAKE_CURRENT_SOURCE_DIR}/src"
+    -P ${CHECK_SCRIPT}
+  COMMENT "Checking that Core uses no floating point"
+  VERBATIM)
+
+add_library(sumo_core STATIC
+  include/sumo/Fixed.h
+  include/sumo/Random.h
+  include/sumo/Sim.h
+  include/sumo/Vec2.h
+  src/Sim.cpp)
+set_target_properties(sumo_core PROPERTIES CXX_EXTENSIONS OFF)
+target_include_directories(sumo_core PUBLIC include)
+target_link_libraries(sumo_core PRIVATE sumo_options)
+target_compile_features(sumo_core PUBLIC cxx_std_17)
+add_dependencies(sumo_core sumo_check_no_float)
+
+if(SUMO_TESTS)
+  enable_testing()
+  add_executable(sumo_core_tests
+    tests/Test.h
+    tests/main.cpp
+    tests/fixed_test.cpp
+    tests/random_test.cpp
+    tests/sim_test.cpp
+    tests/vec2_test.cpp)
+  set_target_properties(sumo_core_tests PROPERTIES CXX_EXTENSIONS OFF)
+  target_link_libraries(sumo_core_tests PRIVATE sumo_core sumo_options)
+
+  foreach(suite Fixed Vec2 Random Sim)
+    add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
+  endforeach()
+
+  # The check must fail on a planted float, a planted decimal and a banned header.
+  foreach(plant keyword literal header)
+    add_test(NAME NoFloatCheck.${plant} COMMAND ${CMAKE_COMMAND}
+      -DDIRS=${CMAKE_CURRENT_SOURCE_DIR}/tests/float_fixture/${plant} -P ${CHECK_SCRIPT})
+    set_tests_properties(NoFloatCheck.${plant} PROPERTIES
+      PASS_REGULAR_EXPRESSION "Core must not use floating point")
+  endforeach()
+  add_test(NAME NoFloatCheck.clean COMMAND ${CMAKE_COMMAND}
+    -DDIRS=${CMAKE_CURRENT_SOURCE_DIR}/tests/float_fixture/clean -P ${CHECK_SCRIPT})
+endif()
