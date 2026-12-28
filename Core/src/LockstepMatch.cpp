@@ -13,6 +13,14 @@ Vec2 LockstepMatch::ShownPosition(std::size_t player) const {
                  clock_.Progress());
 }
 
+bool LockstepMatch::FindHash(std::uint32_t tick, std::uint64_t& hash) const {
+    if (tick > current_.tick || current_.tick - tick >= kKept) {
+        return false;
+    }
+    hash = hashes_[tick % kKept];
+    return true;
+}
+
 bool LockstepMatch::CanStep() const {
     return status_ == Status::kPlaying && current_.tick < next_press_ &&
            current_.tick < next_remote_press_;
@@ -86,8 +94,8 @@ void LockstepMatch::CheckHash() {
         return;
     }
     has_remote_hash_ = false;
-    const bool still_kept = current_.tick - remote_hash_tick_ < kKept;
-    if (still_kept && hashes_[remote_hash_tick_ % kKept] != remote_hash_) {
+    std::uint64_t ours = 0;
+    if (FindHash(remote_hash_tick_, ours) && ours != remote_hash_) {
         status_ = Status::kOutOfStep;
     }
 }

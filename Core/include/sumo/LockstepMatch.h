@@ -57,17 +57,22 @@ public:
     std::size_t LocalPlayer() const { return local_player_; }
     const SimState& Current() const { return current_; }
 
+    // The hash of the state at the start of a tick. Only the newest kKept ticks are known.
+    bool FindHash(std::uint32_t tick, std::uint64_t& hash) const;
+
     // Where to draw a wrestler now, between the last two ticks.
     Vec2 ShownPosition(std::size_t player) const;
 
-private:
     // More than twice the ticks that can be on their way at once.
     static constexpr std::uint32_t kKept = 128;
+
+private:
     static_assert(InputPacket::kMostInputs < kKept);
 
-    // The newest presses always wait here: this side is never more than kInputDelay ticks
-    // ahead of the match.
-    bool WantsPress() const { return next_press_ <= current_.tick + kInputDelay; }
+    // One new press for each tick, always kInputDelay ahead of the match.
+    bool WantsPress() const {
+        return status_ == Status::kPlaying && next_press_ <= current_.tick + kInputDelay;
+    }
     bool CanStep() const;
     void AddPress(const SimInput& input);
     void StepOnce();
@@ -86,8 +91,8 @@ private:
     SimState previous_ = StartState();
     SimState current_ = StartState();
 
-    // All of these hold tick t at t % kKept. A player's presses are known before the tick
-    // below that belongs to them.
+    // All of these hold tick t at t % kKept. Presses are known for every tick before
+    // next_press_ and next_remote_press_.
     std::array<SimInput, kKept> local_presses_{};
     std::array<SimInput, kKept> remote_presses_{};
     std::array<std::uint64_t, kKept> hashes_{};

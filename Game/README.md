@@ -24,7 +24,9 @@ There's no map or Blueprint. The game mode builds the ring, lights and camera in
 Unreal's empty `/Engine/Maps/Entry` map when play starts.
 
 `Sumo.uproject` turns off every engine plugin by default. Add one to its `Plugins` list
-when the game needs it.
+when the game needs it. Two are on because the engine's own settings expect them, and
+packaging fails or warns without them: `Cascade` (old particle effects) and `ACLPlugin`
+(animation compression).
 
 To open it with an installed engine:
 
