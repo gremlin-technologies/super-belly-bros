@@ -1,0 +1,15 @@
+{
+  "smallest_pop": 1.4,
+  "bounce": 0.45,
+  "wobble_gain": 0.009,
+  "pause_most": 7,
+  "squash": 0.28,
+  "damping": 0.3,
+  "swell": 0.25,
+  "lean": 18,
+  "hop": 0.3,
+  "zoom": 0.07,
+  "shake": 0.07,
+  "dust": 0.5,
+  "boing": 0.15
+}

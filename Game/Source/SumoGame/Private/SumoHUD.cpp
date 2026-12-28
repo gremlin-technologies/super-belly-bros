@@ -60,6 +60,11 @@ void ASumoHUD::DrawHUD()
 		}
 	}
 
+#if !UE_BUILD_SHIPPING
+	DrawText(FString::Printf(TEXT("Preset: %s   F2 next   F1 sliders"), *Game->GetPresetName()), FLinearColor::White, 24.0f,
+		Canvas->ClipY - 40.0f, GEngine->GetMediumFont());
+#endif
+
 	const FString Message = Game->GetLinkMessage();
 	if (!Message.IsEmpty())
 	{

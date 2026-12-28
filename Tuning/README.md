@@ -8,6 +8,7 @@ old numbers and says what to fix.
 | --- | --- |
 | `default.json` | Values that decide who wins |
 | `show.json` | How it looks and sounds: squash, jiggle, camera, dust, thuds. Never changes who wins |
+| `presets/*.json` | Only the values that differ from the two files, as `"name": number` |
 
 Each value has its range, its unit and a note. In a downloaded build this folder is
 `Sumo/Tuning`. `./Sumo.sh --tuning /full/path` uses another one.

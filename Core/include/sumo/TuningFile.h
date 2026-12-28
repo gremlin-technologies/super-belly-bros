@@ -37,6 +37,16 @@ SUMO_API std::string FormatDecimal(Fixed value);
 // is wrong. The output is then unchanged.
 SUMO_API bool ParseTuningFile(std::string_view text, std::vector<TuningEntry>& entries, std::string& error);
 
+// A preset is a flat list of values that differ from the files:
+//
+//   { "bounce": 0.8, "zoom": 0.3 }
+struct PresetValue {
+    std::string name;
+    Fixed value;
+};
+SUMO_API bool ParsePreset(std::string_view text, std::vector<PresetValue>& values, std::string& error);
+SUMO_API std::string FormatPreset(const std::vector<PresetValue>& values);
+
 struct NamedValue {
     const char* name;
     Fixed* value;

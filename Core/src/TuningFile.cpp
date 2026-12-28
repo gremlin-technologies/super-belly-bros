@@ -259,6 +259,41 @@ bool ParseTuningFile(std::string_view text, std::vector<TuningEntry>& entries, s
     return true;
 }
 
+bool ParsePreset(std::string_view text, std::vector<PresetValue>& values, std::string& error) {
+    if (text.size() > kLargestFile) {
+        error = "The file is too large";
+        return false;
+    }
+    JsonReader reader(text, error);
+    std::vector<PresetValue> read;
+    const bool ok = reader.Object([&](const std::string& name) {
+        for (const PresetValue& other : read) {
+            if (other.name == name) {
+                return reader.Fail(name + " is there twice");
+            }
+        }
+        Fixed value;
+        if (!reader.Number(value)) {
+            return false;
+        }
+        read.push_back({name, value});
+        return true;
+    });
+    if (!ok || !reader.End()) {
+        return false;
+    }
+    values = std::move(read);
+    return true;
+}
+
+std::string FormatPreset(const std::vector<PresetValue>& values) {
+    std::string text = "{";
+    for (const PresetValue& one : values) {
+        text += (text.size() == 1 ? "\n  \"" : ",\n  \"") + one.name + "\": " + FormatDecimal(one.value);
+    }
+    return text + "\n}\n";
+}
+
 bool SetValues(const std::vector<TuningEntry>& entries, const std::vector<NamedValue>& values,
                std::string& error) {
     std::string missing;

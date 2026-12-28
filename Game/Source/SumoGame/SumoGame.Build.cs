@@ -14,9 +14,10 @@ public class SumoGame : ModuleRules
 
 		// Puts the tuning files in a packaged game, as loose files anyone can edit. The
 		// build leaves a copy in Game/Tuning on the way.
-		foreach (string Source in Directory.GetFiles(Path.Combine(ModuleDirectory, "../../../Tuning"), "*.json"))
+		string Tuning = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../../Tuning"));
+		foreach (string Source in Directory.GetFiles(Tuning, "*.json", SearchOption.AllDirectories))
 		{
-			RuntimeDependencies.Add("$(ProjectDir)/Tuning/" + Path.GetFileName(Source), Path.GetFullPath(Source),
+			RuntimeDependencies.Add("$(ProjectDir)/Tuning/" + Path.GetRelativePath(Tuning, Source).Replace('\\', '/'), Source,
 				StagedFileType.NonUFS);
 		}
 	}

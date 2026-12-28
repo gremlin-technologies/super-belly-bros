@@ -103,6 +103,62 @@ TEST(TuningFile, TheFilesHaveEveryValue) {
     CheckFile<ShowTuning>("show.json");
 }
 
+// The game looks values up by name alone, whichever file they are in.
+TEST(TuningFile, NoNameIsInBothFiles) {
+    std::vector<TuningEntry> rules;
+    std::vector<TuningEntry> show;
+    std::string error;
+    CHECK(ParseTuningFile(FileText("default.json"), rules, error));
+    CHECK(ParseTuningFile(FileText("show.json"), show, error));
+    for (const TuningEntry& one : rules) {
+        for (const TuningEntry& other : show) {
+            CHECK(one.name != other.name);
+        }
+    }
+}
+
+TEST(TuningFile, EveryPresetFitsTheFiles) {
+    std::vector<TuningEntry> all;
+    std::string error;
+    for (const char* name : {"default.json", "show.json"}) {
+        std::vector<TuningEntry> entries;
+        CHECK(ParseTuningFile(FileText(name), entries, error));
+        all.insert(all.end(), entries.begin(), entries.end());
+    }
+    for (const char* name : {"soft", "bouncy", "ridiculous"}) {
+        std::vector<PresetValue> preset;
+        CHECK(ParsePreset(FileText(std::string("presets/") + name + ".json"), preset, error));
+        CHECK(preset.size() > 5);
+        for (const PresetValue& one : preset) {
+            bool fits = false;
+            for (const TuningEntry& entry : all) {
+                fits = fits || (entry.name == one.name && one.value >= entry.min && one.value <= entry.max);
+            }
+            CHECK(fits);
+        }
+    }
+}
+
+TEST(TuningFile, APresetReadsBackAsItWasSaved) {
+    const std::vector<PresetValue> saved = {{"bounce", Fixed::FromRatio(8, 10)}, {"zoom", Fixed()}};
+    const std::string text = FormatPreset(saved);
+    CHECK_EQ(text, std::string("{\n  \"bounce\": 0.8,\n  \"zoom\": 0\n}\n"));
+    for (const std::vector<PresetValue>& one : {saved, std::vector<PresetValue>()}) {
+        std::vector<PresetValue> read(3);
+        std::string error;
+        CHECK(ParsePreset(FormatPreset(one), read, error));
+        CHECK_EQ(read.size(), one.size());
+        for (std::size_t i = 0; i < read.size(); ++i) {
+            CHECK_EQ(read[i].name, one[i].name);
+            CHECK_EQ(read[i].value, one[i].value);
+        }
+    }
+    std::vector<PresetValue> read;
+    std::string error;
+    CHECK(!ParsePreset("{ \"bounce\": 1,\n \"bounce\": 2 }", read, error));
+    CHECK_EQ(error, std::string("Line 2: bounce is there twice"));
+}
+
 TEST(TuningFile, KeepsEveryPartOfAnEntry) {
     std::vector<TuningEntry> entries;
     std::string error;

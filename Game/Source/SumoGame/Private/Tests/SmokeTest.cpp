@@ -193,6 +193,47 @@ bool FSumoTuningTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Saved"), Save(TEXT("\"walk_speed\": { \"value\": 8")));
 	TestTrue(TEXT("Back again"), Tuning.Update(4.0));
 	TestEqual(TEXT("No problem at the end"), Tuning.GetProblem(), FString());
+
+	// Presets, sliders and saving, on the same folder.
+	const auto IndexOf = [&Tuning](const char* Name)
+	{
+		for (int32 Index = 0; Index < static_cast<int32>(Tuning.GetEntries().size()); ++Index)
+		{
+			if (Tuning.GetEntries()[Index].name == Name)
+			{
+				return Index;
+			}
+		}
+		return -1;
+	};
+	FFileHelper::SaveStringToFile(TEXT("{ \"bounce\": 2, \"zoom\": 0.5 }"), *(Folder / TEXT("presets/big.json")));
+	TestEqual(TEXT("No preset at first"), Tuning.GetPresetName(), FString(TEXT("default")));
+	Tuning.NextPreset();
+	TestEqual(TEXT("The preset"), Tuning.GetPresetName(), FString(TEXT("big")));
+	TestTrue(TEXT("It changes a rule"), Tuning.GetRules().bounce == sumo::Fixed::FromInt(2));
+	TestTrue(TEXT("And the show"), Tuning.GetShow().zoom == sumo::Fixed::FromRatio(1, 2));
+	TestTrue(TEXT("Not the rest"), Tuning.GetRules().walk_speed == sumo::Fixed::FromInt(8));
+
+	const int32 Recoil = IndexOf("recoil");
+	TestFalse(TEXT("Recoil is as in the file"), Tuning.IsChanged(Recoil));
+	Tuning.SetShare(Recoil, 0.5031);
+	TestTrue(TEXT("A slider lands on a round number"), Tuning.GetRules().recoil == sumo::Fixed::FromRatio(505, 1000) ||
+		Tuning.GetRules().recoil == sumo::Fixed::FromRatio(5, 10));
+	const sumo::Fixed Slid = Tuning.GetRules().recoil;
+	TestEqual(TEXT("The star for a change"), Tuning.GetPresetName(), FString(TEXT("big*")));
+	TestTrue(TEXT("The change as text"), Tuning.DescribeChanges().Contains(TEXT("- recoil: 0.5")));
+
+	TestEqual(TEXT("Saved under a new name"), Tuning.SavePreset(), FString(TEXT("mine-1")));
+	FSumoTuning Later(Folder);
+	Later.NextPreset();
+	Later.NextPreset();
+	TestEqual(TEXT("There after a restart"), Later.GetPresetName(), FString(TEXT("mine-1")));
+	TestTrue(TEXT("With the same values"), Later.GetRules().recoil == Slid &&
+		Later.GetRules().bounce == sumo::Fixed::FromInt(2) && Later.GetShow().zoom == sumo::Fixed::FromRatio(1, 2));
+	Later.NextPreset();
+	TestEqual(TEXT("And back to none"), Later.GetPresetName(), FString(TEXT("default")));
+	TestTrue(TEXT("With the file's values"), Later.GetRules().bounce != sumo::Fixed::FromInt(2));
+
 	IFileManager::Get().DeleteDirectory(*Folder, false, true);
 	return true;
 }

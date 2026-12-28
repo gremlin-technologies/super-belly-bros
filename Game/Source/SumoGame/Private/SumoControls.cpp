@@ -85,6 +85,20 @@ TArray<int32> FSumoControls::TakeBellyPresses()
 	return MoveTemp(BellyPresses);
 }
 
+bool FSumoControls::TakePanelPress()
+{
+	const bool bPressed = bPanelPressed;
+	bPanelPressed = false;
+	return bPressed;
+}
+
+bool FSumoControls::TakePresetPress()
+{
+	const bool bPressed = bPresetPressed;
+	bPresetPressed = false;
+	return bPressed;
+}
+
 void FSumoControls::Release()
 {
 	Devices.Reset();
@@ -106,6 +120,17 @@ int32 FSumoControls::DeviceOf(const FInputEvent& Event, const FKey& Key)
 bool FSumoControls::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& Event)
 {
 	const FKey Key = Event.GetKey();
+#if !UE_BUILD_SHIPPING
+	const bool bPanel = Key == EKeys::F1 || Key == EKeys::Tab;
+	const bool bPreset = Key == EKeys::F2 || Key == EKeys::Gamepad_Special_Left;
+	if (bPanel || bPreset)
+	{
+		bPanelPressed = bPanelPressed || (bPanel && !Event.IsRepeat());
+		bPresetPressed = bPresetPressed || (bPreset && !Event.IsRepeat());
+		// Unreal has uses of its own for these, so it doesn't get to see them.
+		return true;
+	}
+#endif
 	const int32 Device = DeviceOf(Event, Key);
 	bool bWasDown = false;
 	Devices.FindOrAdd(Device).Held.Add(Key, &bWasDown);
