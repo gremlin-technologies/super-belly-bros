@@ -21,3 +21,6 @@ mistakes (GCC or Clang).
 
 The build stops when `include` or `src` uses floating point, a block comment, a raw
 string, or a file that isn't `.h`, `.cpp` or `.inl`. Each of those could hide a float.
+
+`sumo_hashes` runs a scripted match and prints a hash every 100 ticks. Every push builds
+it with GCC, Clang and MSVC, and the check fails when one prints something different.
