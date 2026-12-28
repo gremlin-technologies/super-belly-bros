@@ -20,3 +20,6 @@ mistakes (GCC or Clang).
 | `include/sumo/Sim.h` | The match state, `Step` and `HashState` |
 
 The build stops when `include` or `src` uses floating point.
+
+`sumo_hashes` runs a scripted match and prints a hash every 100 ticks. Every push builds
+it with GCC, Clang and MSVC, and the check fails when one prints something different.
