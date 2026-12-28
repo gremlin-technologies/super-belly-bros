@@ -12,8 +12,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: core-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: core-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  # Every commit on main keeps its own result.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
