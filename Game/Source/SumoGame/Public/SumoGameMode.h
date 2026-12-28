@@ -36,6 +36,7 @@ private:
 	void Advance(int64 Nanoseconds);
 	void ShowMatch();
 	void ReportHashes();
+	void TakePicture();
 
 	FSumoLaunchOptions Options;
 
@@ -48,6 +49,8 @@ private:
 
 	// The next tick whose hash goes to the log.
 	uint32 NextReportTick = 0;
+
+	bool bAskedForPicture = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<ASumoArena> Arena;

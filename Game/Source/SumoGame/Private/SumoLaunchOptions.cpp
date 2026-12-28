@@ -32,6 +32,10 @@ FSumoLaunchOptions FSumoLaunchOptions::Parse(const TCHAR* CommandLine)
 		{
 			Options.bScripted = true;
 		}
+		else if (Words[Index] == TEXT("--picture"))
+		{
+			Options.PictureFile = Value;
+		}
 		else if (Words[Index] == TEXT("--stop-at") && Value.IsNumeric())
 		{
 			Options.StopAtTick = static_cast<uint32>(FMath::Max(0, FCString::Atoi(*Value)));

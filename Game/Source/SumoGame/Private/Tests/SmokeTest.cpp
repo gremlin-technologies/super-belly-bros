@@ -88,6 +88,8 @@ bool FSumoLaunchOptionsTest::RunTest(const FString& Parameters)
 	const FSumoLaunchOptions Join = FSumoLaunchOptions::Parse(TEXT("--join 10.0.0.2:9000 -log"));
 	TestTrue(TEXT("Join"), Join.Link == ELink::Join);
 	TestEqual(TEXT("Address"), Join.JoinAddress, FString(TEXT("10.0.0.2:9000")));
+	TestEqual(TEXT("Picture"), FSumoLaunchOptions::Parse(TEXT("--picture /tmp/a.png")).PictureFile,
+		FString(TEXT("/tmp/a.png")));
 	return true;
 }
 

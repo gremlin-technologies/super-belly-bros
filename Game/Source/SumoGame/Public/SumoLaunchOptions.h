@@ -8,6 +8,8 @@
 // For the automatic check of two copies:
 //   --scripted              press buttons by script instead of reading the controls
 //   --stop-at tick          write the match's hash at this tick to the log, then quit
+// For pictures:
+//   --picture file.png      save what's on the screen after one second, then quit
 struct SUMOGAME_API FSumoLaunchOptions
 {
 	enum class ELink : uint8
@@ -22,6 +24,7 @@ struct SUMOGAME_API FSumoLaunchOptions
 	FString JoinAddress;
 	bool bScripted = false;
 	uint32 StopAtTick = 0;
+	FString PictureFile;
 
 	static FSumoLaunchOptions Parse(const TCHAR* CommandLine);
 };

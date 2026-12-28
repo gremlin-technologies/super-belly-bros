@@ -9,6 +9,7 @@
 #include "SumoHUD.h"
 #include "SumoUnits.h"
 #include "SumoWrestler.h"
+#include "UnrealClient.h"
 #include "UdpTransport.h"
 
 #include "sumo/KnownHashes.h"
@@ -20,6 +21,7 @@ namespace
 constexpr uint32 TicksBetweenReports = 1000;
 // After its last tick a copy plays on for three seconds, so the other one can finish too.
 constexpr uint32 ExtraTicks = 180;
+constexpr uint32 PictureTick = 60;
 }
 
 ASumoGameMode::ASumoGameMode()
@@ -83,6 +85,7 @@ void ASumoGameMode::Tick(float DeltaSeconds)
 	Advance(FMath::RoundToInt64(static_cast<double>(DeltaSeconds) * 1.0e9));
 	ShowMatch();
 	ReportHashes();
+	TakePicture();
 }
 
 void ASumoGameMode::Advance(int64 Nanoseconds)
@@ -170,6 +173,26 @@ void ASumoGameMode::ReportHashes()
 		LinkedMatch->GetStatus() == sumo::LockstepMatch::Status::kLinkFailed)
 	{
 		UE_LOG(LogSumo, Display, TEXT("Sumo stopped at tick %u. %s"), Tick, *GetLinkMessage());
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+void ASumoGameMode::TakePicture()
+{
+	if (Options.PictureFile.IsEmpty() || GetMatchState().tick < PictureTick)
+	{
+		return;
+	}
+	if (!bAskedForPicture)
+	{
+		bAskedForPicture = true;
+		FScreenshotRequest::RequestScreenshot(Options.PictureFile, true, false);
+		return;
+	}
+	// Unreal takes the picture at the end of a frame and writes it right after.
+	if (!FScreenshotRequest::IsScreenshotRequested())
+	{
+		UE_LOG(LogSumo, Display, TEXT("Sumo saved a picture to %s"), *Options.PictureFile);
 		FPlatformMisc::RequestExit(false);
 	}
 }
