@@ -37,6 +37,8 @@ private:
 	void ShowMatch();
 	void ReportHashes();
 	void TakePicture();
+	void HoldKeys();
+	void ReportPositions();
 
 	FSumoLaunchOptions Options;
 
@@ -51,6 +53,7 @@ private:
 	uint32 NextReportTick = 0;
 
 	bool bAskedForPicture = false;
+	bool bHoldingKeys = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<ASumoArena> Arena;

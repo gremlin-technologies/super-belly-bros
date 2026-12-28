@@ -32,6 +32,10 @@ FSumoLaunchOptions FSumoLaunchOptions::Parse(const TCHAR* CommandLine)
 		{
 			Options.bScripted = true;
 		}
+		else if (Words[Index] == TEXT("--hold-keys"))
+		{
+			Value.ParseIntoArray(Options.HeldKeys, TEXT(","));
+		}
 		else if (Words[Index] == TEXT("--picture"))
 		{
 			Options.PictureFile = Value;

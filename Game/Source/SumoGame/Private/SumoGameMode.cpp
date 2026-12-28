@@ -3,6 +3,9 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/PlatformTime.h"
+#include "InputCoreTypes.h"
+#include "InputKeyEventArgs.h"
 #include "Misc/CommandLine.h"
 #include "SumoArena.h"
 #include "SumoControls.h"
@@ -22,6 +25,8 @@ constexpr uint32 TicksBetweenReports = 1000;
 // After its last tick a copy plays on for three seconds, so the other one can finish too.
 constexpr uint32 ExtraTicks = 180;
 constexpr uint32 PictureTick = 60;
+// The game has settled by then, and nobody has moved yet.
+constexpr uint32 HoldKeysTick = 10;
 }
 
 ASumoGameMode::ASumoGameMode()
@@ -82,9 +87,11 @@ void ASumoGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	HoldKeys();
 	Advance(FMath::RoundToInt64(static_cast<double>(DeltaSeconds) * 1.0e9));
 	ShowMatch();
 	ReportHashes();
+	ReportPositions();
 	TakePicture();
 }
 
@@ -195,4 +202,42 @@ void ASumoGameMode::TakePicture()
 		UE_LOG(LogSumo, Display, TEXT("Sumo saved a picture to %s"), *Options.PictureFile);
 		FPlatformMisc::RequestExit(false);
 	}
+}
+
+void ASumoGameMode::HoldKeys()
+{
+	APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (bHoldingKeys || Options.HeldKeys.IsEmpty() || !Player || GetMatchState().tick < HoldKeysTick)
+	{
+		return;
+	}
+	bHoldingKeys = true;
+	for (const FString& Name : Options.HeldKeys)
+	{
+		const FKey Key(*Name);
+		if (!Key.IsValid())
+		{
+			UE_LOG(LogSumo, Error, TEXT("There's no key called %s."), *Name);
+			continue;
+		}
+		// The way a real key press arrives from the window.
+		Player->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, IE_Pressed, 1.0f,
+			false, FPlatformTime::Cycles64()));
+	}
+}
+
+void ASumoGameMode::ReportPositions()
+{
+	if (LinkedMatch || Options.StopAtTick == 0 || GetMatchState().tick < Options.StopAtTick)
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
+	{
+		const FVector InMatch = SumoUnits::ToWorld(GetMatchState().wrestlers[Index].position);
+		const FVector Shown = Wrestlers[Index]->GetActorLocation();
+		UE_LOG(LogSumo, Display, TEXT("Sumo wrestler %d match %.1f %.1f shown %.1f %.1f"), Index, InMatch.X, InMatch.Y,
+			Shown.X, Shown.Y);
+	}
+	FPlatformMisc::RequestExit(false);
 }
