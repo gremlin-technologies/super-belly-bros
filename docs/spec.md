@@ -4,7 +4,7 @@ This is a snapshot of the owner's design doc, taken December 28, 2026. The doc i
 the live version. Where this file and `decisions.md` differ, `decisions.md` wins.
 In here, "you" is the owner.
 
-Two round wrestlers charge up, launch belly first and try to bounce each other out of the ring, best of three, online from the first playable build. The plan puts the bounce in a small, plain C++ core that Claude can test in seconds, and lets Unreal draw it.
+Two round wrestlers charge up, launch belly first and try to bounce each other out of the ring, best of three, two players on one screen. Online play comes later, and the code is built so it can. The plan puts the bounce in a small, plain C++ core that Claude can test in seconds, and lets Unreal draw it.
 
 Choices still open are listed in [decisions.md](decisions.md).
 
@@ -81,6 +81,8 @@ The first ten change the outcome, so both players must run the same numbers and 
 
 ## Online play
 
+This is milestone 5. Local play comes first, and the plan below is why the code is already built for it.
+
 Use rollback, the method modern fighting games use. The two computers swap only button presses, each guesses the other's next press, and when a guess is wrong the game rewinds a few frames and replays them.
 
 ### Why it fits
@@ -106,8 +108,8 @@ Up to about 100 ms it should feel clean. Past 150 ms you'd see wrestlers jump, s
 
 | Topic | Plan |
 | --- | --- |
-| Playing a friend | A short room code, from milestone 2 |
-| Playing a stranger | Quick match, from milestone 4 |
+| Playing a friend | A short room code, from milestone 5 |
+| Playing a stranger | Quick match, from milestone 6 |
 | Connecting | [Epic Online Services](https://onlineservices.epicgames.com/multiplayer): it connects home networks directly, and [passes traffic through a relay when it can't](https://github.com/Majik-Gaming/majik.client/issues/104) |
 | Sign-in | None while testing, then the player's Steam account at release |
 | A player drops | Pause and wait up to 10 seconds. If they don't return, the other player wins the match |
@@ -198,7 +200,7 @@ If the GitHub route fails its first ticket, go private with a runner on your box
 - [ ] Link your GitHub account to an Epic Games account and accept Unreal's license.
 - [ ] Create a classic GitHub token that can only read packages, and save it in the repo as the secret `EPIC_GHCR_TOKEN`.
 - [ ] Merge the two pull requests that add the build workflows ([#3](https://github.com/gremlin-technologies/super-belly-bros/issues/3) and [#5](https://github.com/gremlin-technologies/super-belly-bros/issues/5)).
-- [ ] Before milestone 2, create the game in Epic's developer portal.
+- [ ] Before milestone 5, create the game in Epic's developer portal.
 
 ### Your computer
 
@@ -215,18 +217,18 @@ Each milestone ends with something you play, and the next one's tickets wait unt
 | Milestone | You play or look at | You judge | What may change |
 | --- | --- | --- | --- |
 | **0. It runs** | A Linux build with two capsules on a disc, moving in step on two copies | Does it start on your machine? Is getting a build easy? | Build setup, engine version |
-| **1a. First bounce** | Two gray capsules, same screen or two windows, with charge, launch, hit pause, squash and one thud sound | Do you laugh? Do you want another go? | Every bounce value, the one-button idea |
-| **1b. Bounce with lag** | The same, with a slider for fake lag from 0 to 250 ms | Where does it stop feeling fair? | Input delay, how corrections are hidden, whether rollback stays |
-| **2. Real match** | Best of three against a friend in another house, joined by room code | Round length, the shrinking ring, learning it with no instructions | Rules, timer, controls, disconnect handling |
-| **3. The look** | One finished wrestler, a ring, camera work and real sound | Style, and whether big hits read clearly | Art direction, belly motion, camera |
-| **4. Reasons to replay** | Four wrestlers, quick match against strangers, rematch flow | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
-| **5. Ready for strangers** | A Steam test build with settings, controller prompts and crash reports | Would you hand this to someone you don't know? | Launch scope, price, platforms |
+| **1. First bounce** | Two gray capsules on one screen, with charge, launch, hit pause, squash and one thud sound, and sliders for the feel | Do you laugh? Do you want another go? | Every bounce value, the one-button idea |
+| **2. Couch match** | A full match for two on one couch: title screen, joining with controllers, best of three, round clock and shrinking ring | Round length, the shrinking ring, learning it with no instructions | Rules, timer, controls, screens |
+| **3. The look** | One finished wrestler, a ring, camera work and real sound | Style, telling the players apart, and whether big hits read clearly | Art direction, belly motion, camera |
+| **4. Reasons to replay** | Four wrestlers, a rematch flow and more to do on one couch | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
+| **5. Online** | The finished match against a friend in another house, joined by room code | Where lag stops feeling fair, and whether drops make sense | Input delay, how corrections are hidden, whether rollback stays |
+| **6. Ready for strangers** | A Steam test build with settings, controller prompts and crash reports | Would you hand this to someone you don't know? | Launch scope, price, platforms |
 
-**The gate after 1b:** if the capsules aren't fun by then, keep tuning or change the idea. Better models won't fix it.
+**The gate after 2:** if the capsules aren't fun by then, keep tuning or change the idea. Better models won't fix it.
 
 ## How the tickets flow
 
-The [backlog](https://github.com/gremlin-technologies/super-belly-bros/milestones) holds 32 tickets through milestone 2 and one outline for each later milestone. Tickets get the `queued` label one milestone at a time, when the owner says to start. The mailgoose loop carries over: `queued` issues are built lowest number first, a separate reviewer checks each pull request, and nobody merges their own. Three things are new because a reviewer can't judge fun or looks.
+The [backlog](https://github.com/gremlin-technologies/super-belly-bros/milestones) holds 32 tickets, for the first two milestones and for online, and one outline for each of the others. Tickets get the `queued` label one milestone at a time, when the owner says to start. The mailgoose loop carries over: `queued` issues are built lowest number first, a separate reviewer checks each pull request, and nobody merges their own. Three things are new because a reviewer can't judge fun or looks.
 
 - **Playtest gates:** each milestone ends in one `playtest` issue for you, with a build link and three or four questions. Tickets for the next milestone aren't marked `queued` until you close it, and your notes become tickets first.
 - **`needs-feel`:** a change to feel ships as a named preset you can switch to in the game. The reviewer can merge it because the default doesn't change until you pick it.
