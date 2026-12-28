@@ -59,6 +59,10 @@ add_executable(sumo_hashes tools/hashes.cpp)
 set_target_properties(sumo_hashes PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(sumo_hashes PRIVATE sumo_core sumo_options)
 
+add_executable(sumo_feel_report tools/Bot.h tools/Bot.cpp tools/feel_report.cpp)
+set_target_properties(sumo_feel_report PROPERTIES CXX_EXTENSIONS OFF)
+target_link_libraries(sumo_feel_report PRIVATE sumo_core sumo_options)
+
 if(SUMO_TESTS)
   enable_testing()
   add_executable(sumo_core_tests
@@ -92,6 +96,8 @@ if(SUMO_TESTS)
     -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/src
     -DWRAPPER=${CMAKE_CURRENT_SOURCE_DIR}/../Game/Source/SumoCore/Private/CoreSources.cpp
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckUnrealSources.cmake)
+
+  add_test(NAME FeelReport COMMAND sumo_feel_report ${CMAKE_CURRENT_SOURCE_DIR}/../Tuning)
 
   # Each folder but "clean" holds one planted problem the check must catch.
   foreach(plant

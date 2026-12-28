@@ -20,7 +20,7 @@
     "hit_speed": { "value": 1.5, "min": 0.9, "max": 10, "unit": "m/s", "note": "Bellies that meet slower than this only push" },
     "walk_power": { "value": 0.4, "min": 0, "max": 1, "unit": "share", "note": "How much a hit counts when you only walked into it. 1 is as much as a launch" },
     "smallest_pop": { "value": 1.8, "min": 0, "max": 20, "unit": "m/s", "note": "Even the lightest hit bounces this much" },
-    "bounce": { "value": 0.65, "min": 0, "max": 4, "unit": "times closing speed", "note": "The big one. Higher sends everyone further" },
+    "bounce": { "value": 0.55, "min": 0, "max": 4, "unit": "times closing speed", "note": "The big one. Higher sends everyone further" },
     "recoil": { "value": 0.25, "min": 0, "max": 1, "unit": "share", "note": "How much of the bounce comes back at whoever drove the hit" },
     "stun": { "value": 0.04, "min": 0, "max": 0.3, "unit": "s per m/s of knock", "note": "Helpless skidding after a hit. Higher slides further" },
     "wobble_gain": { "value": 0.012, "min": 0, "max": 0.2, "unit": "per m/s of knock", "note": "How much each hit adds to the next one" },
