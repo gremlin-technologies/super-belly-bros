@@ -4,6 +4,19 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: Walking (SUMO-06)
+
+### Defaults
+
+- **The rope is a wall for now.** Wrestlers slide along it until SUMO-13 adds ring-outs.
+  They also walk through each other until SUMO-12 adds the belly hit.
+- **Walking closes a fixed share of the gap to the wanted speed each tick.** One number,
+  `grip`, sets both how fast they get going and how far they slide.
+- **What you see is up to one tick behind the match,** 17 ms, so motion is smooth on
+  any screen.
+- **Unreal's plain input classes,** not Enhanced Input. SUMO-14 can change that when it
+  hands out devices.
+
 ## 2026-12-28: Starting point
 
 ### Settled

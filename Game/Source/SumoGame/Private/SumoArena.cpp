@@ -6,12 +6,14 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SumoUnits.h"
 #include "UObject/ConstructorHelpers.h"
+
+#include "sumo/Sim.h"
 
 namespace
 {
 // Unreal works in centimeters. Unreal's basic cylinder is 100 across and 100 tall.
-constexpr double RingRadius = 455.0;
 constexpr double RingHeight = 40.0;
 constexpr double BasicShapeSize = 100.0;
 }
@@ -29,6 +31,7 @@ ASumoArena::ASumoArena()
 	SetRootComponent(Ring);
 	Ring->SetStaticMesh(Cylinder.Object);
 	Ring->SetMaterial(0, Material.Object);
+	const double RingRadius = SumoUnits::ToCentimeters(sumo::SimTuning().ring_radius);
 	Ring->SetWorldScale3D(FVector(2.0 * RingRadius / BasicShapeSize, 2.0 * RingRadius / BasicShapeSize,
 		RingHeight / BasicShapeSize));
 	Ring->SetRelativeLocation(FVector(0.0, 0.0, -0.5 * RingHeight));

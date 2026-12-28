@@ -8,6 +8,18 @@ The Unreal project, for Unreal Engine 5.9.
 | `SumoNet` | Will carry packets between the players (SUMO-07) |
 | `SumoGame` | Builds the scene, runs matches and shows them |
 
+## Controls for now
+
+| Wrestler | Move | Belly button |
+| --- | --- | --- |
+| Left (red) | W A S D, or a controller's left stick | Space, or the bottom face button |
+| Right (blue) | Arrow keys | Right Ctrl |
+
+The belly button does nothing until SUMO-11. The top left corner shows the tick, ticks per
+second and a number that must be the same on both copies of an online match.
+
+## How it's put together
+
 There's no map or Blueprint. The game mode builds the ring, lights and camera in
 Unreal's empty `/Engine/Maps/Entry` map when play starts.
 

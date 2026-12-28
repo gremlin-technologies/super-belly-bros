@@ -34,8 +34,10 @@ add_custom_target(sumo_check_no_float
 add_library(sumo_core STATIC
   include/sumo/Fixed.h
   include/sumo/KnownHashes.h
+  include/sumo/LocalMatch.h
   include/sumo/Random.h
   include/sumo/Sim.h
+  include/sumo/TickClock.h
   include/sumo/Vec2.h
   src/Sim.cpp)
 set_target_properties(sumo_core PROPERTIES CXX_EXTENSIONS OFF)
@@ -54,13 +56,14 @@ if(SUMO_TESTS)
     tests/Test.h
     tests/main.cpp
     tests/fixed_test.cpp
+    tests/local_match_test.cpp
     tests/random_test.cpp
     tests/sim_test.cpp
     tests/vec2_test.cpp)
   set_target_properties(sumo_core_tests PROPERTIES CXX_EXTENSIONS OFF)
   target_link_libraries(sumo_core_tests PRIVATE sumo_core sumo_options)
 
-  foreach(suite Fixed Vec2 Random Sim)
+  foreach(suite Fixed Vec2 Random Sim LocalMatch)
     add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
   endforeach()
 
