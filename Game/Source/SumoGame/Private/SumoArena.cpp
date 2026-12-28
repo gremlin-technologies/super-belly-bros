@@ -39,6 +39,8 @@ ASumoArena::ASumoArena()
 	KeyLight->SetUsingAbsoluteScale(true);
 	KeyLight->SetRelativeRotation(FRotator(-50.0, -35.0, 0.0));
 	KeyLight->SetIntensity(4.0f);
+	// Unreal warns when two directional lights rank the same.
+	KeyLight->ForwardShadingPriority = 1;
 
 	FillLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("FillLight"));
 	FillLight->SetupAttachment(Ring);
