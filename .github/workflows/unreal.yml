@@ -91,11 +91,10 @@ jobs:
             sleep 20
           done
           docker logout ghcr.io
-          {
-            echo "Image: \`$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$IMAGE_TAG")\`"
-            echo ""
-            echo "Free after the image: $(df --block-size=G --output=avail / | tail -n 1 | tr -dc '0-9') GB"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          image=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$IMAGE_TAG")
+          free=$(df --block-size=G --output=avail / | tail -n 1 | tr -dc '0-9')
+          echo "::notice title=Image::$image, ${free} GB free after pulling it"
+          printf 'Image: `%s`\n\nFree after the image: %s GB\n' "$image" "$free" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Start the build machine
         run: |
@@ -127,7 +126,9 @@ jobs:
           mkdir -p out/logs
           docker rm --force unreal > /dev/null 2>&1 || true
           sudo chown -R "$(id -u):$(id -g)" out
-          echo "Free at the end: $(df --block-size=G --output=avail / | tail -n 1 | tr -dc '0-9') GB" >> "$GITHUB_STEP_SUMMARY"
+          free=$(df --block-size=G --output=avail / | tail -n 1 | tr -dc '0-9')
+          echo "::notice title=Disk::${free} GB free at the end"
+          echo "Free at the end: ${free} GB" >> "$GITHUB_STEP_SUMMARY"
           tools/ci/unreal_errors.sh out/logs >> "$GITHUB_STEP_SUMMARY"
           if [ "$JOB_STATUS" = "failure" ]; then
             tools/ci/unreal_errors.sh --annotate out/logs
