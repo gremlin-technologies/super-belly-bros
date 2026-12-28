@@ -51,6 +51,16 @@ void FSumoShow::SetTuning(const sumo::ShowTuning& InTuning, const sumo::SimTunin
 	}
 }
 
+void FSumoShow::Reset()
+{
+	for (FBody& Body : Bodies)
+	{
+		Body = FBody();
+	}
+	Zoom = 0.0;
+	Shake = 0.0;
+}
+
 void FSumoShow::OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State)
 {
 	using EType = sumo::SimEvent::Type;
@@ -84,10 +94,7 @@ void FSumoShow::OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State
 		Body.Squash.Speed -= 6.0 * Number(Tuning.squash);
 		break;
 	case EType::kRoundStarted:
-		for (FBody& Fresh : Bodies)
-		{
-			Fresh = FBody();
-		}
+		Reset();
 		break;
 	default:
 		break;

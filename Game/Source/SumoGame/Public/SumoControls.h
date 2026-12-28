@@ -30,6 +30,8 @@ public:
 	// True once for each press.
 	bool TakePanelPress();
 	bool TakePresetPress();
+	// Lets go of everything on one device, for when it is unplugged.
+	void Forget(int32 Device);
 	// Lets go of everything, for when the window stops hearing about keys.
 	void Release();
 

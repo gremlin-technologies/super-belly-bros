@@ -40,6 +40,17 @@ TEST(Seats, AnUnpluggedDeviceComesBackToItsSeat) {
     CHECK_EQ(seats.DeviceOf(1), 3);
 }
 
+TEST(Seats, APressProvesTheDeviceIsBack) {
+    Seats seats;
+    seats.Join(7);
+    seats.Join(3);
+    seats.Unplug(3);
+    // It kept its seat, so nobody new sat down.
+    CHECK(!seats.Join(3));
+    CHECK(!seats.AnyoneUnplugged());
+    CHECK_EQ(seats.DeviceOf(1), 3);
+}
+
 TEST(Seats, AnotherDeviceCanTakeOverForAnUnpluggedOne) {
     Seats seats;
     seats.Join(7);
