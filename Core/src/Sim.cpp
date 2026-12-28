@@ -83,6 +83,8 @@ struct Report {
 // the fall when no ticks are left and the save isn't finished.
 void Balance(Wrestler& wrestler, std::size_t player, const SimInput& input, const SimTuning& tuning,
              const Report& report) {
+    // A belly that leans on them moves them, but gives them no speed to keep.
+    wrestler.velocity = {};
     const Vec2 outward = Normalized(wrestler.position);
     if (Dot(StickDirection(input), outward) < -Fixed::FromRatio(1, 2)) {
         wrestler.save -= 1;
@@ -250,15 +252,17 @@ void WatchRope(SimState& state, const SimTuning& tuning, const Report& report) {
         const bool teetering = wrestler.save > 0;
         bool falls = false;
         if (teetering) {
-            // Out of time, hit outward at any speed, or pushed over the rope by a belly.
-            falls = wrestler.teeter == 0 || speed > Fixed() ||
+            // Out of time, hit outward at any speed, or leaned on until they are 5 cm over.
+            const bool hit = wrestler.recover > 0;
+            falls = wrestler.teeter == 0 || (hit && speed > Fixed()) ||
                     distance > tuning.ring_radius + Fixed::FromRatio(5, 100);
-            if (!falls && wrestler.recover > 0) {
+            if (!falls && hit) {
                 // Hit back into the ring.
                 wrestler.teeter = 0;
                 wrestler.save = 0;
             }
-        } else if (distance > tuning.ring_radius) {
+        } else if (distance > tuning.ring_radius && speed >= Fixed()) {
+            // Someone on the way back in is fine, even a little past the rope.
             falls = speed > tuning.teeter_speed;
             if (!falls) {
                 const Fixed share = tuning.teeter_speed > Fixed() ? Max(speed, Fixed()) / tuning.teeter_speed : Fixed();
