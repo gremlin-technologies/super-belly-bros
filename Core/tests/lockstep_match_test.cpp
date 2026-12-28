@@ -161,6 +161,28 @@ TEST(LockstepMatch, NoticesWhenTheCopiesDisagree) {
     CHECK(pair.matches[0].Current().tick < 30);
 }
 
+// One made-up packet from the far future must not switch the check off.
+TEST(LockstepMatch, NoticesEvenAfterAMadeUpHash) {
+    SimTuning faster;
+    faster.walk_speed = Fixed::FromInt(5);
+    Pair pair({}, 1, faster);
+    for (std::size_t to = 0; to < kPlayerCount; ++to) {
+        for (const std::uint32_t hash_tick : {0xFFFFFFFFU, 1000U, 4U}) {
+            InputPacket packet;
+            packet.player = static_cast<std::uint8_t>(1 - to);
+            packet.needs_tick = 3;
+            packet.hash_tick = hash_tick;
+            pair.link.Inject(to, Bytes(packet));
+        }
+    }
+    for (int i = 0; i < 120; ++i) {
+        pair.Turn();
+    }
+    CHECK(pair.matches[0].GetStatus() == Status::kOutOfStep);
+    CHECK(pair.matches[1].GetStatus() == Status::kOutOfStep);
+    CHECK(pair.matches[0].Current().tick < 30);
+}
+
 TEST(LockstepMatch, IgnoresBadAndMadeUpPackets) {
     Pair pair;
     Random random(9);
@@ -179,6 +201,13 @@ TEST(LockstepMatch, IgnoresBadAndMadeUpPackets) {
             packet.hash = kStartHash;
             packet.needs_tick = 0xFFFFFFFF;
             pair.link.Inject(to, Bytes(packet));
+            // A wrong hash for a tick the other side can't have played yet.
+            packet.needs_tick = 3;
+            packet.hash_tick = 0xFFFFFFFF;
+            packet.hash = 1;
+            pair.link.Inject(to, Bytes(packet));
+            packet.hash_tick = 0;
+            packet.hash = kStartHash;
             packet.needs_tick = 0;
             packet.first_tick = 0xFFFFFFF0;
             packet.input_count = 64;
