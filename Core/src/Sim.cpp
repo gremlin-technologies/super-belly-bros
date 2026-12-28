@@ -79,11 +79,39 @@ struct Report {
     }
 };
 
+// One tick on the rope: steer back in for long enough, or run out of time. WatchRope calls
+// the fall when no ticks are left and the save isn't finished.
+void Balance(Wrestler& wrestler, std::size_t player, const SimInput& input, const SimTuning& tuning,
+             const Report& report) {
+    // A belly that leans on them moves them, but gives them no speed to keep.
+    wrestler.velocity = {};
+    const Vec2 outward = Normalized(wrestler.position);
+    if (Dot(StickDirection(input), outward) < -Fixed::FromRatio(1, 2)) {
+        wrestler.save -= 1;
+    }
+    if (wrestler.save == 0) {
+        wrestler.teeter = 0;
+        wrestler.velocity = -(outward * (tuning.walk_speed / Fixed::FromInt(2)));
+        report(SimEvent::Type::kSaved, player, Fixed(), wrestler.position, outward);
+        return;
+    }
+    wrestler.teeter -= 1;
+}
+
 // Everything a wrestler decides or does alone in one tick. Sets the velocity.
 void Act(SimState& state, std::size_t player, const SimInput& input, const SimTuning& tuning,
          const Report& report) {
     Wrestler& wrestler = state.wrestlers[player];
+    if (wrestler.out != 0) {
+        Skid(wrestler, tuning.launch_drag);
+        return;
+    }
     wrestler.wobble = Max(wrestler.wobble - tuning.wobble_fade / kTicksPerSecondFixed, Fixed());
+    // A hit takes the balance away, so then they skid like anyone else.
+    if (wrestler.teeter > 0 && wrestler.recover == 0) {
+        Balance(wrestler, player, input, tuning, report);
+        return;
+    }
     if (wrestler.launch > 0) {
         if (++wrestler.launch <= ToTicks(tuning.launch_time)) {
             Skid(wrestler, tuning.launch_drag);
@@ -118,20 +146,6 @@ void Act(SimState& state, std::size_t player, const SimInput& input, const SimTu
         return;
     }
     Walk(wrestler, stick * tuning.walk_speed, tuning);
-}
-
-// Nobody can fall out yet, so the rope stops them and they slide along it. SUMO-13
-// replaces this with ring-outs.
-void StayInRing(Wrestler& wrestler, const SimTuning& tuning) {
-    if (Length(wrestler.position) <= tuning.ring_radius) {
-        return;
-    }
-    const Vec2 outward = Normalized(wrestler.position);
-    wrestler.position = outward * tuning.ring_radius;
-    const Fixed outward_speed = Dot(wrestler.velocity, outward);
-    if (outward_speed > Fixed()) {
-        wrestler.velocity -= outward * outward_speed;
-    }
 }
 
 // The way from the left wrestler to the right one. When their middles almost touch, that
@@ -210,6 +224,89 @@ void Bump(SimState& state, const SimTuning& tuning, const Report& report) {
     state.pause = ToCount(tuning.pause_least + (tuning.pause_most - tuning.pause_least) * Min(strength, one));
 }
 
+// Keeps whoever won the round inside while the next one is on its way.
+void StayInRing(Wrestler& wrestler, const SimTuning& tuning) {
+    if (Length(wrestler.position) <= tuning.ring_radius) {
+        return;
+    }
+    const Vec2 outward = Normalized(wrestler.position);
+    wrestler.position = outward * tuning.ring_radius;
+    const Fixed outward_speed = Dot(wrestler.velocity, outward);
+    if (outward_speed > Fixed()) {
+        wrestler.velocity -= outward * outward_speed;
+    }
+}
+
+// Decides who is out at the end of a tick, and who starts to teeter.
+void WatchRope(SimState& state, const SimTuning& tuning, const Report& report) {
+    if (state.pause > 0) {
+        // Let the hit be seen first. They cross when the freeze is over.
+        return;
+    }
+    std::uint32_t fell = 0;
+    for (std::size_t i = 0; i < kPlayerCount; ++i) {
+        Wrestler& wrestler = state.wrestlers[i];
+        const Fixed distance = Length(wrestler.position);
+        const Vec2 outward = Normalized(wrestler.position);
+        const Fixed speed = Dot(wrestler.velocity, outward);
+        const bool teetering = wrestler.save > 0;
+        bool falls = false;
+        if (teetering) {
+            // Out of time, hit outward at any speed, or leaned on until they are 5 cm over.
+            const bool hit = wrestler.recover > 0;
+            falls = wrestler.teeter == 0 || (hit && speed > Fixed()) ||
+                    distance > tuning.ring_radius + Fixed::FromRatio(5, 100);
+            if (!falls && hit) {
+                // Hit back into the ring.
+                wrestler.teeter = 0;
+                wrestler.save = 0;
+            }
+        } else if (distance > tuning.ring_radius && speed >= Fixed()) {
+            // Someone on the way back in is fine, even a little past the rope.
+            falls = speed > tuning.teeter_speed;
+            if (!falls) {
+                const Fixed share = tuning.teeter_speed > Fixed() ? Max(speed, Fixed()) / tuning.teeter_speed : Fixed();
+                wrestler.save = std::max(
+                    ToTicks(tuning.save_least + (tuning.save_most - tuning.save_least) * share), 1U);
+                wrestler.teeter = std::max(ToTicks(tuning.teeter_time), 1U);
+                wrestler.position = outward * tuning.ring_radius;
+                wrestler.velocity = {};
+                wrestler.charge = 0;
+                wrestler.launch = 0;
+                wrestler.recover = 0;
+                report(SimEvent::Type::kTeeterStarted, i, share, wrestler.position, outward);
+            }
+        }
+        if (falls) {
+            wrestler.out = 1;
+            fell += 1;
+            report(SimEvent::Type::kRingOut, i, speed, wrestler.position, outward);
+        }
+    }
+    if (fell == 0) {
+        return;
+    }
+    state.reset = std::max(ToTicks(tuning.reset_time), 1U);
+    for (Wrestler& wrestler : state.wrestlers) {
+        wrestler.teeter = 0;
+        wrestler.save = 0;
+        if (wrestler.out == 0) {
+            wrestler.wins += 1;
+        }
+    }
+}
+
+// Back to the marks, with only the clock and the score kept.
+void StartRound(SimState& state, const Report& report) {
+    SimState fresh = StartState();
+    fresh.tick = state.tick;
+    for (std::size_t i = 0; i < kPlayerCount; ++i) {
+        fresh.wrestlers[i].wins = state.wrestlers[i].wins;
+    }
+    state = fresh;
+    report(SimEvent::Type::kRoundStarted, 0, Fixed(), {}, {});
+}
+
 }  // namespace
 
 SimState StartState() {
@@ -245,9 +342,19 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
     for (Wrestler& wrestler : next.wrestlers) {
         wrestler.position += wrestler.velocity / kTicksPerSecondFixed;
     }
-    Bump(next, tuning, report);
+    if (next.reset == 0) {
+        Bump(next, tuning, report);
+        WatchRope(next, tuning, report);
+        return next;
+    }
     for (Wrestler& wrestler : next.wrestlers) {
-        StayInRing(wrestler, tuning);
+        if (wrestler.out == 0) {
+            StayInRing(wrestler, tuning);
+        }
+    }
+    next.reset -= 1;
+    if (next.reset == 0) {
+        StartRound(next, report);
     }
     return next;
 }

@@ -97,6 +97,15 @@ struct SimTuning {
 
     // Meters from the middle to the rope.
     Fixed ring_radius = Fixed::FromRatio(455, 100);
+    // Crossing the rope slower than this, in meters per second, is a teeter. Faster is out.
+    Fixed teeter_speed = Fixed::FromRatio(45, 10);
+    // Seconds before a teeter ends in a fall.
+    Fixed teeter_time = Fixed::FromRatio(6, 10);
+    // Seconds of steering back in that save you, for the slowest and fastest teeter.
+    Fixed save_least = Fixed::FromRatio(1, 10);
+    Fixed save_most = Fixed::FromRatio(45, 100);
+    // Seconds from a ring-out to the next round.
+    Fixed reset_time = Fixed::FromRatio(15, 10);
 };
 
 // Shows every tuning value with its name in the files. A new value goes in here and in
@@ -131,6 +140,11 @@ constexpr void VisitTuning(Tuning& tuning, Visitor&& visit) {
     visit("bump_keep", tuning.bump_keep);
     visit("bump_return", tuning.bump_return);
     visit("ring_radius", tuning.ring_radius);
+    visit("teeter_speed", tuning.teeter_speed);
+    visit("teeter_time", tuning.teeter_time);
+    visit("save_least", tuning.save_least);
+    visit("save_most", tuning.save_most);
+    visit("reset_time", tuning.reset_time);
 }
 
 // Durations are counted in ticks. Every field is 4 bytes, so there is no padding to hash.
@@ -145,12 +159,22 @@ struct Wrestler {
     std::uint32_t recover = 0;
     // How shaky they are from the hits so far. 0 is steady.
     Fixed wobble;
+    // Ticks left before a teeter on the rope ends in a fall. 0 is not teetering.
+    std::uint32_t teeter = 0;
+    // Ticks of steering back in that this teeter still needs.
+    std::uint32_t save = 0;
+    // 1 from a ring-out to the next round.
+    std::uint32_t out = 0;
+    // Rounds won.
+    std::uint32_t wins = 0;
 };
 
 struct SimState {
     std::uint32_t tick = 0;
     // Ticks left of the freeze after a hit. Nothing else moves until it's over.
     std::uint32_t pause = 0;
+    // Ticks left until the next round starts. 0 while a round is on.
+    std::uint32_t reset = 0;
     std::array<Wrestler, kPlayerCount> wrestlers;
 };
 
@@ -160,6 +184,7 @@ template <typename State, typename Visitor>
 constexpr void VisitFields(State& state, Visitor&& visit) {
     visit(state.tick);
     visit(state.pause);
+    visit(state.reset);
     for (auto& wrestler : state.wrestlers) {
         visit(wrestler.position.x);
         visit(wrestler.position.y);
@@ -169,6 +194,10 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.launch);
         visit(wrestler.recover);
         visit(wrestler.wobble);
+        visit(wrestler.teeter);
+        visit(wrestler.save);
+        visit(wrestler.out);
+        visit(wrestler.wins);
     }
 }
 
@@ -186,6 +215,12 @@ struct SimEvent {
         kBellyHit,
         // Comes with kBellyHit. player is the one who timed it.
         kPerfectBump,
+        // direction is out of the ring for these three.
+        kTeeterStarted,
+        kSaved,
+        // One for each who is out. Two in the same tick means nobody wins the round.
+        kRingOut,
+        kRoundStarted,
     };
     Type type = Type::kChargeStarted;
     std::uint8_t player = 0;
