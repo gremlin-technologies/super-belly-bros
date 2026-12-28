@@ -4,6 +4,33 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: Local play first
+
+### Settled
+
+- **The game is mainly for two people on one screen.** Online play stays supported and
+  comes later. The owner wants the local game right first, then the netcode.
+- **Two players on one screen from milestone 1** (SUMO-14).
+- **Milestone 0 passed its playtest.** Two copies started and joined on the owner's Linux
+  machine, with no changes asked for.
+
+### What changes
+
+- **New order:** 1 first bounce, 2 couch match, 3 the look, 4 reasons to replay, 5 online,
+  6 ready for strangers. Online holds SUMO-19 to 24 and 28 to 30. The Windows build
+  (SUMO-31) moved to milestone 6.
+- **Netcode is deferred, not dropped.** What keeps it cheap to come back to stays: the
+  whole-number core, the same result on every machine, and the checks for both, including
+  the two linked copies in each Unreal build. A change that breaks one of them gets fixed.
+  Nothing else is spent on online until its milestone.
+- **One shared camera** always shows both wrestlers. No split screen.
+- **Players have to be told apart from across a room,** by color and by something else,
+  such as a P1 and P2 marker.
+- **Every screen works with only a controller,** and each player joins by pressing the
+  button on their own one. The first to join plays the left wrestler.
+- **No art before the gray capsules are fun** still holds. The gate is now the couch match
+  playtest (SUMO-32).
+
 ## 2026-12-28: No pictures from GitHub yet (SUMO-08)
 
 ### Defaults
@@ -36,7 +63,7 @@ offer. Worth trying next: build the shaders with bindless turned off, or a newer
 - **Every packet repeats all presses the other side hasn't confirmed,** plus a hash of the
   sender's state. If the hashes ever differ, both copies stop and say so.
 - **The UDP link is for testing.** It isn't encrypted and doesn't get through home routers.
-  Epic Online Services takes over in milestone 2.
+  Epic Online Services takes over in milestone 5.
 
 ## 2026-12-28: Walking (SUMO-06)
 
@@ -57,7 +84,7 @@ offer. Worth trying next: build the shaders with bindless turned off, or a newer
 
 - An arcade sumo game: quick, funny, best of three, two players bouncing each other
   out of the ring with their bellies. Fun over realism.
-- Online from day one.
+- Online from day one. Changed later the same day: local play comes first.
 - Unreal Engine with C++, and models made with Claude and Blender.
 - Work runs from GitHub issues, with regular check-ins where the owner plays and
   adjusts design and gameplay.
@@ -73,7 +100,8 @@ offer. Worth trying next: build the shaders with bindless turned off, or a newer
 - **Rollback, player to player.** No game servers.
 - **Unreal 5.9,** pinned to one exact version. Fallback: the last 5.8 release.
 - **The simulation runs at 60 ticks a second.**
-- **No art before the gray capsules are fun.** The gate is the playtest after milestone 1b.
+- **No art before the gray capsules are fun.** The gate was the playtest after milestone 1b,
+  and is now SUMO-32.
 - **No Blueprints at first,** and as few binary files as possible.
 - **Unreal builds run on GitHub's free machines,** which depends on this repo being
   public. Untested until SUMO-05. Fallback: a private repo with a runner on the owner's
@@ -81,7 +109,6 @@ offer. Worth trying next: build the shaders with bindless turned off, or a newer
 
 ### Open for the owner
 
-- Same-screen play as well as online. Suggested: yes, from milestone 1a.
 - Which platforms ship first. Suggested: Windows and Linux. Windows builds need a
   Windows PC with Unreal, because Epic's Linux image can't compile C++ for Windows.
 - The final name. The repo name is a working title.
