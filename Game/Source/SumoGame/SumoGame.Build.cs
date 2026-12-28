@@ -7,8 +7,8 @@ public class SumoGame : ModuleRules
 	public SumoGame(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "SumoCore" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "InputCore", "SumoNet" });
+		PublicDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "SumoCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "SumoNet" });
 
 		// Puts the tuning files in a packaged game, as loose files anyone can edit. The
 		// build leaves a copy in Game/Tuning on the way.

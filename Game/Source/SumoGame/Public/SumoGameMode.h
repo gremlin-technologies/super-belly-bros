@@ -2,16 +2,19 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "SumoLaunchOptions.h"
 #include "SumoTuning.h"
 
 #include "sumo/LocalMatch.h"
 #include "sumo/LockstepMatch.h"
+#include "sumo/Seats.h"
 #include "sumo/Transport.h"
 
 #include "SumoGameMode.generated.h"
 
 class ASumoArena;
+class FSumoControls;
 class ASumoWrestler;
 
 // Builds the scene in code when play starts, so the project needs no map of its own.
@@ -25,18 +28,26 @@ public:
 	ASumoGameMode();
 
 	virtual void StartPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	// For showing only. Nothing outside the core can change a match.
 	const sumo::SimState& GetMatchState() const;
+	// Where a wrestler is drawn now.
+	FVector GetShownLocation(int32 Player) const;
 	// What the player should know about the link, or nothing when all is well.
 	FString GetLinkMessage() const;
+	// How a player can join or get back in, or nothing when they are fine.
+	FString GetSeatMessage(int32 Player) const;
 	// What's wrong with the tuning files, or nothing.
 	FString GetTuningProblem() const;
 
 private:
 	void StartLink();
 	void StartTuning();
+	void StartControls();
+	void SeatPlayers();
+	void OnDeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device);
 	void UseTuning();
 	void Advance(int64 Nanoseconds);
 	void ShowMatch();
@@ -48,6 +59,9 @@ private:
 	FSumoLaunchOptions Options;
 
 	TUniquePtr<FSumoTuning> Tuning;
+
+	TSharedPtr<FSumoControls> Controls;
+	sumo::Seats Seats;
 
 	// Play on this machine only.
 	sumo::LocalMatch LocalMatch;

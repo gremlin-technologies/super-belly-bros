@@ -30,6 +30,19 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
 2. Unpack the zip, then the `.tar.gz` inside it.
 3. Run the `.sh` file in the `Linux` folder. It needs a graphics card with Vulkan drivers.
 
+### Two players on one screen
+
+Press the belly button to join. The first to join plays the left wrestler, P1.
+
+| Device | Move | Belly |
+| --- | --- | --- |
+| A controller | Left stick or D-pad | Any face button |
+| Left half of the keyboard | W A S D | Space |
+| Right half of the keyboard | Arrow keys | Right Ctrl or Enter |
+
+Any two of these work together. If a controller comes unplugged, the match waits until it's
+back or until someone presses the belly button on another device.
+
 ### Changing the feel
 
 Open `Sumo/Tuning/default.json` in a text editor while the game runs, change a value and

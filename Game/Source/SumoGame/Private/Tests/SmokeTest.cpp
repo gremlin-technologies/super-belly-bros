@@ -1,5 +1,7 @@
 #include "CoreMinimal.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
+#include "InputCoreTypes.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -62,15 +64,62 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoControlsTest, "Sumo.Controls",
 
 bool FSumoControlsTest::RunTest(const FString& Parameters)
 {
-	const sumo::SimInput UpRight = SumoControls::FromStick(1.0, 1.0, true);
+	const sumo::SimInput UpRight = FSumoControls::FromStick(1.0, 1.0, true);
 	TestEqual(TEXT("Right is along x"), static_cast<int32>(UpRight.move_x), 127);
 	TestEqual(TEXT("Up the screen is against y"), static_cast<int32>(UpRight.move_y), -127);
 	TestEqual(TEXT("Belly button"), static_cast<int32>(UpRight.buttons), static_cast<int32>(sumo::SimInput::kBelly));
 
-	const sumo::SimInput TooFar = SumoControls::FromStick(-2.0, 0.5, false);
+	const sumo::SimInput TooFar = FSumoControls::FromStick(-2.0, 0.5, false);
 	TestEqual(TEXT("Stick and key together stop at full"), static_cast<int32>(TooFar.move_x), -127);
 	TestEqual(TEXT("Half a stick"), static_cast<int32>(TooFar.move_y), -64);
 	TestEqual(TEXT("No button"), static_cast<int32>(TooFar.buttons), 0);
+	return true;
+}
+
+// Two controllers and both halves of the keyboard at once, each on its own.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoDevicesTest, "Sumo.Devices",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoDevicesTest::RunTest(const FString& Parameters)
+{
+	FSlateApplication& Slate = FSlateApplication::Get();
+	FSumoControls Controls;
+	const auto Device = [](int32 Id) { return FInputDeviceId::CreateFromInternalId(Id); };
+	const auto KeyOn = [&Device](int32 Id, const FKey& Key)
+	{
+		return FKeyEvent(Key, FModifierKeysState(), Device(Id), false, 0, 0);
+	};
+	const auto Push = [&](int32 Id, const FKey& Key, float Value)
+	{
+		Controls.HandleAnalogInputEvent(Slate,
+			FAnalogInputEvent(Key, FModifierKeysState(), Device(Id), false, 0, 0, Value));
+	};
+	constexpr int32 First = FSumoControls::FirstController;
+	constexpr int32 Second = FSumoControls::FirstController + 1;
+
+	Push(0, EKeys::Gamepad_LeftX, 1.0f);
+	Push(1, EKeys::Gamepad_LeftX, -1.0f);
+	Push(1, EKeys::Gamepad_LeftY, 0.1f);
+	Controls.HandleKeyDownEvent(Slate, KeyOn(1, EKeys::Gamepad_FaceButton_Bottom));
+	Controls.HandleKeyDownEvent(Slate, KeyOn(0, EKeys::W));
+	Controls.HandleKeyDownEvent(Slate, KeyOn(0, EKeys::Down));
+	Controls.HandleKeyDownEvent(Slate, KeyOn(0, EKeys::RightControl));
+
+	TestTrue(TEXT("First controller"), Controls.Read(First) == FSumoControls::FromStick(1.0, 0.0, false));
+	TestTrue(TEXT("Second controller"), Controls.Read(Second) == FSumoControls::FromStick(-1.0, 0.1, true));
+	TestTrue(TEXT("Left keys"), Controls.Read(FSumoControls::LeftKeys) == FSumoControls::FromStick(0.0, 1.0, false));
+	TestTrue(TEXT("Right keys"), Controls.Read(FSumoControls::RightKeys) == FSumoControls::FromStick(0.0, -1.0, true));
+	TestTrue(TEXT("A device nobody touched"), Controls.Read(9) == sumo::SimInput());
+
+	const TArray<int32> Presses = Controls.TakeBellyPresses();
+	TestTrue(TEXT("Who pressed belly, in order"), Presses == TArray<int32>({Second, FSumoControls::RightKeys}));
+	TestTrue(TEXT("Each press counts once"), Controls.TakeBellyPresses().IsEmpty());
+
+	Controls.HandleKeyUpEvent(Slate, KeyOn(1, EKeys::Gamepad_FaceButton_Bottom));
+	Push(1, EKeys::Gamepad_LeftX, 0.1f);
+	TestTrue(TEXT("Let go, and a stick near the middle is at rest"), Controls.Read(Second) == sumo::SimInput());
+	Controls.Release();
+	TestTrue(TEXT("Everything let go"), Controls.ReadAny() == sumo::SimInput());
 	return true;
 }
 

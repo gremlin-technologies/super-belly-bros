@@ -1,19 +1,48 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Framework/Application/IInputProcessor.h"
 
 #include "sumo/Sim.h"
 
-class APlayerController;
-
-// Turns keys and sticks into what the core understands. Until SUMO-14 hands out devices,
-// both players share one keyboard, and the first controller also moves the left wrestler:
-//   left:  W A S D, belly on Space. Or the left stick, belly on the bottom face button.
-//   right: the arrow keys, belly on Right Ctrl.
-namespace SumoControls
+// Listens to every controller and both halves of the keyboard, each as a device of its own.
+// It sees them before the rest of Unreal does, which would give all of them to one player.
+//   left half:   W A S D, belly on Space
+//   right half:  the arrow keys, belly on Right Ctrl or Enter
+//   controller:  left stick or D-pad, belly on any of the four face buttons
+class SUMOGAME_API FSumoControls : public IInputProcessor
 {
-// Right and Up go from -1 to 1, as seen on the screen.
-SUMOGAME_API sumo::SimInput FromStick(double Right, double Up, bool bBelly);
+public:
+	static constexpr int32 LeftKeys = 0;
+	static constexpr int32 RightKeys = 1;
+	static constexpr int32 FirstController = 2;
 
-SUMOGAME_API sumo::SimInputs Read(const APlayerController& Player);
-}
+	// Right and Up go from -1 to 1, as seen on the screen.
+	static sumo::SimInput FromStick(double Right, double Up, bool bBelly);
+
+	// What a device is pressing now. Nothing for one that was never touched.
+	sumo::SimInput Read(int32 Device) const;
+	// The first device that is pressing something, for play with one person here.
+	sumo::SimInput ReadAny() const;
+	// The devices whose belly button went down since the last call.
+	TArray<int32> TakeBellyPresses();
+	// Lets go of everything, for when the window stops hearing about keys.
+	void Release();
+
+	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override {}
+	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& Event) override;
+	virtual bool HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& Event) override;
+	virtual bool HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& Event) override;
+
+private:
+	struct FDevice
+	{
+		TSet<FKey> Held;
+		FVector2D Stick = FVector2D::ZeroVector;
+	};
+
+	static int32 DeviceOf(const FInputEvent& Event, const FKey& Key);
+
+	TMap<int32, FDevice> Devices;
+	TArray<int32> BellyPresses;
+};
