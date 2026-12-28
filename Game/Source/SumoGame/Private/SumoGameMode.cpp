@@ -239,5 +239,7 @@ void ASumoGameMode::ReportPositions()
 		UE_LOG(LogSumo, Display, TEXT("Sumo wrestler %d match %.1f %.1f shown %.1f %.1f"), Index, InMatch.X, InMatch.Y,
 			Shown.X, Shown.Y);
 	}
+	// Once is enough: the game may run another frame before it quits.
+	Options.StopAtTick = 0;
 	FPlatformMisc::RequestExit(false);
 }
