@@ -36,8 +36,17 @@ struct SimInput {
 };
 using SimInputs = std::array<SimInput, kPlayerCount>;
 
-// The values that decide outcomes. SUMO-06 adds the first ones.
-struct SimTuning {};
+// The values that decide outcomes. They live here until SUMO-10 moves them to a file in
+// Tuning/.
+struct SimTuning {
+    // Meters per second with the stick held all the way.
+    Fixed walk_speed = Fixed::FromRatio(42, 10);
+    // How much of the gap to the wanted speed closes per second. Lower slides more. At
+    // 60 or more the wanted speed is reached in one tick.
+    Fixed grip = Fixed::FromInt(6);
+    // Meters from the middle to the rope.
+    Fixed ring_radius = Fixed::FromRatio(455, 100);
+};
 
 struct Wrestler {
     Vec2 position;
