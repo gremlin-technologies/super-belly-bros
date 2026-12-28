@@ -37,6 +37,7 @@ add_library(sumo_core STATIC
   include/sumo/LocalMatch.h
   include/sumo/Random.h
   include/sumo/Sim.h
+  include/sumo/TickClock.h
   include/sumo/Vec2.h
   src/Sim.cpp)
 set_target_properties(sumo_core PROPERTIES CXX_EXTENSIONS OFF)

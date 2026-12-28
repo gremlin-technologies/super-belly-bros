@@ -32,8 +32,8 @@ TEST(LocalMatch, TheFrameRateNeverChangesTheMatch) {
 
 TEST(LocalMatch, ALongStallRunsAFewTicksAndMovesOn) {
     LocalMatch match;
-    CHECK_EQ(match.Advance(10 * kSecond, ScriptedInputs), LocalMatch::kMostTicksPerFrame - 1);
-    CHECK_EQ(match.Advance(INT64_MAX, ScriptedInputs), LocalMatch::kMostTicksPerFrame);
+    CHECK_EQ(match.Advance(10 * kSecond, ScriptedInputs), TickClock::kMostTicksWaiting - 1);
+    CHECK_EQ(match.Advance(INT64_MAX, ScriptedInputs), TickClock::kMostTicksWaiting);
     CHECK_EQ(match.Advance(-kSecond, ScriptedInputs), 0);
 }
 
