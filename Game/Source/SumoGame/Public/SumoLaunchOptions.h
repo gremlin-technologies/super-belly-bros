@@ -8,6 +8,8 @@
 // For the automatic check of two copies:
 //   --scripted              press buttons by script instead of reading the controls
 //   --stop-at tick          write the match's hash at this tick to the log, then quit
+// For the automatic check of the controls, with --stop-at:
+//   --hold-keys D,Left      hold these keys down, as if someone pressed them
 struct SUMOGAME_API FSumoLaunchOptions
 {
 	enum class ELink : uint8
@@ -22,6 +24,7 @@ struct SUMOGAME_API FSumoLaunchOptions
 	FString JoinAddress;
 	bool bScripted = false;
 	uint32 StopAtTick = 0;
+	TArray<FString> HeldKeys;
 
 	static FSumoLaunchOptions Parse(const TCHAR* CommandLine);
 };
