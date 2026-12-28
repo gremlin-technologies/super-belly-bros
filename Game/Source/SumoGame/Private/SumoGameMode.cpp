@@ -25,8 +25,9 @@ constexpr uint32 TicksBetweenReports = 1000;
 // After its last tick a copy plays on for three seconds, so the other one can finish too.
 constexpr uint32 ExtraTicks = 180;
 constexpr uint32 PictureTick = 60;
-// The game has settled by then, and nobody has moved yet.
-constexpr uint32 HoldKeysTick = 10;
+// The game has settled by then, and nobody has moved yet. Late enough that tools/ci's check
+// ends before the two meet.
+constexpr uint32 HoldKeysTick = 15;
 }
 
 ASumoGameMode::ASumoGameMode()

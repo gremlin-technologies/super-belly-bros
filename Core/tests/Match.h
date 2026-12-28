@@ -1,6 +1,7 @@
 // Short ways to set up and run a match in a test.
 #pragma once
 
+#include <utility>
 #include <vector>
 
 #include "sumo/Sim.h"
@@ -32,6 +33,13 @@ inline sumo::SimTuning OpenGround() {
     sumo::SimTuning tuning;
     tuning.ring_radius = sumo::Fixed::FromInt(1000);
     return tuning;
+}
+
+// Red on the mark, and blue too far away to matter.
+inline sumo::SimState RedAlone() {
+    sumo::SimState state = sumo::StartState();
+    state.wrestlers[1].position = {sumo::Fixed(), sumo::Fixed::FromInt(-900)};
+    return state;
 }
 
 inline sumo::Fixed Speed(const sumo::Wrestler& wrestler) { return Length(wrestler.velocity); }

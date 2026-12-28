@@ -67,6 +67,34 @@ struct SimTuning {
     // Speed lost per second while skidding without control.
     Fixed skid_drag = Fixed::FromInt(25);
 
+    // Meters from the middle of a wrestler to the front of the belly.
+    Fixed belly_radius = Fixed::FromRatio(75, 100);
+    // Bellies that meet slower than this, in meters per second, only push.
+    Fixed hit_speed = Fixed::FromRatio(15, 10);
+    // How much a speed counts when it comes from walking. A launch counts in full.
+    Fixed walk_power = Fixed::FromRatio(4, 10);
+    // The pop of a hit in meters per second: the smallest one, plus this much of the
+    // speed that counts.
+    Fixed smallest_pop = Fixed::FromRatio(18, 10);
+    Fixed bounce = Fixed::FromRatio(65, 100);
+    // The share of the pop that comes back at whoever brought all the speed. The other one
+    // gets this much more than all of it.
+    Fixed recoil = Fixed::FromRatio(25, 100);
+    // Seconds without control per meter per second of knock.
+    Fixed stun = Fixed::FromRatio(4, 100);
+    // Every hit adds wobble, and wobble multiplies the next knock by 1 + wobble.
+    Fixed wobble_gain = Fixed::FromRatio(12, 1000);
+    Fixed wobble_fade = Fixed::FromRatio(3, 100);
+    Fixed wobble_most = Fixed::FromRatio(15, 10);
+    // Both freeze for this many ticks, from the lightest hit to a full launch.
+    Fixed pause_least = Fixed::FromInt(3);
+    Fixed pause_most = Fixed::FromInt(11);
+    // A launch this fresh, in ticks, that meets an older one is a perfect bump.
+    Fixed bump_window = Fixed::FromInt(5);
+    // The share of the pop for whoever timed it, and for the other one.
+    Fixed bump_keep = Fixed::FromRatio(1, 10);
+    Fixed bump_return = Fixed::FromRatio(15, 10);
+
     // Meters from the middle to the rope.
     Fixed ring_radius = Fixed::FromRatio(455, 100);
 };
@@ -87,6 +115,21 @@ constexpr void VisitTuning(Tuning& tuning, Visitor&& visit) {
     visit("aim_pull", tuning.aim_pull);
     visit("miss_time", tuning.miss_time);
     visit("skid_drag", tuning.skid_drag);
+    visit("belly_radius", tuning.belly_radius);
+    visit("hit_speed", tuning.hit_speed);
+    visit("walk_power", tuning.walk_power);
+    visit("smallest_pop", tuning.smallest_pop);
+    visit("bounce", tuning.bounce);
+    visit("recoil", tuning.recoil);
+    visit("stun", tuning.stun);
+    visit("wobble_gain", tuning.wobble_gain);
+    visit("wobble_fade", tuning.wobble_fade);
+    visit("wobble_most", tuning.wobble_most);
+    visit("pause_least", tuning.pause_least);
+    visit("pause_most", tuning.pause_most);
+    visit("bump_window", tuning.bump_window);
+    visit("bump_keep", tuning.bump_keep);
+    visit("bump_return", tuning.bump_return);
     visit("ring_radius", tuning.ring_radius);
 }
 
@@ -98,12 +141,16 @@ struct Wrestler {
     std::uint32_t charge = 0;
     // Counts up from 1 on the tick of a launch. 0 is not launched.
     std::uint32_t launch = 0;
-    // Ticks left without control after a miss.
+    // Ticks left without control, after a miss or a hit.
     std::uint32_t recover = 0;
+    // How shaky they are from the hits so far. 0 is steady.
+    Fixed wobble;
 };
 
 struct SimState {
     std::uint32_t tick = 0;
+    // Ticks left of the freeze after a hit. Nothing else moves until it's over.
+    std::uint32_t pause = 0;
     std::array<Wrestler, kPlayerCount> wrestlers;
 };
 
@@ -112,6 +159,7 @@ struct SimState {
 template <typename State, typename Visitor>
 constexpr void VisitFields(State& state, Visitor&& visit) {
     visit(state.tick);
+    visit(state.pause);
     for (auto& wrestler : state.wrestlers) {
         visit(wrestler.position.x);
         visit(wrestler.position.y);
@@ -120,6 +168,7 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.charge);
         visit(wrestler.launch);
         visit(wrestler.recover);
+        visit(wrestler.wobble);
     }
 }
 
@@ -131,6 +180,12 @@ struct SimEvent {
         // strength is the charge, from 0 for a tap to 1 when full.
         kLaunched,
         kMissed,
+        // player drove the hit, position is where the bellies met and direction is the way
+        // it went. strength is 1 for a full launch into a standing wrestler, and can be
+        // more when both launch.
+        kBellyHit,
+        // Comes with kBellyHit. player is the one who timed it.
+        kPerfectBump,
     };
     Type type = Type::kChargeStarted;
     std::uint8_t player = 0;
