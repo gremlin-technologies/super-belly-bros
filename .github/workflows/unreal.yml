@@ -107,6 +107,9 @@ jobs:
             --env UNREAL --env uebp_LogFolder=/repo/out/logs/package \
             "$IMAGE:$IMAGE_TAG" infinity
 
+      - name: Find the plugin
+        run: docker exec unreal tools/ci/find_plugin.sh
+
       - name: Compile
         run: docker exec unreal tools/ci/unreal.sh compile
 
