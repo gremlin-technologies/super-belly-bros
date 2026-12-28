@@ -47,6 +47,11 @@ has to be the same on both for the same tick.
 Every build checks this by itself: two copies play 10,000 scripted ticks, and the run fails
 when their hashes differ.
 
+### Taking a picture
+
+`./Sumo.sh --picture /full/path/picture.png` saves the screen after one second and quits.
+GitHub can't take pictures itself yet. `decisions.md` says why.
+
 This repo is public, so anyone signed in to GitHub can download a build while it's kept,
 14 days.
 

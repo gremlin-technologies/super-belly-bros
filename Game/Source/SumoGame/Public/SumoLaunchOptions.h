@@ -10,8 +10,8 @@
 //   --stop-at tick          write the match's hash at this tick to the log, then quit
 // For the automatic check of the controls, with --stop-at:
 //   --hold-keys D,Left      hold these keys down, as if someone pressed them
-// For pictures:
-//   --picture file.png      save what's on the screen after one second, then quit
+// For pictures, on a machine with a graphics card:
+//   --picture /path/file.png   save what's on the screen after one second, then quit
 struct SUMOGAME_API FSumoLaunchOptions
 {
 	enum class ELink : uint8

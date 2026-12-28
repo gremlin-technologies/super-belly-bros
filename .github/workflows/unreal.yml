@@ -123,12 +123,6 @@ jobs:
       - name: Two copies
         run: docker exec unreal tools/ci/play_two_copies.sh out/packaged/Linux out/logs
 
-      - name: Picture
-        run: |
-          docker exec --user root unreal sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers > /dev/null'
-          docker exec unreal tools/ci/take_picture.sh out/packaged/Linux out/report/picture.png out/logs/picture.log
-          python3 tools/ci/check_picture.py out/report/picture.png
-
       - name: Collect
         if: always()
         env:
