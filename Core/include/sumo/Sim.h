@@ -44,6 +44,29 @@ struct SimTuning {
     // How much of the gap to the wanted speed closes per second. Lower slides more. At
     // 60 or more the wanted speed is reached in one tick.
     Fixed grip = Fixed::FromInt(6);
+    // How much of the walking speed is left while charging.
+    Fixed charge_walk = Fixed::FromRatio(35, 100);
+
+    // Seconds of holding the button until the charge is full.
+    Fixed charge_time = Fixed::FromRatio(7, 10);
+    // Meters per second at the start of a launch, for a tap and for a full charge.
+    Fixed launch_tap = Fixed::FromRatio(33, 10);
+    Fixed launch_full = Fixed::FromRatio(95, 10);
+    // Seconds a launch lasts when it hits nothing.
+    Fixed launch_time = Fixed::FromRatio(27, 100);
+    // Speed lost per second during a launch.
+    Fixed launch_drag = Fixed::FromInt(6);
+    // A launch bends toward the other wrestler when they are this far to the side of its
+    // line or less, per meter of distance along it.
+    Fixed aim_width = Fixed::FromRatio(5, 10);
+    // How far it bends: 0 is not at all, 1 is straight at them.
+    Fixed aim_pull = Fixed::FromRatio(6, 10);
+    // Seconds without control after a launch that hit nothing.
+    Fixed miss_time = Fixed::FromRatio(25, 100);
+
+    // Speed lost per second while skidding without control.
+    Fixed skid_drag = Fixed::FromInt(25);
+
     // Meters from the middle to the rope.
     Fixed ring_radius = Fixed::FromRatio(455, 100);
 };
@@ -54,12 +77,29 @@ template <typename Tuning, typename Visitor>
 constexpr void VisitTuning(Tuning& tuning, Visitor&& visit) {
     visit("walk_speed", tuning.walk_speed);
     visit("grip", tuning.grip);
+    visit("charge_walk", tuning.charge_walk);
+    visit("charge_time", tuning.charge_time);
+    visit("launch_tap", tuning.launch_tap);
+    visit("launch_full", tuning.launch_full);
+    visit("launch_time", tuning.launch_time);
+    visit("launch_drag", tuning.launch_drag);
+    visit("aim_width", tuning.aim_width);
+    visit("aim_pull", tuning.aim_pull);
+    visit("miss_time", tuning.miss_time);
+    visit("skid_drag", tuning.skid_drag);
     visit("ring_radius", tuning.ring_radius);
 }
 
+// Durations are counted in ticks. Every field is 4 bytes, so there is no padding to hash.
 struct Wrestler {
     Vec2 position;
     Vec2 velocity;
+    // Ticks the button has been held, up to a full charge. 0 is not charging.
+    std::uint32_t charge = 0;
+    // Counts up from 1 on the tick of a launch. 0 is not launched.
+    std::uint32_t launch = 0;
+    // Ticks left without control after a miss.
+    std::uint32_t recover = 0;
 };
 
 struct SimState {
@@ -77,13 +117,56 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.position.y);
         visit(wrestler.velocity.x);
         visit(wrestler.velocity.y);
+        visit(wrestler.charge);
+        visit(wrestler.launch);
+        visit(wrestler.recover);
     }
 }
+
+// Something that happened in a tick, for whoever draws and plays sounds. The match never
+// reads these back.
+struct SimEvent {
+    enum class Type : std::uint8_t {
+        kChargeStarted,
+        // strength is the charge, from 0 for a tap to 1 when full.
+        kLaunched,
+        kMissed,
+    };
+    Type type = Type::kChargeStarted;
+    std::uint8_t player = 0;
+    Fixed strength;
+    Vec2 position;
+    Vec2 direction;
+};
+
+// The events of one tick, in a fixed amount of memory.
+class EventList {
+public:
+    static constexpr std::size_t kMost = 8;
+
+    void Add(const SimEvent& event) {
+        if (count_ < kMost) {
+            events_[count_++] = event;
+        }
+    }
+    const SimEvent* begin() const { return events_.data(); }
+    const SimEvent* end() const { return events_.data() + count_; }
+    std::size_t size() const { return count_; }
+
+private:
+    std::array<SimEvent, kMost> events_;
+    std::size_t count_ = 0;
+};
+
+// How full a charge is, from 0 to 1.
+SUMO_API Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning);
 
 // Both wrestlers on their marks, facing each other along x.
 SUMO_API SimState StartState();
 
-SUMO_API SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& tuning);
+// Adds what happened to events, if there is a list. That never changes the result.
+SUMO_API SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& tuning,
+                       EventList* events = nullptr);
 
 // The same state gives the same number on every machine.
 SUMO_API std::uint64_t HashState(const SimState& state);

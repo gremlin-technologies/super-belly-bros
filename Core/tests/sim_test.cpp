@@ -1,5 +1,6 @@
 #include <type_traits>
 
+#include "Match.h"
 #include "Test.h"
 #include "sumo/KnownHashes.h"
 #include "sumo/Sim.h"
@@ -73,33 +74,6 @@ TEST(Sim, AScriptedMatchIsTheSameEverywhere) {
     }
     CHECK_EQ(HashState(state), kScriptedMatchHash);
 }
-
-namespace {
-
-SimInput Stick(int x, int y) {
-    SimInput input;
-    input.move_x = static_cast<std::int8_t>(x);
-    input.move_y = static_cast<std::int8_t>(y);
-    return input;
-}
-
-SimState Run(SimState state, const SimInputs& inputs, int ticks) {
-    for (int i = 0; i < ticks; ++i) {
-        state = Step(state, inputs, {});
-    }
-    return state;
-}
-
-// A ring too big to matter, for tests about walking.
-SimTuning OpenGround() {
-    SimTuning tuning;
-    tuning.ring_radius = Fixed::FromInt(1000);
-    return tuning;
-}
-
-constexpr Fixed kSmall = Fixed::FromRatio(1, 100);
-
-}  // namespace
 
 TEST(Sim, EachStickMovesItsOwnWrestler) {
     const SimState start = StartState();

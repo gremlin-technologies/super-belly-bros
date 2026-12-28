@@ -1,7 +1,19 @@
 {
   "Moving": {
     "walk_speed": { "value": 4.2, "min": 1, "max": 12, "unit": "m/s", "note": "Top speed on foot" },
-    "grip": { "value": 6, "min": 0.5, "max": 60, "unit": "per second", "note": "How fast feet catch up with the stick. Lower slides more" }
+    "grip": { "value": 6, "min": 0.5, "max": 60, "unit": "per second", "note": "How fast feet catch up with the stick. Lower slides more" },
+    "charge_walk": { "value": 0.35, "min": 0, "max": 1, "unit": "of walk speed", "note": "Speed left while charging" },
+    "skid_drag": { "value": 25, "min": 2, "max": 100, "unit": "m/s per second", "note": "How fast a skid without control stops. Lower slides further" }
+  },
+  "Launch": {
+    "charge_time": { "value": 0.7, "min": 0.05, "max": 3, "unit": "s", "note": "Holding the button this long gives a full charge" },
+    "launch_tap": { "value": 3.3, "min": 0, "max": 30, "unit": "m/s", "note": "Launch speed for a quick tap" },
+    "launch_full": { "value": 9.5, "min": 0, "max": 30, "unit": "m/s", "note": "Launch speed for a full charge" },
+    "launch_time": { "value": 0.27, "min": 0.05, "max": 2, "unit": "s", "note": "How long a launch lasts when it hits nothing" },
+    "launch_drag": { "value": 6, "min": 0, "max": 100, "unit": "m/s per second", "note": "How fast a launch loses speed" },
+    "aim_width": { "value": 0.5, "min": 0, "max": 3, "unit": "m to the side per m", "note": "How close to the line the other wrestler has to be for aim help. 0 is off" },
+    "aim_pull": { "value": 0.6, "min": 0, "max": 1, "unit": "share", "note": "How far aim help bends a launch. 1 is straight at them" },
+    "miss_time": { "value": 0.25, "min": 0, "max": 2, "unit": "s", "note": "No control for this long after a launch that hits nothing" }
   },
   "Ring": {
     "ring_radius": { "value": 4.55, "min": 2, "max": 12, "unit": "m", "note": "From the middle to the rope" }
