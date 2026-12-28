@@ -7,6 +7,7 @@ old numbers and says what to fix.
 | File | What's in it |
 | --- | --- |
 | `default.json` | Values that decide who wins |
+| `show.json` | How it looks and sounds: squash, jiggle, camera, dust, thuds. Never changes who wins |
 
 Each value has its range, its unit and a note. In a downloaded build this folder is
 `Sumo/Tuning`. `./Sumo.sh --tuning /full/path` uses another one.
@@ -14,5 +15,5 @@ Each value has its range, its unit and a note. In a downloaded build this folder
 Linked copies (`--host`, `--join`) use fixed numbers instead until online play is built, so
 the two can't differ.
 
-To add a value, give it a line in `SimTuning` and `VisitTuning` in `Core/include/sumo/Sim.h`
-and an entry here. A test fails when one is missing.
+To add a value, give it a line in the struct and in `VisitTuning`, in `Core/include/sumo/Sim.h`
+or `ShowTuning.h`, and an entry here. A test fails when one is missing.

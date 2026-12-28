@@ -111,7 +111,7 @@ struct SimTuning {
 // Shows every tuning value with its name in the files. A new value goes in here and in
 // Tuning/default.json. Tests fail when either is missing.
 template <typename Tuning, typename Visitor>
-constexpr void VisitTuning(Tuning& tuning, Visitor&& visit) {
+constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.walk_speed, void()) {
     visit("walk_speed", tuning.walk_speed);
     visit("grip", tuning.grip);
     visit("charge_walk", tuning.charge_walk);

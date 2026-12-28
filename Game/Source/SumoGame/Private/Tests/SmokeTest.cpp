@@ -7,7 +7,10 @@
 #include "Misc/Paths.h"
 #include "SumoControls.h"
 #include "SumoLaunchOptions.h"
+#include "SumoShow.h"
+#include "SumoSynth.h"
 #include "SumoTuning.h"
+#include "SumoUnits.h"
 #include "UdpTransport.h"
 
 #include "sumo/KnownHashes.h"
@@ -158,6 +161,10 @@ bool FSumoTuningTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The game finds its tuning"),
 		FFileHelper::LoadFileToString(Original, *(FSumoTuning::DefaultFolder() / TEXT("default.json"))));
 	const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir()) / TEXT("TuningTest");
+	IFileManager::Get().MakeDirectory(*Folder, true);
+	TestEqual(TEXT("A copy of the show values"),
+		IFileManager::Get().Copy(*(Folder / TEXT("show.json")), *(FSumoTuning::DefaultFolder() / TEXT("show.json"))),
+		static_cast<uint32>(COPY_OK));
 	const FString File = Folder / TEXT("default.json");
 	const auto Save = [&Original, &File](const TCHAR* Walk)
 	{
@@ -173,13 +180,13 @@ bool FSumoTuningTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Saved"), Save(TEXT("\"walk_speed\": { \"value\": 8")));
 	TestFalse(TEXT("Too soon to look again"), Tuning.Update(1.1));
 	TestTrue(TEXT("New values"), Tuning.Update(1.3));
-	TestTrue(TEXT("The new speed"), Tuning.GetValues().walk_speed == sumo::Fixed::FromInt(8));
+	TestTrue(TEXT("The new speed"), Tuning.GetRules().walk_speed == sumo::Fixed::FromInt(8));
 
 	AddExpectedError(TEXT("walk_speed is 99"), EAutomationExpectedErrorFlags::Contains, 1);
 	TestTrue(TEXT("Saved"), Save(TEXT("\"walk_speed\": { \"value\": 99")));
 	TestFalse(TEXT("A mistake changes nothing"), Tuning.Update(2.0));
 	TestTrue(TEXT("It says so"), Tuning.GetProblem().Contains(TEXT("walk_speed is 99")));
-	TestTrue(TEXT("Still the good speed"), Tuning.GetValues().walk_speed == sumo::Fixed::FromInt(8));
+	TestTrue(TEXT("Still the good speed"), Tuning.GetRules().walk_speed == sumo::Fixed::FromInt(8));
 
 	IFileManager::Get().Delete(*File);
 	TestFalse(TEXT("A missing file changes nothing"), Tuning.Update(3.0));
@@ -187,6 +194,92 @@ bool FSumoTuningTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Back again"), Tuning.Update(4.0));
 	TestEqual(TEXT("No problem at the end"), Tuning.GetProblem(), FString());
 	IFileManager::Get().DeleteDirectory(*Folder, false, true);
+	return true;
+}
+
+namespace
+{
+double WidthNeeded(const FSumoCameraPose& Camera, const FVector& Point)
+{
+	const FVector Seen = Camera.Rotation.Quaternion().Inverse().RotateVector(Point - Camera.Location);
+	return FMath::Max(FMath::Abs(Seen.Y), FMath::Abs(Seen.Z) * 16.0 / 9.0) / Seen.X /
+		FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView));
+}
+}
+
+// A whole scripted match with the show running: it never touches the match, everything stays
+// a real number, and the camera keeps both in the picture.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoShowTest, "Sumo.Show",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoShowTest::RunTest(const FString& Parameters)
+{
+	const FSumoTuning Tuning(FSumoTuning::DefaultFolder());
+	for (const bool bOn : {true, false})
+	{
+		sumo::ShowTuning Values = Tuning.GetShow();
+		Values.show = sumo::Fixed::FromInt(bOn ? 1 : 0);
+		FSumoShow Show;
+		Show.SetTuning(Values, sumo::SimTuning());
+		sumo::LocalMatch Match;
+		double Flattest = 1.0;
+		double Highest = 0.0;
+		bool bReal = true;
+		bool bInPicture = true;
+		while (Match.Current().tick < 600)
+		{
+			Match.Advance(1000000000 / 144, sumo::ScriptedInputs,
+				[&Show, &Match](const sumo::SimEvent& Event) { Show.OnEvent(Event, Match.Current()); });
+			const FVector Shown[] = {SumoUnits::ToWorld(Match.ShownPosition(0)), SumoUnits::ToWorld(Match.ShownPosition(1))};
+			Show.Update(1.0 / 144.0, Match.Current(), Shown);
+			FSumoCameraPose Camera = Show.GetCamera(16.0 / 9.0);
+			for (int32 Player = 0; Player < 2; ++Player)
+			{
+				const FSumoPose& Pose = Show.GetPose(Player);
+				bReal = bReal && !Pose.Location.ContainsNaN() && !Pose.Rotation.ContainsNaN() && !Pose.Scale.ContainsNaN();
+				Flattest = FMath::Min(Flattest, Pose.Scale.X);
+				Highest = FMath::Max(Highest, Pose.Location.Z);
+				if (Match.Current().wrestlers[Player].out == 0)
+				{
+					bInPicture = bInPicture && WidthNeeded(Camera, Shown[Player]) < 1.0;
+				}
+			}
+		}
+		TestTrue(TEXT("The match is the same"), sumo::HashState(Match.Current()) == sumo::kScriptedMatchHash);
+		TestTrue(TEXT("Only real numbers"), bReal);
+		TestTrue(TEXT("Both stay in the picture"), bInPicture);
+		TestEqual(TEXT("Bellies get flat"), Flattest < 0.75, bOn);
+		TestEqual(TEXT("They hop"), Highest > 10.0, bOn);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoSynthTest, "Sumo.Synth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoSynthTest::RunTest(const FString& Parameters)
+{
+	const auto Loudness = [](const TArray<int16>& Samples)
+	{
+		double Sum = 0.0;
+		for (const int16 Sample : Samples)
+		{
+			Sum += FMath::Square(static_cast<double>(Sample));
+		}
+		return FMath::Sqrt(Sum / FMath::Max(Samples.Num(), 1));
+	};
+	const TArray<int16> Pat = SumoSynth::Hit(0.1, 0.8, 1.0, 0.4);
+	const TArray<int16> Boom = SumoSynth::Hit(1.5, 0.8, 1.0, 0.4);
+	TestTrue(TEXT("A bigger hit is louder"), Loudness(Boom) > 2.0 * Loudness(Pat));
+	TestTrue(TEXT("And longer"), Boom.Num() > 2 * Pat.Num());
+	for (const TArray<int16>& Sound : {Pat, Boom, SumoSynth::Charge(0.7, 0.8, 1.0), SumoSynth::Launch(1.0, 0.8, 1.0),
+			SumoSynth::Fall(0.8, 1.0), SumoSynth::Chirp(0.8, 1.0)})
+	{
+		TestTrue(TEXT("Something to hear"), Loudness(Sound) > 500.0);
+		TestTrue(TEXT("Starts and ends without a click"),
+			FMath::Abs(static_cast<int32>(Sound[0])) < 3000 && FMath::Abs(static_cast<int32>(Sound.Last())) < 300);
+	}
+	TestTrue(TEXT("No volume, no sound"), Loudness(SumoSynth::Hit(1.0, 0.0, 1.0, 0.4)) == 0.0);
 	return true;
 }
 

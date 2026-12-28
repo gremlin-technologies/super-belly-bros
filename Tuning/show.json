@@ -1,0 +1,31 @@
+{
+  "Show": {
+    "show": { "value": 1, "min": 0, "max": 1, "unit": "0 or 1", "note": "0 turns off everything in this file at once" }
+  },
+  "Belly": {
+    "squash": { "value": 0.45, "min": 0, "max": 0.8, "unit": "share", "note": "How flat both go against each other in a full hit" },
+    "spring": { "value": 4.5, "min": 0.5, "max": 20, "unit": "wobbles per second", "note": "How fast bellies wobble afterwards" },
+    "damping": { "value": 0.16, "min": 0.02, "max": 1, "unit": "share", "note": "How soon the wobble stops. Lower jiggles longer" },
+    "swell": { "value": 0.35, "min": 0, "max": 1.5, "unit": "share", "note": "How much bigger the belly gets with a full charge" },
+    "jiggle": { "value": 1, "min": 0, "max": 4, "unit": "times", "note": "How much the belly lags behind the body" }
+  },
+  "Body": {
+    "waddle": { "value": 9, "min": 0, "max": 40, "unit": "degrees", "note": "Rocking from side to side while walking" },
+    "lean": { "value": 30, "min": 0, "max": 90, "unit": "degrees", "note": "How far a launch or a hard hit tips them" },
+    "hop": { "value": 0.7, "min": 0, "max": 4, "unit": "m", "note": "How high a full hit sends them. Only for show" },
+    "flash": { "value": 0.8, "min": 0, "max": 1, "unit": "share", "note": "How white both turn for a moment in a hard hit" }
+  },
+  "Camera": {
+    "zoom": { "value": 0.16, "min": 0, "max": 0.5, "unit": "share", "note": "How far the camera punches in on a full hit" },
+    "shake": { "value": 0.22, "min": 0, "max": 2, "unit": "m", "note": "Camera shake after a full hit. 0 turns it off" },
+    "shake_time": { "value": 0.4, "min": 0.05, "max": 2, "unit": "s", "note": "How long a shake lasts" }
+  },
+  "Dust": {
+    "dust": { "value": 1, "min": 0, "max": 4, "unit": "times", "note": "How much sand flies" }
+  },
+  "Sound": {
+    "volume": { "value": 0.8, "min": 0, "max": 1, "unit": "share", "note": "Loudness of everything" },
+    "pitch": { "value": 1, "min": 0.4, "max": 2.5, "unit": "times", "note": "Lower sounds heavier" },
+    "boing": { "value": 0.4, "min": 0, "max": 1, "unit": "share", "note": "How much spring there is in a thud" }
+  }
+}

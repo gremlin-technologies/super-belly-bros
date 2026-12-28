@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "SumoLaunchOptions.h"
+#include "SumoShow.h"
 #include "SumoTuning.h"
 
 #include "sumo/LocalMatch.h"
@@ -14,6 +15,8 @@
 #include "SumoGameMode.generated.h"
 
 class ASumoArena;
+class ASumoDust;
+class ASumoSpeaker;
 class FSumoControls;
 class ASumoWrestler;
 
@@ -50,7 +53,8 @@ private:
 	void OnDeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device);
 	void UseTuning();
 	void Advance(int64 Nanoseconds);
-	void ShowMatch();
+	void OnEvent(const sumo::SimEvent& Event);
+	void ShowMatch(double Seconds);
 	void ReportHashes();
 	void TakePicture();
 	void HoldKeys();
@@ -59,6 +63,7 @@ private:
 	FSumoLaunchOptions Options;
 
 	TUniquePtr<FSumoTuning> Tuning;
+	FSumoShow Show;
 
 	TSharedPtr<FSumoControls> Controls;
 	sumo::Seats Seats;
@@ -78,6 +83,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<ASumoArena> Arena;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ASumoDust> Dust;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ASumoSpeaker> Speaker;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ASumoWrestler>> Wrestlers;

@@ -9,7 +9,9 @@
 #include "Misc/CommandLine.h"
 #include "SumoArena.h"
 #include "SumoControls.h"
+#include "SumoDust.h"
 #include "SumoHUD.h"
+#include "SumoSpeaker.h"
 #include "SumoUnits.h"
 #include "SumoWrestler.h"
 #include "UnrealClient.h"
@@ -48,6 +50,8 @@ void ASumoGameMode::StartPlay()
 
 	UWorld* World = GetWorld();
 	Arena = World->SpawnActor<ASumoArena>();
+	Dust = World->SpawnActor<ASumoDust>();
+	Speaker = World->SpawnActor<ASumoSpeaker>();
 	StartTuning();
 
 	const FLinearColor Colors[sumo::kPlayerCount] = {
@@ -62,7 +66,7 @@ void ASumoGameMode::StartPlay()
 			Wrestlers.Add(Wrestler);
 		}
 	}
-	ShowMatch();
+	ShowMatch(0.0);
 
 	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
 	{
@@ -176,16 +180,17 @@ void ASumoGameMode::StartTuning()
 
 void ASumoGameMode::UseTuning()
 {
+	Show.SetTuning(Tuning->GetShow(), Tuning->GetRules());
 	// Linked copies keep the numbers built into the core, so they can't differ. Online
 	// play gets its own check of the files later.
 	if (LinkedMatch)
 	{
 		return;
 	}
-	LocalMatch.SetTuning(Tuning->GetValues());
+	LocalMatch.SetTuning(Tuning->GetRules());
 	if (Arena)
 	{
-		Arena->SetRingRadius(Tuning->GetValues().ring_radius);
+		Arena->SetRingRadius(Tuning->GetRules().ring_radius);
 	}
 }
 
@@ -204,7 +209,7 @@ void ASumoGameMode::Tick(float DeltaSeconds)
 	}
 	HoldKeys();
 	Advance(FMath::RoundToInt64(static_cast<double>(DeltaSeconds) * 1.0e9));
-	ShowMatch();
+	ShowMatch(DeltaSeconds);
 	ReportHashes();
 	ReportPositions();
 	TakePicture();
@@ -234,7 +239,23 @@ void ASumoGameMode::Advance(int64 Nanoseconds)
 			return sumo::ScriptedInputs(Tick);
 		}
 		return {Controls->Read(Seats.DeviceOf(0)), Controls->Read(Seats.DeviceOf(1))};
-	});
+	}, [this](const sumo::SimEvent& Event) { OnEvent(Event); });
+}
+
+void ASumoGameMode::OnEvent(const sumo::SimEvent& Event)
+{
+	Show.OnEvent(Event, LocalMatch.Current());
+	Speaker->OnEvent(Event, Tuning->GetShow(), Tuning->GetRules());
+	const double Amount = Tuning->GetShow().dust.Raw() * 1.0 / sumo::Fixed::kOneRaw;
+	const bool bShow = Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2);
+	if (bShow && Event.type == sumo::SimEvent::Type::kBellyHit)
+	{
+		Dust->Puff(SumoUnits::ToWorld(Event.position), Amount * Event.strength.Raw() / sumo::Fixed::kOneRaw);
+	}
+	else if (bShow && Event.type == sumo::SimEvent::Type::kLaunched)
+	{
+		Dust->Puff(SumoUnits::ToWorld(Event.position), 0.35 * Amount);
+	}
 }
 
 const sumo::SimState& ASumoGameMode::GetMatchState() const
@@ -267,12 +288,23 @@ FVector ASumoGameMode::GetShownLocation(int32 Player) const
 	return SumoUnits::ToWorld(LinkedMatch ? LinkedMatch->ShownPosition(Player) : LocalMatch.ShownPosition(Player));
 }
 
-void ASumoGameMode::ShowMatch()
+void ASumoGameMode::ShowMatch(double Seconds)
 {
+	const FVector Shown[sumo::kPlayerCount] = {GetShownLocation(0), GetShownLocation(1)};
+	Show.Update(Seconds, GetMatchState(), Shown);
 	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
 	{
-		Wrestlers[Index]->SetActorLocation(GetShownLocation(Index));
+		Wrestlers[Index]->ShowPose(Show.GetPose(Index));
 	}
+	Dust->Update(static_cast<float>(Seconds));
+
+	int32 Width = 0;
+	int32 Height = 0;
+	if (const APlayerController* Player = GetWorld()->GetFirstPlayerController())
+	{
+		Player->GetViewportSize(Width, Height);
+	}
+	Arena->ShowCamera(Show.GetCamera(Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0));
 }
 
 void ASumoGameMode::ReportHashes()

@@ -7,6 +7,8 @@ public class SumoGame : ModuleRules
 	public SumoGame(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// Each file keeps its own small helpers, so they can't be glued into one.
+		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "SumoCore" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "SumoNet" });
 

@@ -1,0 +1,96 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+#include "sumo/ShowTuning.h"
+#include "sumo/Sim.h"
+
+// What everything looks like on top of a match: squash, jiggle, hops, falls and the camera.
+// It hears about the match and never changes it. Lengths are in centimeters.
+
+// Something that wobbles back to 0 after a push.
+struct SUMOGAME_API FSumoSpring
+{
+	double Value = 0.0;
+	double Speed = 0.0;
+
+	// Hertz is wobbles per second. Damping 1 is no wobble at all.
+	void Update(double Seconds, double Hertz, double Damping);
+};
+
+// How to draw one wrestler.
+struct SUMOGAME_API FSumoPose
+{
+	FVector Location = FVector::ZeroVector;
+	// Turned toward the other wrestler, and tipped.
+	FQuat Rotation = FQuat::Identity;
+	// Along the way they face, 1 is normal, less is flat. The other two make up for it.
+	FVector Scale = FVector::OneVector;
+	double BellySize = 1.0;
+	// How far the belly hangs out of place, seen from the body.
+	FVector BellyShift = FVector::ZeroVector;
+	// 0 is their own color, 1 is white.
+	double Flash = 0.0;
+};
+
+struct SUMOGAME_API FSumoCameraPose
+{
+	FVector Location = FVector::ZeroVector;
+	FRotator Rotation = FRotator::ZeroRotator;
+	// Across the screen, in degrees.
+	double FieldOfView = 55.0;
+};
+
+class SUMOGAME_API FSumoShow
+{
+public:
+	void SetTuning(const sumo::ShowTuning& InTuning, const sumo::SimTuning& InRules);
+
+	void OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State);
+	// Shown is where each wrestler is right now, between two ticks.
+	void Update(double Seconds, const sumo::SimState& State, const FVector (&Shown)[sumo::kPlayerCount]);
+
+	const FSumoPose& GetPose(int32 Player) const { return Bodies[Player].Pose; }
+	// Aspect is the width of the picture over its height.
+	FSumoCameraPose GetCamera(double Aspect) const;
+
+	// The camera without any effects.
+	static FSumoCameraPose RestingCamera();
+	// The field of view that keeps all points well inside the picture, and at least Wanted.
+	static double FitFieldOfView(const FSumoCameraPose& Camera, double Wanted, double Aspect,
+		TConstArrayView<FVector> Points);
+
+private:
+	struct FBody
+	{
+		FSumoPose Pose;
+		FSumoSpring Squash;
+		FSumoSpring Belly;
+		// In degrees, on the ring floor's x and y.
+		FSumoSpring LeanX;
+		FSumoSpring LeanY;
+		double Yaw = 0.0;
+		double Height = 0.0;
+		double ClimbSpeed = 0.0;
+		double Steps = 0.0;
+		double Tumble = 0.0;
+		double Flash = 0.0;
+		// How flat to stay for as long as the hit pause lasts.
+		double PressedFlat = 0.0;
+		FVector LastVelocity = FVector::ZeroVector;
+	};
+
+	void UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& Shown,
+		const FVector& Other, bool bPaused) const;
+
+	sumo::ShowTuning Tuning;
+	sumo::SimTuning Rules;
+	FBody Bodies[sumo::kPlayerCount];
+
+	double Time = 0.0;
+	double Zoom = 0.0;
+	double Shake = 0.0;
+	FVector HitSpot = FVector::ZeroVector;
+	// The wrestlers the camera has to keep in the picture.
+	TArray<FVector> InPicture;
+};

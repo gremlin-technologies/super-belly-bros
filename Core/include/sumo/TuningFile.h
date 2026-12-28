@@ -36,7 +36,26 @@ SUMO_API std::string FormatDecimal(Fixed value);
 // Both return false and set error, in words for whoever edited the file, when something
 // is wrong. The output is then unchanged.
 SUMO_API bool ParseTuningFile(std::string_view text, std::vector<TuningEntry>& entries, std::string& error);
-// Needs every value of SimTuning exactly once, and no others.
-SUMO_API bool ApplyTuning(const std::vector<TuningEntry>& entries, SimTuning& tuning, std::string& error);
+
+struct NamedValue {
+    const char* name;
+    Fixed* value;
+};
+// Sets every value. Needs an entry for each exactly once, and no others.
+SUMO_API bool SetValues(const std::vector<TuningEntry>& entries, const std::vector<NamedValue>& values,
+                        std::string& error);
+
+// The same for a whole set, such as SimTuning or ShowTuning.
+template <typename Tuning>
+bool ApplyTuning(const std::vector<TuningEntry>& entries, Tuning& tuning, std::string& error) {
+    Tuning read;
+    std::vector<NamedValue> values;
+    VisitTuning(read, [&values](const char* name, Fixed& value) { values.push_back({name, &value}); });
+    if (!SetValues(entries, values, error)) {
+        return false;
+    }
+    tuning = read;
+    return true;
+}
 
 }  // namespace sumo

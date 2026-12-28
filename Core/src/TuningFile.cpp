@@ -1,5 +1,6 @@
 #include "sumo/TuningFile.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace sumo {
@@ -258,35 +259,29 @@ bool ParseTuningFile(std::string_view text, std::vector<TuningEntry>& entries, s
     return true;
 }
 
-bool ApplyTuning(const std::vector<TuningEntry>& entries, SimTuning& tuning, std::string& error) {
-    SimTuning read;
-    std::size_t used = 0;
+bool SetValues(const std::vector<TuningEntry>& entries, const std::vector<NamedValue>& values,
+               std::string& error) {
     std::string missing;
-    VisitTuning(read, [&](const char* name, Fixed& value) {
-        for (const TuningEntry& entry : entries) {
-            if (entry.name == name) {
-                value = entry.value;
-                ++used;
-                return;
-            }
+    for (const NamedValue& wanted : values) {
+        const auto entry = std::find_if(entries.begin(), entries.end(),
+                                        [&wanted](const TuningEntry& one) { return one.name == wanted.name; });
+        if (entry == entries.end()) {
+            missing += (missing.empty() ? "" : ", ") + std::string(wanted.name);
+        } else {
+            *wanted.value = entry->value;
         }
-        missing += missing.empty() ? name : std::string(", ") + name;
-    });
+    }
     if (!missing.empty()) {
         error = "Missing: " + missing;
         return false;
     }
-    if (used != entries.size()) {
-        for (const TuningEntry& entry : entries) {
-            bool known = false;
-            VisitTuning(read, [&](const char* name, Fixed) { known = known || entry.name == name; });
-            if (!known) {
-                error = "The game has no value called " + entry.name;
-                return false;
-            }
+    for (const TuningEntry& entry : entries) {
+        if (std::none_of(values.begin(), values.end(),
+                         [&entry](const NamedValue& one) { return entry.name == one.name; })) {
+            error = "The game has no value called " + entry.name;
+            return false;
         }
     }
-    tuning = read;
     return true;
 }
 

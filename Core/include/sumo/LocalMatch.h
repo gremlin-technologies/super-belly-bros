@@ -16,17 +16,30 @@ public:
     explicit LocalMatch(const SimTuning& tuning = {}) : tuning_(tuning) {}
 
     // Moves on by one frame. inputs_for(tick) gives both players' presses for the tick
-    // about to run. Returns how many ticks ran.
-    template <typename InputSource>
-    int Advance(std::int64_t nanoseconds, InputSource&& inputs_for) {
+    // about to run, and on_event(event) hears what happened in it. Returns how many ticks
+    // ran.
+    template <typename InputSource, typename Listener>
+    int Advance(std::int64_t nanoseconds, InputSource&& inputs_for, Listener&& on_event) {
         clock_.Add(nanoseconds);
         int ticks = 0;
         for (; clock_.HasTick(); ++ticks) {
             clock_.TakeTick();
             previous_ = current_;
-            current_ = Step(current_, inputs_for(current_.tick), tuning_);
+            EventList events;
+            current_ = Step(current_, inputs_for(current_.tick), tuning_, &events);
+            if (previous_.reset > 0 && current_.reset == 0) {
+                // A new round. They stand on their marks at once, and don't fly there.
+                previous_ = current_;
+            }
+            for (const SimEvent& event : events) {
+                on_event(event);
+            }
         }
         return ticks;
+    }
+    template <typename InputSource>
+    int Advance(std::int64_t nanoseconds, InputSource&& inputs_for) {
+        return Advance(nanoseconds, inputs_for, [](const SimEvent&) {});
     }
 
     // Counts from the next tick on.

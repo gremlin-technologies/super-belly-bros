@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 
+#include "sumo/ShowTuning.h"
 #include "sumo/TuningFile.h"
 
 // The values in a Tuning folder. While the game runs it looks at the files again and
@@ -13,21 +14,32 @@ public:
 	static FString DefaultFolder();
 
 	// Reads the files for the first time.
-	explicit FSumoTuning(const FString& InFolder);
+	explicit FSumoTuning(const FString& Folder);
 
 	// Looks at most four times a second. True when there are new values to use.
 	bool Update(double Seconds);
 
-	const sumo::SimTuning& GetValues() const { return Values; }
+	// What decides a match, from default.json.
+	const sumo::SimTuning& GetRules() const { return Rules; }
+	// What it looks and sounds like, from show.json.
+	const sumo::ShowTuning& GetShow() const { return Show; }
 	// What's wrong with the files, for whoever edited them, or nothing.
-	const FString& GetProblem() const { return Problem; }
+	FString GetProblem() const;
 
 private:
-	bool Read();
+	struct FFile
+	{
+		FString Path;
+		TArray<uint8> LastRead;
+		FString Problem;
+	};
 
-	FString File;
-	TArray<uint8> LastRead;
-	sumo::SimTuning Values;
-	FString Problem;
+	template <typename FValues>
+	static bool Read(FFile& File, FValues& Values);
+
+	FFile RulesFile;
+	FFile ShowFile;
+	sumo::SimTuning Rules;
+	sumo::ShowTuning Show;
 	double NextLook = 0.0;
 };

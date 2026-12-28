@@ -37,6 +37,10 @@ void LockstepMatch::StepOnce() {
     inputs[1 - local_player_] = remote_presses_[current_.tick % kKept];
     previous_ = current_;
     current_ = Step(current_, inputs, tuning_);
+    if (previous_.reset > 0 && current_.reset == 0) {
+        // A new round. They stand on their marks at once, and don't fly there.
+        previous_ = current_;
+    }
     hashes_[current_.tick % kKept] = HashState(current_);
     CheckHash();
 }
