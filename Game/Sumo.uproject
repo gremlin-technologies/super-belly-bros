@@ -4,6 +4,10 @@
 	"Category": "",
 	"Description": "An arcade sumo game",
 	"DisableEnginePluginsByDefault": true,
+	"Plugins": [
+		{ "Name": "ACLPlugin", "Enabled": true },
+		{ "Name": "Cascade", "Enabled": true }
+	],
 	"Modules": [
 		{ "Name": "SumoCore", "Type": "Runtime", "LoadingPhase": "Default" },
 		{ "Name": "SumoNet", "Type": "Runtime", "LoadingPhase": "Default" },
