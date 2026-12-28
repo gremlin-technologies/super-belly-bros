@@ -88,6 +88,11 @@ TEST(Hit, SwappingThePlayersSwapsTheResult) {
         turned = Step(turned, {turn(inputs[0]), turn(inputs[1])}, {});
         for (const SimEvent& event : events) {
             hits += event.type == SimEvent::Type::kBellyHit ? 1 : 0;
+            if (event.type == SimEvent::Type::kRoundStarted) {
+                // A new round puts everyone on their own mark again.
+                swapped = Swapped(straight);
+                turned = Turned(straight);
+            }
         }
         if (HashState(Swapped(swapped)) != HashState(straight) || HashState(Turned(turned)) != HashState(straight)) {
             CHECK_EQ(tick, 0U);

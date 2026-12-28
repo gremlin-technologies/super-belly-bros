@@ -33,6 +33,11 @@
     "bump_return": { "value": 1.5, "min": 0, "max": 5, "unit": "share", "note": "Knock for whoever ran into one" }
   },
   "Ring": {
-    "ring_radius": { "value": 4.55, "min": 2, "max": 12, "unit": "m", "note": "From the middle to the rope" }
+    "ring_radius": { "value": 4.55, "min": 2, "max": 12, "unit": "m", "note": "From the middle to the rope" },
+    "teeter_speed": { "value": 4.5, "min": 0, "max": 20, "unit": "m/s", "note": "Crossing the rope slower than this is a teeter. Faster is straight out" },
+    "teeter_time": { "value": 0.6, "min": 0.05, "max": 3, "unit": "s", "note": "How long you can teeter before you fall" },
+    "save_least": { "value": 0.1, "min": 0, "max": 3, "unit": "s", "note": "Steering back in this long saves the slowest teeter" },
+    "save_most": { "value": 0.45, "min": 0, "max": 3, "unit": "s", "note": "And this long the fastest one" },
+    "reset_time": { "value": 1.5, "min": 0.1, "max": 5, "unit": "s", "note": "From a ring-out to the next round" }
   }
 }

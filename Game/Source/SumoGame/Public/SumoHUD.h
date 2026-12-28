@@ -4,7 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "SumoHUD.generated.h"
 
-// Shows ticks per second and the match's hash in a corner, for testing.
+// Shows the score, and for testing the ticks per second and the match's hash in a corner.
 UCLASS()
 class SUMOGAME_API ASumoHUD : public AHUD
 {
@@ -14,6 +14,8 @@ public:
 	virtual void DrawHUD() override;
 
 private:
+	void DrawCentered(const FString& Text, float Top);
+
 	double MeasuredSince = 0.0;
 	uint32 TickThen = 0;
 	double TicksPerSecond = 0.0;
