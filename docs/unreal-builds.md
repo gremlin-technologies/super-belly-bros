@@ -30,6 +30,28 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
 2. Unpack the zip, then the `.tar.gz` inside it.
 3. Run the `.sh` file in the `Linux` folder. It needs a graphics card with Vulkan drivers.
 
+### Two copies against each other
+
+Run these in the `Linux` folder, in two terminals. It works on one machine or on two in the
+same home network. Across the internet it needs an open port, until milestone 2.
+
+```sh
+./Sumo.sh --host
+./Sumo.sh --join 127.0.0.1
+```
+
+Use the host's own address instead of `127.0.0.1` when it's another machine. The host plays
+the left wrestler. The match waits until both copies are there, and the hash in the corner
+has to be the same on both for the same tick.
+
+Every build checks this by itself: two copies play 10,000 scripted ticks, and the run fails
+when their hashes differ.
+
+### Taking a picture
+
+`./Sumo.sh --picture /full/path/picture.png` saves the screen after one second and quits.
+GitHub can't take pictures itself yet. `decisions.md` says why.
+
 This repo is public, so anyone signed in to GitHub can download a build while it's kept,
 14 days.
 

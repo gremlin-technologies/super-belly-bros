@@ -2,11 +2,32 @@
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/PlatformMisc.h"
+#include "HAL/PlatformTime.h"
+#include "InputCoreTypes.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/CommandLine.h"
 #include "SumoArena.h"
 #include "SumoControls.h"
 #include "SumoHUD.h"
 #include "SumoUnits.h"
 #include "SumoWrestler.h"
+#include "UnrealClient.h"
+#include "UdpTransport.h"
+
+#include "sumo/KnownHashes.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogSumo, Log, All);
+
+namespace
+{
+constexpr uint32 TicksBetweenReports = 1000;
+// After its last tick a copy plays on for three seconds, so the other one can finish too.
+constexpr uint32 ExtraTicks = 180;
+constexpr uint32 PictureTick = 60;
+// The game has settled by then, and nobody has moved yet.
+constexpr uint32 HoldKeysTick = 10;
+}
 
 ASumoGameMode::ASumoGameMode()
 {
@@ -19,6 +40,9 @@ ASumoGameMode::ASumoGameMode()
 void ASumoGameMode::StartPlay()
 {
 	Super::StartPlay();
+
+	Options = FSumoLaunchOptions::Parse(FCommandLine::Get());
+	StartLink();
 
 	UWorld* World = GetWorld();
 	Arena = World->SpawnActor<ASumoArena>();
@@ -48,24 +72,174 @@ void ASumoGameMode::StartPlay()
 	}
 }
 
+void ASumoGameMode::StartLink()
+{
+	if (Options.Link == FSumoLaunchOptions::ELink::None)
+	{
+		return;
+	}
+	const bool bHost = Options.Link == FSumoLaunchOptions::ELink::Host;
+	Link = bHost ? FUdpTransport::Host(Options.HostPort) : FUdpTransport::Join(Options.JoinAddress);
+	LinkedMatch = MakeUnique<sumo::LockstepMatch>(*Link, bHost ? 0 : 1);
+}
+
 void ASumoGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	sumo::SimInputs Inputs;
+	HoldKeys();
+	Advance(FMath::RoundToInt64(static_cast<double>(DeltaSeconds) * 1.0e9));
+	ShowMatch();
+	ReportHashes();
+	ReportPositions();
+	TakePicture();
+}
+
+void ASumoGameMode::Advance(int64 Nanoseconds)
+{
+	sumo::SimInputs Controls;
 	if (const APlayerController* Player = GetWorld()->GetFirstPlayerController())
 	{
-		Inputs = SumoControls::Read(*Player);
+		Controls = SumoControls::Read(*Player);
 	}
-	const int64 Nanoseconds = FMath::RoundToInt64(static_cast<double>(DeltaSeconds) * 1.0e9);
-	Match.Advance(Nanoseconds, [&Inputs](uint32) { return Inputs; });
-	ShowMatch();
+	const bool bScripted = Options.bScripted;
+	const auto Presses = [&Controls, bScripted](uint32 Tick)
+	{
+		return bScripted ? sumo::ScriptedInputs(Tick) : Controls;
+	};
+
+	if (!LinkedMatch)
+	{
+		LocalMatch.Advance(Nanoseconds, Presses);
+		return;
+	}
+	const std::size_t Local = LinkedMatch->LocalPlayer();
+	LinkedMatch->Advance(Nanoseconds, [&Presses, Local, bScripted](uint32 Tick)
+	{
+		const sumo::SimInputs Both = Presses(Tick);
+		if (bScripted)
+		{
+			return Both[Local];
+		}
+		// With one player on this machine, either half of the keyboard will do.
+		return Both[0] != sumo::SimInput() ? Both[0] : Both[1];
+	});
+}
+
+const sumo::SimState& ASumoGameMode::GetMatchState() const
+{
+	return LinkedMatch ? LinkedMatch->Current() : LocalMatch.Current();
+}
+
+FString ASumoGameMode::GetLinkMessage() const
+{
+	if (!LinkedMatch)
+	{
+		return FString();
+	}
+	switch (LinkedMatch->GetStatus())
+	{
+	case sumo::LockstepMatch::Status::kWaiting:
+		return TEXT("Waiting for the other player");
+	case sumo::LockstepMatch::Status::kOutOfStep:
+		return TEXT("The two copies no longer agree, so the match has stopped");
+	case sumo::LockstepMatch::Status::kLinkFailed:
+		return TEXT("Can't connect. Check the address, or whether another copy is already hosting");
+	case sumo::LockstepMatch::Status::kPlaying:
+		break;
+	}
+	return FString();
 }
 
 void ASumoGameMode::ShowMatch()
 {
 	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
 	{
-		Wrestlers[Index]->SetActorLocation(SumoUnits::ToWorld(Match.ShownPosition(Index)));
+		const sumo::Vec2 Position =
+			LinkedMatch ? LinkedMatch->ShownPosition(Index) : LocalMatch.ShownPosition(Index);
+		Wrestlers[Index]->SetActorLocation(SumoUnits::ToWorld(Position));
 	}
+}
+
+void ASumoGameMode::ReportHashes()
+{
+	if (!LinkedMatch || Options.StopAtTick == 0)
+	{
+		return;
+	}
+	const uint32 Tick = LinkedMatch->Current().tick;
+	std::uint64_t Hash = 0;
+	while (NextReportTick <= Options.StopAtTick && LinkedMatch->FindHash(NextReportTick, Hash))
+	{
+		UE_LOG(LogSumo, Display, TEXT("Sumo tick %u hash %016llX"), NextReportTick,
+			static_cast<unsigned long long>(Hash));
+		NextReportTick += TicksBetweenReports;
+	}
+	const bool bDone = Tick >= Options.StopAtTick + ExtraTicks;
+	if (bDone || LinkedMatch->GetStatus() == sumo::LockstepMatch::Status::kOutOfStep ||
+		LinkedMatch->GetStatus() == sumo::LockstepMatch::Status::kLinkFailed)
+	{
+		UE_LOG(LogSumo, Display, TEXT("Sumo stopped at tick %u. %s"), Tick, *GetLinkMessage());
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+void ASumoGameMode::TakePicture()
+{
+	if (Options.PictureFile.IsEmpty() || GetMatchState().tick < PictureTick)
+	{
+		return;
+	}
+	if (!bAskedForPicture)
+	{
+		bAskedForPicture = true;
+		FScreenshotRequest::RequestScreenshot(Options.PictureFile, true, false);
+		return;
+	}
+	// Unreal takes the picture at the end of a frame and writes it right after.
+	if (!FScreenshotRequest::IsScreenshotRequested())
+	{
+		UE_LOG(LogSumo, Display, TEXT("Sumo saved a picture to %s"), *Options.PictureFile);
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+void ASumoGameMode::HoldKeys()
+{
+	APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (bHoldingKeys || Options.HeldKeys.IsEmpty() || !Player || GetMatchState().tick < HoldKeysTick)
+	{
+		return;
+	}
+	bHoldingKeys = true;
+	for (const FString& Name : Options.HeldKeys)
+	{
+		const FKey Key(*Name);
+		if (!Key.IsValid())
+		{
+			UE_LOG(LogSumo, Error, TEXT("There's no key called %s."), *Name);
+			continue;
+		}
+		// The way a real key press arrives from the window.
+		Player->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, IE_Pressed, 1.0f,
+			false, FPlatformTime::Cycles64()));
+	}
+}
+
+void ASumoGameMode::ReportPositions()
+{
+	if (LinkedMatch || Options.StopAtTick == 0 || GetMatchState().tick < Options.StopAtTick)
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
+	{
+		const FVector InMatch = SumoUnits::ToWorld(GetMatchState().wrestlers[Index].position);
+		const FVector Shown = Wrestlers[Index]->GetActorLocation();
+		UE_LOG(LogSumo, Display, TEXT("Sumo wrestler %d match %.1f %.1f shown %.1f %.1f"), Index, InMatch.X, InMatch.Y,
+			Shown.X, Shown.Y);
+	}
+	// Once is enough: the game may run another frame before it quits.
+	Options.StopAtTick = 0;
+	FPlatformMisc::RequestExit(false);
 }

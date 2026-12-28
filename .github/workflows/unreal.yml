@@ -114,8 +114,14 @@ jobs:
           docker exec unreal tools/ci/unreal.sh test || echo "The editor returned an error; the report decides."
           python3 tools/ci/check_unreal_tests.py out/report/index.json --must-pass Sumo.Smoke
 
+      - name: Controls
+        run: docker exec unreal tools/ci/press_keys.sh out/logs
+
       - name: Package
         run: docker exec unreal tools/ci/unreal.sh package
+
+      - name: Two copies
+        run: docker exec unreal tools/ci/play_two_copies.sh out/packaged/Linux out/logs
 
       - name: Collect
         if: always()

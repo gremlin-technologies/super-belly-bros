@@ -4,6 +4,40 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: No pictures from GitHub yet (SUMO-08)
+
+### Defaults
+
+- **Screenshots come from the owner's machine for now.** `./Sumo.sh --picture /path/file.png`
+  saves one after a second and quits.
+
+### What was tried
+
+GitHub's free machines have no graphics card, so Mesa's software driver (lavapipe) has to
+draw. Unreal 5.9 accepts it and starts, then the driver crashes, always while it's making a
+shader pipeline:
+
+1. The driver in Epic's own image, Mesa 23.2.
+2. Newer drivers, Mesa 25.2 and 26.2, also with Unreal's shader preparation, bindless
+   resources, dynamic rendering, async compute and render threads turned off one by one.
+3. A small Vulkan layer in between that fills in what the driver crashes on.
+
+The cause, from Vulkan's own checks: Unreal makes these pipelines without a pipeline layout.
+The third try gave them an empty one, which showed that the shaders do need a real one. The
+best guess is that the shaders are built for bindless resources in a way this driver can't
+offer. Worth trying next: build the shaders with bindless turned off, or a newer Unreal.
+
+## 2026-12-28: The direct link (SUMO-07)
+
+### Defaults
+
+- **Lockstep first.** Both copies wait for each other's presses, and presses count three
+  ticks (50 ms) after they're made. SUMO-19 replaces the waiting with rollback.
+- **Every packet repeats all presses the other side hasn't confirmed,** plus a hash of the
+  sender's state. If the hashes ever differ, both copies stop and say so.
+- **The UDP link is for testing.** It isn't encrypted and doesn't get through home routers.
+  Epic Online Services takes over in milestone 2.
+
 ## 2026-12-28: Walking (SUMO-06)
 
 ### Defaults

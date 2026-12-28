@@ -33,12 +33,17 @@ add_custom_target(sumo_check_no_float
 
 add_library(sumo_core STATIC
   include/sumo/Fixed.h
+  include/sumo/InputPacket.h
   include/sumo/KnownHashes.h
   include/sumo/LocalMatch.h
+  include/sumo/LockstepMatch.h
   include/sumo/Random.h
   include/sumo/Sim.h
   include/sumo/TickClock.h
+  include/sumo/Transport.h
   include/sumo/Vec2.h
+  src/InputPacket.cpp
+  src/LockstepMatch.cpp
   src/Sim.cpp)
 set_target_properties(sumo_core PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(sumo_core PUBLIC include)
@@ -53,17 +58,20 @@ target_link_libraries(sumo_hashes PRIVATE sumo_core sumo_options)
 if(SUMO_TESTS)
   enable_testing()
   add_executable(sumo_core_tests
+    tests/MemoryLink.h
     tests/Test.h
     tests/main.cpp
     tests/fixed_test.cpp
+    tests/input_packet_test.cpp
     tests/local_match_test.cpp
+    tests/lockstep_match_test.cpp
     tests/random_test.cpp
     tests/sim_test.cpp
     tests/vec2_test.cpp)
   set_target_properties(sumo_core_tests PROPERTIES CXX_EXTENSIONS OFF)
   target_link_libraries(sumo_core_tests PRIVATE sumo_core sumo_options)
 
-  foreach(suite Fixed Vec2 Random Sim LocalMatch)
+  foreach(suite Fixed Vec2 Random Sim LocalMatch InputPacket LockstepMatch)
     add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
   endforeach()
 

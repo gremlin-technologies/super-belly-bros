@@ -5,7 +5,7 @@ The Unreal project, for Unreal Engine 5.9.
 | Module | What it does |
 | --- | --- |
 | `SumoCore` | Builds the plain C++ in `/Core` for Unreal. No code of its own |
-| `SumoNet` | Will carry packets between the players (SUMO-07) |
+| `SumoNet` | Carries packets between two copies. For now a direct link over UDP |
 | `SumoGame` | Builds the scene, runs matches and shows them |
 
 ## Controls for now
@@ -17,6 +17,10 @@ The Unreal project, for Unreal Engine 5.9.
 
 The belly button does nothing until SUMO-11. The top left corner shows the tick, ticks per
 second and a number that must be the same on both copies of an online match.
+
+Two copies can play each other: start one with `--host` and the other with
+`--join <address>`. Each moves its own wrestler, with either half of the keyboard. See
+`docs/unreal-builds.md`.
 
 ## How it's put together
 
