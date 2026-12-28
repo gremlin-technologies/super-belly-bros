@@ -10,6 +10,11 @@
 #include "sumo/Fixed.h"
 #include "sumo/Vec2.h"
 
+// Unreal sets this so its modules can share these functions. Elsewhere it is empty.
+#ifndef SUMO_API
+#define SUMO_API
+#endif
+
 namespace sumo {
 
 constexpr std::int32_t kTicksPerSecond = 60;
@@ -58,11 +63,11 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
 }
 
 // Both wrestlers on their marks, facing each other along x.
-SimState StartState();
+SUMO_API SimState StartState();
 
-SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& tuning);
+SUMO_API SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& tuning);
 
 // The same state gives the same number on every machine.
-std::uint64_t HashState(const SimState& state);
+SUMO_API std::uint64_t HashState(const SimState& state);
 
 }  // namespace sumo

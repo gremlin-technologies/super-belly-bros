@@ -1,0 +1,16 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "An arcade sumo game",
+	"DisableEnginePluginsByDefault": true,
+	"Plugins": [
+		{ "Name": "ACLPlugin", "Enabled": true },
+		{ "Name": "Cascade", "Enabled": true }
+	],
+	"Modules": [
+		{ "Name": "SumoCore", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "SumoNet", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "SumoGame", "Type": "Runtime", "LoadingPhase": "Default" }
+	]
+}
