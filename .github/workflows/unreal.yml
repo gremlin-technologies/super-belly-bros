@@ -121,6 +121,8 @@ jobs:
       - name: Collect
         if: always()
         run: |
+          # The run may have stopped before anything was made.
+          mkdir -p out/logs
           docker rm --force unreal > /dev/null 2>&1 || true
           sudo chown -R "$(id -u):$(id -g)" out
           echo "Free at the end: $(df --block-size=G --output=avail / | tail -n 1 | tr -dc '0-9') GB" >> "$GITHUB_STEP_SUMMARY"

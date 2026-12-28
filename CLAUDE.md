@@ -49,8 +49,9 @@ Keep this file under 150 lines. History belongs in `docs/decisions.md`, not here
   ticked with how it was checked. Say plainly what wasn't checked.
 - **Never push to `main` and never merge your own pull request.** Label it
   `ready-for-review` when its checks are green. That label also starts the Unreal build
-  when the change touches the game, and the build has to pass before a merge. The reviewer merges it, or labels it
-  `changes-requested`; fix those before starting anything new.
+  when the change touches the game, and that build has to pass before a merge. After
+  another push, take the label off and put it back to build the new code. The reviewer
+  merges it, or labels it `changes-requested`; fix those before starting anything new.
 - **The reviewer merges when** checks are green, the ticket's list is met and this file
   is followed.
 - **Only the owner merges** changes to `.github/workflows/` and `tools/ci/`. Label them
