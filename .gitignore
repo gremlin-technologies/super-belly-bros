@@ -12,6 +12,8 @@ Game/Saved/
 Game/Packaged/
 Game/*.sln
 Game/*.workspace
+Game/*.code-workspace
+Game/CMakeLists.txt
 Game/Makefile
 Game/.vscode/
 

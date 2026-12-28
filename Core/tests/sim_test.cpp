@@ -1,6 +1,7 @@
 #include <type_traits>
 
 #include "Test.h"
+#include "sumo/KnownHashes.h"
 #include "sumo/Sim.h"
 
 using namespace sumo;
@@ -58,9 +59,9 @@ TEST(Sim, HashSeesEveryField) {
 // differently is caught.
 TEST(Sim, HashIsTheSameEverywhere) {
     SimState state = StartState();
-    CHECK_EQ(HashState(state), std::uint64_t{13228467669847811648ULL});
+    CHECK_EQ(HashState(state), kStartHash);
     for (int i = 0; i < 100; ++i) {
         state = Step(state, {}, {});
     }
-    CHECK_EQ(HashState(state), std::uint64_t{9724293977666232028ULL});
+    CHECK_EQ(HashState(state), kHundredIdleTicksHash);
 }

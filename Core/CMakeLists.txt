@@ -33,6 +33,7 @@ add_custom_target(sumo_check_no_float
 
 add_library(sumo_core STATIC
   include/sumo/Fixed.h
+  include/sumo/KnownHashes.h
   include/sumo/Random.h
   include/sumo/Sim.h
   include/sumo/Vec2.h
@@ -58,6 +59,11 @@ if(SUMO_TESTS)
   foreach(suite Fixed Vec2 Random Sim)
     add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
   endforeach()
+
+  add_test(NAME UnrealBuildsEverySource COMMAND ${CMAKE_COMMAND}
+    -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/src
+    -DWRAPPER=${CMAKE_CURRENT_SOURCE_DIR}/../Game/Source/SumoCore/Private/CoreSources.cpp
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckUnrealSources.cmake)
 
   # Each folder but "clean" holds one planted problem the check must catch.
   foreach(plant
