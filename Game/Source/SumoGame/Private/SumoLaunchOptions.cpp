@@ -28,6 +28,10 @@ FSumoLaunchOptions FSumoLaunchOptions::Parse(const TCHAR* CommandLine)
 			Options.Link = ELink::Join;
 			Options.JoinAddress = bHasValue ? Value : TEXT("127.0.0.1");
 		}
+		else if (Words[Index] == TEXT("--tuning"))
+		{
+			Options.TuningFolder = Value;
+		}
 		else if (Words[Index] == TEXT("--scripted"))
 		{
 			Options.bScripted = true;

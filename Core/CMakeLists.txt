@@ -41,10 +41,12 @@ add_library(sumo_core STATIC
   include/sumo/Sim.h
   include/sumo/TickClock.h
   include/sumo/Transport.h
+  include/sumo/TuningFile.h
   include/sumo/Vec2.h
   src/InputPacket.cpp
   src/LockstepMatch.cpp
-  src/Sim.cpp)
+  src/Sim.cpp
+  src/TuningFile.cpp)
 set_target_properties(sumo_core PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(sumo_core PUBLIC include)
 target_link_libraries(sumo_core PRIVATE sumo_options)
@@ -58,6 +60,7 @@ target_link_libraries(sumo_hashes PRIVATE sumo_core sumo_options)
 if(SUMO_TESTS)
   enable_testing()
   add_executable(sumo_core_tests
+    tests/DecimalCases.h
     tests/MemoryLink.h
     tests/Test.h
     tests/main.cpp
@@ -67,11 +70,14 @@ if(SUMO_TESTS)
     tests/lockstep_match_test.cpp
     tests/random_test.cpp
     tests/sim_test.cpp
+    tests/tuning_file_test.cpp
     tests/vec2_test.cpp)
   set_target_properties(sumo_core_tests PROPERTIES CXX_EXTENSIONS OFF)
   target_link_libraries(sumo_core_tests PRIVATE sumo_core sumo_options)
+  target_compile_definitions(sumo_core_tests PRIVATE
+    SUMO_TUNING_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Tuning")
 
-  foreach(suite Fixed Vec2 Random Sim LocalMatch InputPacket LockstepMatch)
+  foreach(suite Fixed Vec2 Random Sim LocalMatch InputPacket LockstepMatch TuningFile)
     add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
   endforeach()
 

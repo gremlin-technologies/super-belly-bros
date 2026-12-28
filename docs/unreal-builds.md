@@ -30,6 +30,11 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
 2. Unpack the zip, then the `.tar.gz` inside it.
 3. Run the `.sh` file in the `Linux` folder. It needs a graphics card with Vulkan drivers.
 
+### Changing the feel
+
+Open `Sumo/Tuning/default.json` in a text editor while the game runs, change a value and
+save. The game picks it up right away, or says on the screen what's wrong with the file.
+
 ### Two copies against each other
 
 Run these in the `Linux` folder, in two terminals. It works on one machine or on two in the

@@ -29,6 +29,9 @@ public:
         return ticks;
     }
 
+    // Counts from the next tick on.
+    void SetTuning(const SimTuning& tuning) { tuning_ = tuning; }
+
     const SimState& Current() const { return current_; }
 
     // Where to draw a wrestler now: between the last two ticks, so motion is smooth at

@@ -31,9 +31,7 @@ ASumoArena::ASumoArena()
 	SetRootComponent(Ring);
 	Ring->SetStaticMesh(Cylinder.Object);
 	Ring->SetMaterial(0, Material.Object);
-	const double RingRadius = SumoUnits::ToCentimeters(sumo::SimTuning().ring_radius);
-	Ring->SetWorldScale3D(FVector(2.0 * RingRadius / BasicShapeSize, 2.0 * RingRadius / BasicShapeSize,
-		RingHeight / BasicShapeSize));
+	SetRingRadius(sumo::SimTuning().ring_radius);
 	Ring->SetRelativeLocation(FVector(0.0, 0.0, -0.5 * RingHeight));
 	Ring->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
@@ -72,4 +70,10 @@ void ASumoArena::OnConstruction(const FTransform& Transform)
 	{
 		Color->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 0.35f, 0.37f));
 	}
+}
+
+void ASumoArena::SetRingRadius(sumo::Fixed Meters)
+{
+	const double Width = 2.0 * SumoUnits::ToCentimeters(Meters) / BasicShapeSize;
+	Ring->SetWorldScale3D(FVector(Width, Width, RingHeight / BasicShapeSize));
 }

@@ -13,6 +13,7 @@ Game/DerivedDataCache/
 Game/Intermediate/
 Game/Saved/
 Game/Packaged/
+Game/Tuning/
 Game/*.sln
 Game/*.workspace
 Game/*.code-workspace
