@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "SumoLaunchOptions.h"
+#include "SumoTuning.h"
 
 #include "sumo/LocalMatch.h"
 #include "sumo/LockstepMatch.h"
@@ -30,9 +31,13 @@ public:
 	const sumo::SimState& GetMatchState() const;
 	// What the player should know about the link, or nothing when all is well.
 	FString GetLinkMessage() const;
+	// What's wrong with the tuning files, or nothing.
+	FString GetTuningProblem() const;
 
 private:
 	void StartLink();
+	void StartTuning();
+	void UseTuning();
 	void Advance(int64 Nanoseconds);
 	void ShowMatch();
 	void ReportHashes();
@@ -41,6 +46,8 @@ private:
 	void ReportPositions();
 
 	FSumoLaunchOptions Options;
+
+	TUniquePtr<FSumoTuning> Tuning;
 
 	// Play on this machine only.
 	sumo::LocalMatch LocalMatch;

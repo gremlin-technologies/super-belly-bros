@@ -36,8 +36,8 @@ struct SimInput {
 };
 using SimInputs = std::array<SimInput, kPlayerCount>;
 
-// The values that decide outcomes. They live here until SUMO-10 moves them to a file in
-// Tuning/.
+// The values that decide outcomes. The game reads them from Tuning/default.json. The
+// numbers here are only a fixed set for tests, so changing the feel never breaks one.
 struct SimTuning {
     // Meters per second with the stick held all the way.
     Fixed walk_speed = Fixed::FromRatio(42, 10);
@@ -47,6 +47,15 @@ struct SimTuning {
     // Meters from the middle to the rope.
     Fixed ring_radius = Fixed::FromRatio(455, 100);
 };
+
+// Shows every tuning value with its name in the files. A new value goes in here and in
+// Tuning/default.json. Tests fail when either is missing.
+template <typename Tuning, typename Visitor>
+constexpr void VisitTuning(Tuning& tuning, Visitor&& visit) {
+    visit("walk_speed", tuning.walk_speed);
+    visit("grip", tuning.grip);
+    visit("ring_radius", tuning.ring_radius);
+}
 
 struct Wrestler {
     Vec2 position;

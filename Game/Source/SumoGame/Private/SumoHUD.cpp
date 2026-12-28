@@ -34,4 +34,9 @@ void ASumoHUD::DrawHUD()
 	{
 		DrawText(Message, FLinearColor::Yellow, 24.0f, 48.0f, GEngine->GetLargeFont());
 	}
+	const FString Problem = Game->GetTuningProblem();
+	if (!Problem.IsEmpty())
+	{
+		DrawText(Problem, FLinearColor::Yellow, 24.0f, 80.0f, GEngine->GetLargeFont());
+	}
 }

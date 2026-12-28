@@ -1,7 +1,11 @@
 #include "CoreMinimal.h"
+#include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "SumoControls.h"
 #include "SumoLaunchOptions.h"
+#include "SumoTuning.h"
 #include "UdpTransport.h"
 
 #include "sumo/KnownHashes.h"
@@ -88,8 +92,52 @@ bool FSumoLaunchOptionsTest::RunTest(const FString& Parameters)
 	const FSumoLaunchOptions Join = FSumoLaunchOptions::Parse(TEXT("--join 10.0.0.2:9000 -log"));
 	TestTrue(TEXT("Join"), Join.Link == ELink::Join);
 	TestEqual(TEXT("Address"), Join.JoinAddress, FString(TEXT("10.0.0.2:9000")));
+	TestEqual(TEXT("Tuning"), FSumoLaunchOptions::Parse(TEXT("--tuning /tmp/feel")).TuningFolder,
+		FString(TEXT("/tmp/feel")));
 	TestEqual(TEXT("Picture"), FSumoLaunchOptions::Parse(TEXT("--picture /tmp/a.png")).PictureFile,
 		FString(TEXT("/tmp/a.png")));
+	return true;
+}
+
+// Saving a tuning file while the game runs, first with a new value and then with a mistake.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoTuningTest, "Sumo.Tuning",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoTuningTest::RunTest(const FString& Parameters)
+{
+	FString Original;
+	TestTrue(TEXT("The game finds its tuning"),
+		FFileHelper::LoadFileToString(Original, *(FSumoTuning::DefaultFolder() / TEXT("default.json"))));
+	const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir()) / TEXT("TuningTest");
+	const FString File = Folder / TEXT("default.json");
+	const auto Save = [&Original, &File](const TCHAR* Walk)
+	{
+		return FFileHelper::SaveStringToFile(
+			Original.Replace(TEXT("\"walk_speed\": { \"value\": 4.2"), Walk), *File);
+	};
+
+	TestTrue(TEXT("Saved"), Save(TEXT("\"walk_speed\": { \"value\": 4.2")));
+	FSumoTuning Tuning(Folder);
+	TestEqual(TEXT("No problem at first"), Tuning.GetProblem(), FString());
+	TestFalse(TEXT("Nothing new"), Tuning.Update(1.0));
+
+	TestTrue(TEXT("Saved"), Save(TEXT("\"walk_speed\": { \"value\": 8")));
+	TestFalse(TEXT("Too soon to look again"), Tuning.Update(1.1));
+	TestTrue(TEXT("New values"), Tuning.Update(1.3));
+	TestTrue(TEXT("The new speed"), Tuning.GetValues().walk_speed == sumo::Fixed::FromInt(8));
+
+	AddExpectedError(TEXT("walk_speed is 99"), EAutomationExpectedErrorFlags::Contains, 1);
+	TestTrue(TEXT("Saved"), Save(TEXT("\"walk_speed\": { \"value\": 99")));
+	TestFalse(TEXT("A mistake changes nothing"), Tuning.Update(2.0));
+	TestTrue(TEXT("It says so"), Tuning.GetProblem().Contains(TEXT("walk_speed is 99")));
+	TestTrue(TEXT("Still the good speed"), Tuning.GetValues().walk_speed == sumo::Fixed::FromInt(8));
+
+	IFileManager::Get().Delete(*File);
+	TestFalse(TEXT("A missing file changes nothing"), Tuning.Update(3.0));
+	TestTrue(TEXT("Saved"), Save(TEXT("\"walk_speed\": { \"value\": 8")));
+	TestTrue(TEXT("Back again"), Tuning.Update(4.0));
+	TestEqual(TEXT("No problem at the end"), Tuning.GetProblem(), FString());
+	IFileManager::Get().DeleteDirectory(*Folder, false, true);
 	return true;
 }
 

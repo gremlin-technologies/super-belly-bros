@@ -46,6 +46,7 @@ void ASumoGameMode::StartPlay()
 
 	UWorld* World = GetWorld();
 	Arena = World->SpawnActor<ASumoArena>();
+	StartTuning();
 
 	const FLinearColor Colors[sumo::kPlayerCount] = {
 		FLinearColor(0.80f, 0.12f, 0.08f),
@@ -83,10 +84,47 @@ void ASumoGameMode::StartLink()
 	LinkedMatch = MakeUnique<sumo::LockstepMatch>(*Link, bHost ? 0 : 1);
 }
 
+void ASumoGameMode::StartTuning()
+{
+	Tuning = MakeUnique<FSumoTuning>(
+		Options.TuningFolder.IsEmpty() ? FSumoTuning::DefaultFolder() : Options.TuningFolder);
+	UseTuning();
+	if (Options.StopAtTick != 0 && !Tuning->GetProblem().IsEmpty())
+	{
+		// An automatic check must not pass on a build that lost its tuning.
+		UE_LOG(LogSumo, Error, TEXT("%s"), *Tuning->GetProblem());
+		FPlatformMisc::RequestExitWithStatus(false, 1);
+	}
+}
+
+void ASumoGameMode::UseTuning()
+{
+	// Linked copies keep the numbers built into the core, so they can't differ. Online
+	// play gets its own check of the files later.
+	if (LinkedMatch)
+	{
+		return;
+	}
+	LocalMatch.SetTuning(Tuning->GetValues());
+	if (Arena)
+	{
+		Arena->SetRingRadius(Tuning->GetValues().ring_radius);
+	}
+}
+
+FString ASumoGameMode::GetTuningProblem() const
+{
+	return Tuning ? Tuning->GetProblem() : FString();
+}
+
 void ASumoGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	if (Tuning && Tuning->Update(FPlatformTime::Seconds()))
+	{
+		UseTuning();
+	}
 	HoldKeys();
 	Advance(FMath::RoundToInt64(static_cast<double>(DeltaSeconds) * 1.0e9));
 	ShowMatch();

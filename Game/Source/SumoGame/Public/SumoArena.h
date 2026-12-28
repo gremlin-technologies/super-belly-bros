@@ -2,6 +2,9 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+
+#include "sumo/Fixed.h"
+
 #include "SumoArena.generated.h"
 
 class UCameraComponent;
@@ -18,6 +21,8 @@ public:
 	ASumoArena();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+
+	void SetRingRadius(sumo::Fixed Meters);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Sumo")

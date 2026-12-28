@@ -6,3 +6,4 @@
 #include "../../../../Core/src/InputPacket.cpp"
 #include "../../../../Core/src/LockstepMatch.cpp"
 #include "../../../../Core/src/Sim.cpp"
+#include "../../../../Core/src/TuningFile.cpp"
