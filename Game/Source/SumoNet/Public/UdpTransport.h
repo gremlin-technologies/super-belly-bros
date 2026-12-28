@@ -8,7 +8,7 @@ class FInternetAddr;
 class FSocket;
 
 // A direct link between two copies over UDP, for testing. It has no encryption and no way
-// through a home router: Epic Online Services takes over in milestone 2.
+// through a home router: Epic Online Services takes over in milestone 5.
 class SUMONET_API FUdpTransport final : public sumo::Transport
 {
 public:

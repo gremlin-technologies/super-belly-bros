@@ -33,7 +33,7 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
 ### Two copies against each other
 
 Run these in the `Linux` folder, in two terminals. It works on one machine or on two in the
-same home network. Across the internet it needs an open port, until milestone 2.
+same home network. Across the internet it needs an open port, until milestone 5.
 
 ```sh
 ./Sumo.sh --host
