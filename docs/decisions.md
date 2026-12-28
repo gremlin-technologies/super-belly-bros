@@ -9,7 +9,7 @@ owner can still change it.
 ### Defaults
 
 - **The starting numbers come from bots, not from people.** Two equal bots finish a round in
-  about 10 seconds with 15 hits, and neither side of the screen has an edge. The owner's
+  10.6 seconds on average with 15 hits, and neither side of the screen has an edge. The owner's
   playtest (SUMO-18) decides what they become.
 - **Bounce is 0.55 and wobble is 1.2% for each m/s of knock,** where the spec started with
   1.35 and 9%. With those, one full launch from the middle ends the round.
