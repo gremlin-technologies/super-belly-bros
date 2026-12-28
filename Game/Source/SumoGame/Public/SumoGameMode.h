@@ -18,6 +18,7 @@ class ASumoArena;
 class ASumoDust;
 class ASumoSpeaker;
 class FSumoControls;
+class SWidget;
 class ASumoWrestler;
 
 // Builds the scene in code when play starts, so the project needs no map of its own.
@@ -44,6 +45,7 @@ public:
 	FString GetSeatMessage(int32 Player) const;
 	// What's wrong with the tuning files, or nothing.
 	FString GetTuningProblem() const;
+	FString GetPresetName() const;
 
 private:
 	void StartLink();
@@ -52,6 +54,7 @@ private:
 	void SeatPlayers();
 	void OnDeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device);
 	void UseTuning();
+	void TogglePanel();
 	void Advance(int64 Nanoseconds);
 	void OnEvent(const sumo::SimEvent& Event);
 	void ShowMatch(double Seconds);
@@ -64,6 +67,8 @@ private:
 
 	TUniquePtr<FSumoTuning> Tuning;
 	FSumoShow Show;
+	// The tuning panel, while it is open.
+	TSharedPtr<SWidget> Panel;
 
 	TSharedPtr<FSumoControls> Controls;
 	sumo::Seats Seats;

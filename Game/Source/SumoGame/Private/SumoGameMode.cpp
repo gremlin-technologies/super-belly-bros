@@ -1,5 +1,7 @@
 #include "SumoGameMode.h"
 
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -12,6 +14,7 @@
 #include "SumoDust.h"
 #include "SumoHUD.h"
 #include "SumoSpeaker.h"
+#include "SumoTuningPanel.h"
 #include "SumoUnits.h"
 #include "SumoWrestler.h"
 #include "UnrealClient.h"
@@ -92,6 +95,11 @@ void ASumoGameMode::StartLink()
 
 void ASumoGameMode::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (Panel)
+	{
+		// It uses the tuning, which goes away with this.
+		TogglePanel();
+	}
 	if (Controls && FSlateApplication::IsInitialized())
 	{
 		FSlateApplication::Get().UnregisterInputPreProcessor(Controls);
@@ -197,6 +205,37 @@ void ASumoGameMode::UseTuning()
 	}
 }
 
+void ASumoGameMode::TogglePanel()
+{
+#if !UE_BUILD_SHIPPING
+	UGameViewportClient* Viewport = GEngine ? GEngine->GameViewport : nullptr;
+	APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (!Viewport || !Player)
+	{
+		return;
+	}
+	if (Panel)
+	{
+		Viewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
+		Panel.Reset();
+		Player->SetShowMouseCursor(false);
+		Player->SetInputMode(FInputModeGameOnly());
+		return;
+	}
+	Panel = SNew(SSumoTuningPanel, Tuning.Get()).OnChanged_UObject(this, &ASumoGameMode::UseTuning);
+	Viewport->AddViewportWidgetContent(Panel.ToSharedRef(), 10);
+	Player->SetShowMouseCursor(true);
+	FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);
+	Player->SetInputMode(Mode);
+#endif
+}
+
+FString ASumoGameMode::GetPresetName() const
+{
+	return Tuning ? Tuning->GetPresetName() : FString();
+}
+
 FString ASumoGameMode::GetTuningProblem() const
 {
 	return Tuning ? Tuning->GetProblem() : FString();
@@ -206,9 +245,19 @@ void ASumoGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (Tuning && Tuning->Update(FPlatformTime::Seconds()))
+	bool bNewTuning = Tuning->Update(FPlatformTime::Seconds());
+	if (Controls->TakePresetPress())
+	{
+		Tuning->NextPreset();
+		bNewTuning = true;
+	}
+	if (bNewTuning)
 	{
 		UseTuning();
+	}
+	if (Controls->TakePanelPress())
+	{
+		TogglePanel();
 	}
 	HoldKeys();
 	Advance(FMath::RoundToInt64(static_cast<double>(DeltaSeconds) * 1.0e9));

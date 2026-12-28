@@ -45,8 +45,14 @@ back or until someone presses the belly button on another device.
 
 ### Changing the feel
 
-Open `Sumo/Tuning/default.json` in a text editor while the game runs, change a value and
-save. The game picks it up right away, or says on the screen what's wrong with the file.
+All of this works while you play.
+
+- **F2, or View on a controller:** the next preset. There are three, `soft`, `bouncy` and
+  `ridiculous`, and then the values without a preset.
+- **F1 or Tab:** a slider for every value. Hover over one to see what it does. **Save** keeps
+  your values as a preset of your own, and **Copy** gives you the changes as text for an issue.
+- **A text editor:** the files are in `Sumo/Tuning`. The game picks up a saved file right
+  away, or says on the screen what's wrong with it.
 
 ### Two copies against each other
 

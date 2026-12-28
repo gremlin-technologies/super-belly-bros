@@ -10,6 +10,7 @@
 //   left half:   W A S D, belly on Space
 //   right half:  the arrow keys, belly on Right Ctrl or Enter
 //   controller:  left stick or D-pad, belly on any of the four face buttons
+// F1 or Tab opens the tuning panel. F2, or View on a controller, switches to the next preset.
 class SUMOGAME_API FSumoControls : public IInputProcessor
 {
 public:
@@ -26,6 +27,9 @@ public:
 	sumo::SimInput ReadAny() const;
 	// The devices whose belly button went down since the last call.
 	TArray<int32> TakeBellyPresses();
+	// True once for each press.
+	bool TakePanelPress();
+	bool TakePresetPress();
 	// Lets go of everything on one device, for when it is unplugged.
 	void Forget(int32 Device);
 	// Lets go of everything, for when the window stops hearing about keys.
@@ -47,4 +51,6 @@ private:
 
 	TMap<int32, FDevice> Devices;
 	TArray<int32> BellyPresses;
+	bool bPanelPressed = false;
+	bool bPresetPressed = false;
 };

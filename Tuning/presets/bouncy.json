@@ -1,0 +1,12 @@
+{
+  "smallest_pop": 2.4,
+  "bounce": 0.7,
+  "skid_drag": 22,
+  "squash": 0.55,
+  "spring": 4,
+  "damping": 0.1,
+  "swell": 0.5,
+  "jiggle": 1.6,
+  "hop": 1.1,
+  "boing": 0.7
+}
