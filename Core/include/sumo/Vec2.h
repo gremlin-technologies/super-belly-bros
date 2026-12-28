@@ -25,7 +25,7 @@ struct Vec2 {
 constexpr Fixed Dot(Vec2 a, Vec2 b) {
     const std::int64_t sum = static_cast<std::int64_t>(a.x.Raw()) * b.x.Raw() +
                              static_cast<std::int64_t>(a.y.Raw()) * b.y.Raw();
-    return Fixed::FromRaw(Fixed::DivideRounded(sum, Fixed::kOneRaw));
+    return Fixed::FromRawProduct(sum);
 }
 
 // Correct for any vector: it never squares into a Fixed, which would saturate.
@@ -36,7 +36,8 @@ constexpr Fixed Length(Vec2 v) {
     return Fixed::FromRaw(static_cast<std::int64_t>(SquareRoot(squared)));
 }
 
-// The zero vector stays zero.
+// The zero vector stays zero. The direction gets coarse when v is only a few steps long
+// (a millimeter is 66 steps), so give two nearly touching bodies a direction of their own.
 constexpr Vec2 Normalized(Vec2 v) {
     const Fixed length = Length(v);
     return length == Fixed() ? Vec2{} : v / length;

@@ -33,6 +33,10 @@ public:
     static constexpr Fixed FromRatio(std::int32_t top, std::int32_t bottom) {
         return FromRaw(DivideRounded(static_cast<std::int64_t>(top) * kOneRaw, bottom));
     }
+    // Rounds a product of two raw values, or a sum of such products, back to a Fixed.
+    static constexpr Fixed FromRawProduct(std::int64_t product) {
+        return FromRaw(DivideRounded(product, kOneRaw));
+    }
     static constexpr Fixed Max() { return Fixed(kMaxRaw); }
     static constexpr Fixed Min() { return Fixed(-kMaxRaw); }
 
@@ -42,7 +46,7 @@ public:
     constexpr Fixed operator+(Fixed o) const { return FromRaw(Wide() + o.Wide()); }
     constexpr Fixed operator-(Fixed o) const { return FromRaw(Wide() - o.Wide()); }
     constexpr Fixed operator*(Fixed o) const {
-        return FromRaw(DivideRounded(Wide() * o.Wide(), kOneRaw));
+        return FromRawProduct(Wide() * o.Wide());
     }
     constexpr Fixed operator/(Fixed o) const {
         return FromRaw(DivideRounded(Wide() * kOneRaw, o.raw_));
@@ -59,7 +63,11 @@ public:
     constexpr bool operator>(Fixed o) const { return raw_ > o.raw_; }
     constexpr bool operator>=(Fixed o) const { return raw_ >= o.raw_; }
 
+private:
+    explicit constexpr Fixed(std::int32_t raw) : raw_(raw) {}
+
     // Rounds to nearest, halves away from zero. bottom == 0 follows the rule above.
+    // bottom always fits in 32 bits here, so its size can't overflow.
     static constexpr std::int64_t DivideRounded(std::int64_t top, std::int64_t bottom) {
         if (bottom == 0) {
             return top == 0 ? 0 : (top > 0 ? INT64_MAX : -INT64_MAX);
@@ -73,9 +81,6 @@ public:
         }
         return (top < 0) == (bottom < 0) ? whole + 1 : whole - 1;
     }
-
-private:
-    explicit constexpr Fixed(std::int32_t raw) : raw_(raw) {}
 
     static constexpr std::int32_t Saturate(std::int64_t raw) {
         return static_cast<std::int32_t>(raw > kMaxRaw ? kMaxRaw : (raw < -kMaxRaw ? -kMaxRaw : raw));

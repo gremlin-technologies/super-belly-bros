@@ -19,4 +19,5 @@ mistakes (GCC or Clang).
 | `include/sumo/Random.h` | Random numbers that are the same everywhere |
 | `include/sumo/Sim.h` | The match state, `Step` and `HashState` |
 
-The build stops when `include` or `src` uses floating point.
+The build stops when `include` or `src` uses floating point, a block comment, a raw
+string, or a file that isn't `.h`, `.cpp` or `.inl`. Each of those could hide a float.

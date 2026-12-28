@@ -59,8 +59,10 @@ if(SUMO_TESTS)
     add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
   endforeach()
 
-  # The check must fail on a planted float, a planted decimal and a banned header.
-  foreach(plant keyword literal header)
+  # Each folder but "clean" holds one planted problem the check must catch.
+  foreach(plant
+      keyword literal header extension hex_number extended_type gnu_type quoted_header
+      block_comment raw_string after_string after_quote_char)
     add_test(NAME NoFloatCheck.${plant} COMMAND ${CMAKE_COMMAND}
       -DDIRS=${CMAKE_CURRENT_SOURCE_DIR}/tests/float_fixture/${plant} -P ${CHECK_SCRIPT})
     set_tests_properties(NoFloatCheck.${plant} PROPERTIES

@@ -94,8 +94,10 @@ TEST(Fixed, TakesSquareRoots) {
 TEST(Fixed, SquareRootIsTheNearestOne) {
     sumo::Random random(11);
     for (int i = 0; i < 20000; ++i) {
-        const std::uint64_t value =
-            ((static_cast<std::uint64_t>(random.Next()) << 32) | random.Next()) >> random.Below(63);
+        const std::uint64_t high = random.Next();
+        const std::uint64_t low = random.Next();
+        const std::uint32_t shift = random.Below(63);
+        const std::uint64_t value = ((high << 32) | low) >> shift;
         const std::uint64_t root = sumo::SquareRoot(value);
         // (root - 1/2)^2 < value <= (root + 1/2)^2, in whole numbers.
         const bool high_enough = root >= 4294967296ULL || value <= root * root + root;

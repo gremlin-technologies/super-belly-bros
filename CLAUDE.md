@@ -27,7 +27,8 @@ Keep this file under 150 lines. History belongs in `docs/decisions.md`, not here
 1. **`Core` never uses `float`, `double` or anything from Unreal.** Use the fixed-point
    types. Two machines must get the same result from the same inputs.
 2. **`Core` is a pure function of state, inputs and tuning.** No clock, no global state,
-   no unseeded random, no pointer or container order that can change a result.
+   no unseeded random, no pointer or container order that can change a result. Draw one
+   random number per statement, since compilers may order two draws differently.
 3. **Unreal reads the match state and never writes it.** Squash, camera, sound and
    particles are for show. Turning them off must not change a state hash.
 4. **Outcome values live in `Tuning/`,** not in code. Both players must run the same ones.
