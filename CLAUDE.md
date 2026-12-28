@@ -9,6 +9,7 @@ ring, belly first, best of three, online from the first playable build.
   first; it wins over anything older.**
 - `docs/spec.md`: the design: match rules, bounce feel, netcode, model pipeline,
   milestones. A snapshot of the owner's design doc.
+- `docs/unreal-builds.md`: how the game gets compiled, tested and packaged on GitHub.
 - GitHub issues: the backlog. Issue number equals ticket number (`SUMO-12` is #12).
 
 Keep this file under 150 lines. History belongs in `docs/decisions.md`, not here.
@@ -47,7 +48,8 @@ Keep this file under 150 lines. History belongs in `docs/decisions.md`, not here
   The body starts with `Closes #N` and copies the ticket's "Done when" list, each item
   ticked with how it was checked. Say plainly what wasn't checked.
 - **Never push to `main` and never merge your own pull request.** Label it
-  `ready-for-review` when its checks are green. The reviewer merges it, or labels it
+  `ready-for-review` when its checks are green. That label also starts the Unreal build
+  when the change touches the game, and the build has to pass before a merge. The reviewer merges it, or labels it
   `changes-requested`; fix those before starting anything new.
 - **The reviewer merges when** checks are green, the ticket's list is met and this file
   is followed.

@@ -3,6 +3,9 @@ build/
 build-*/
 Testing/
 
+# Build output
+out/
+
 # Unreal
 Game/Binaries/
 Game/Build/
