@@ -14,14 +14,17 @@ logs="$1"
 
 errors=$(grep --recursive --no-filename --include='*.log' --include='*.txt' --extended-regexp \
   '(: (fatal )?error:|: error [A-Z]+[0-9]+|^\[?[^ ]*\]?.*: Error: |^ERROR: |undefined symbol|LogInit: .*fatal)' "$logs" 2>/dev/null \
-  | sed --regexp-extended 's/^\[[0-9.:-]+\]\[ *[0-9]+\]//' | awk '!seen[$0]++' | head --lines 40 || true)
+  | sed --regexp-extended 's/^\[[0-9.:-]+\]\[ *[0-9]+\]//' | awk '!seen[$0]++ && ++kept <= 40' || true)
 
 # A note is one line, so line ends and percent signs are written as codes. GitHub cuts a
 # note at 4096 letters.
 note() {
+  local text
+  text=$(printf '%s' "$2" | sed --regexp-extended 's/\r//g; s/^\[[0-9.:-]+\]\[ *[0-9]+\]//' | cut --characters=1-300)
+  # Not with head: it stops reading early, which ends this script when the text is long.
+  text=${text:0:3900}
   printf '::error title=%s::' "$1"
-  printf '%s' "$2" | sed --regexp-extended 's/\r//g; s/^\[[0-9.:-]+\]\[ *[0-9]+\]//' | cut --characters=1-300 \
-    | head --bytes 3900 | sed 's/%/%25/g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }'
+  printf '%s' "$text" | sed 's/%/%25/g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }'
   printf '\n'
 }
 
@@ -39,6 +42,6 @@ newest=$(find "$logs" -maxdepth 1 -name '*.log' -printf '%T@ %p\n' 2>/dev/null |
 if [ -n "$newest" ]; then
   # In three parts, oldest first, because one note is too short.
   for from in 60 40 20; do
-    note "End of $(basename "$newest"), last $from lines" "$(tail --lines "$from" "$newest" | head --lines 20)"
+    note "End of $(basename "$newest"), last $from lines" "$(tail --lines "$from" "$newest" | sed --quiet 1,20p)"
   done
 fi
