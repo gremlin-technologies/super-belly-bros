@@ -70,6 +70,3 @@ void ASumoArena::OnConstruction(const FTransform& Transform)
 		Color->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 0.35f, 0.37f));
 	}
 }
-
-// Planted on purpose: this must turn the Unreal run red.
-static int32 PlantedCompileError = NotDeclaredAnywhere;

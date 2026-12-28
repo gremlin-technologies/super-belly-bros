@@ -24,6 +24,8 @@ bool FSumoSmokeTest::RunTest(const FString& Parameters)
 	const uint64 LaterHash = sumo::HashState(State);
 	TestTrue(FString::Printf(TEXT("Hash after 100 idle ticks is %llu"), LaterHash),
 		LaterHash == sumo::kHundredIdleTicksHash);
+	// Planted on purpose: this must turn the Unreal run red.
+	TestTrue(TEXT("Planted failure"), false);
 	return true;
 }
 
