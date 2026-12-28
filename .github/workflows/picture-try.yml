@@ -13,11 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: no-precache, os: "", flags: "-dpcvars=r.PSOPrecaching=0"}
-          - {name: one-thread, os: "", flags: "-dpcvars=r.PSOPrecaching=0 -norhithread -onethread"}
-          - {name: big-stack, os: "", flags: "-BIGSTACK"}
-          - {name: old-mesa, os: "ubuntu:22.04", flags: ""}
-          - {name: old-mesa-no-precache, os: "ubuntu:22.04", flags: "-dpcvars=r.PSOPrecaching=0"}
+          - {name: new-mesa, os: "ubuntu:26.04", flags: ""}
+          - {name: new-mesa-no-precache, os: "ubuntu:26.04", flags: "-dpcvars=r.PSOPrecaching=0"}
+          - {name: debug, os: "", flags: "-dpcvars=r.PSOPrecaching=0 -vulkandebug"}
+          - {name: no-bindless, os: "", flags: "-dpcvars=r.PSOPrecaching=0,rhi.Bindless=Disabled"}
+          - {name: no-dynamic-rendering, os: "", flags: "-dpcvars=r.PSOPrecaching=0,r.Vulkan.DynamicRendering=0"}
+          - {name: no-async, os: "", flags: "-dpcvars=r.PSOPrecaching=0,r.RDG.AsyncCompute=0,r.RDG.ParallelExecute=0 -noasynccompute"}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
