@@ -17,7 +17,10 @@ public:
     // first, or else the first free one, so the first to join plays the left wrestler.
     // Returns true when that seated it. Seated devices keep their seat.
     bool Join(std::int32_t device) {
-        if (SeatOf(device) < kPlayerCount) {
+        const std::size_t seated = SeatOf(device);
+        if (seated < kPlayerCount) {
+            // A press proves that it's there, even if nobody said it was plugged back in.
+            seats_[seated].unplugged = false;
             return false;
         }
         for (const bool replaces : {true, false}) {

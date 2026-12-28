@@ -121,6 +121,15 @@ bool FSumoDevicesTest::RunTest(const FString& Parameters)
 	Controls.HandleKeyUpEvent(Slate, KeyOn(1, EKeys::Gamepad_FaceButton_Bottom));
 	Push(1, EKeys::Gamepad_LeftX, 0.1f);
 	TestTrue(TEXT("Let go, and a stick near the middle is at rest"), Controls.Read(Second) == sumo::SimInput());
+
+	// Unplugged in the middle of a press, and plugged back in.
+	Controls.HandleKeyDownEvent(Slate, KeyOn(1, EKeys::Gamepad_FaceButton_Bottom));
+	Push(1, EKeys::Gamepad_LeftX, 1.0f);
+	Controls.Forget(Second);
+	TestTrue(TEXT("Nothing stays held on it"), Controls.Read(Second) == sumo::SimInput());
+	TestTrue(TEXT("Its press doesn't count any more"), Controls.TakeBellyPresses().IsEmpty());
+	TestTrue(TEXT("The others are still held"), Controls.Read(First) == FSumoControls::FromStick(1.0, 0.0, false));
+
 	Controls.Release();
 	TestTrue(TEXT("Everything let go"), Controls.ReadAny() == sumo::SimInput());
 	return true;

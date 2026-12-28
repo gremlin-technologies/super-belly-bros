@@ -16,7 +16,7 @@
     "miss_time": { "value": 0.25, "min": 0, "max": 2, "unit": "s", "note": "No control for this long after a launch that hits nothing" }
   },
   "Hit": {
-    "belly_radius": { "value": 0.75, "min": 0.2, "max": 2, "unit": "m", "note": "From the middle of a wrestler to the front of the belly" },
+    "belly_radius": { "value": 0.75, "min": 0.5, "max": 2, "unit": "m", "note": "From the middle of a wrestler to the front of the belly" },
     "hit_speed": { "value": 1.5, "min": 0.9, "max": 10, "unit": "m/s", "note": "Bellies that meet slower than this only push" },
     "walk_power": { "value": 0.4, "min": 0, "max": 1, "unit": "share", "note": "How much a hit counts when you only walked into it. 1 is as much as a launch" },
     "smallest_pop": { "value": 1.8, "min": 0, "max": 20, "unit": "m/s", "note": "Even the lightest hit bounces this much" },
@@ -33,7 +33,7 @@
     "bump_return": { "value": 1.5, "min": 0, "max": 5, "unit": "share", "note": "Knock for whoever ran into one" }
   },
   "Ring": {
-    "ring_radius": { "value": 4.55, "min": 2, "max": 12, "unit": "m", "note": "From the middle to the rope" },
+    "ring_radius": { "value": 4.55, "min": 2, "max": 10, "unit": "m", "note": "From the middle to the rope" },
     "teeter_speed": { "value": 4.5, "min": 0, "max": 20, "unit": "m/s", "note": "Crossing the rope slower than this is a teeter. Faster is straight out" },
     "teeter_time": { "value": 0.6, "min": 0.05, "max": 3, "unit": "s", "note": "How long you can teeter before you fall" },
     "save_least": { "value": 0.1, "min": 0, "max": 3, "unit": "s", "note": "Steering back in this long saves the slowest teeter" },
