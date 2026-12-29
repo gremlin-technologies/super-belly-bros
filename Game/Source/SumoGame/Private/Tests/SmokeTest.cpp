@@ -351,6 +351,23 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Not someone who plays"), Show.GetPose(0).Location.Z, 0.0);
 	}
 
+	// Whoever won the match hops until the next one, whatever the match does.
+	{
+		FSumoShow Show;
+		Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
+		sumo::SimState State = sumo::StartState();
+		State.won_by = 1;
+		State.wrestlers[1].out = 1;
+		const FVector Shown[] = {FVector::ZeroVector, FVector(700.0, 0.0, 0.0)};
+		int32 InTheAir = 0;
+		for (int32 Frame = 0; Frame < 300; ++Frame)
+		{
+			Show.Update(1.0 / 60.0, State, Shown);
+			InTheAir += Show.GetPose(0).Location.Z > 10.0 ? 1 : 0;
+		}
+		TestTrue(TEXT("The champion hops"), InTheAir > 150);
+	}
+
 	// One player alone knocks the other one out, and the second player joins during the fall.
 	FSumoShow Show;
 	Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());

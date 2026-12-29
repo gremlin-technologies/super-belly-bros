@@ -1,7 +1,8 @@
-// Plays bot rounds and prints what they look like in numbers. It can catch a change that
+// Plays bot rounds, or whole matches, and prints what they look like in numbers. It can catch a change that
 // breaks the pace. It can't say whether the game is fun.
 //
 //   sumo_feel_report <Tuning folder> [rounds] [seed] [players]
+//   sumo_feel_report <Tuning folder> <matches> <seed> <players> matches
 //
 // Fails when a seat wins 5 percentage points more or less than its fair share of the rounds
 // between equal bots.
@@ -134,6 +135,53 @@ Totals Play(const SimTuning& tuning, const std::vector<bots::Skill>& skills, int
     return totals;
 }
 
+// Whole matches, with every pause and countdown in them.
+void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, std::uint64_t seed) {
+    std::vector<std::uint32_t> ticks;
+    std::int64_t all = 0;
+    std::int64_t rounds = 0;
+    int most = 0;
+    int shared = 0;
+    for (int match = 0; match < matches; ++match) {
+        std::vector<bots::Bot> bots;
+        for (std::size_t i = 0; i < players; ++i) {
+            bots.emplace_back(bots::kSkills[1], i, seed + static_cast<std::uint64_t>(match));
+        }
+        SimState state = StartMatch(static_cast<std::uint32_t>(players), tuning);
+        int played = 1;
+        while (state.won_by == 0 && state.tick < 20 * kLongestRound) {
+            SimInputs inputs;
+            for (std::size_t i = 0; i < players; ++i) {
+                inputs[i] = bots[i].Press(state, tuning);
+            }
+            EventList events;
+            state = Step(state, inputs, tuning, &events);
+            for (const SimEvent& event : events) {
+                played += event.type == SimEvent::Type::kRoundStarted ? 1 : 0;
+            }
+        }
+        std::size_t winners = 0;
+        for (const Wrestler& wrestler : state.wrestlers) {
+            winners += wrestler.wins > 0 ? 1U : 0U;
+        }
+        shared += winners == players ? 1 : 0;
+        most = std::max(most, played);
+        rounds += played;
+        all += state.tick;
+        ticks.push_back(state.tick);
+    }
+    std::sort(ticks.begin(), ticks.end());
+    const auto at = [&ticks](std::size_t percent) {
+        return Share(ticks[(ticks.size() - 1) * percent / 100], kTicksPerSecond) + " s";
+    };
+    std::printf("| %d matches, equal bots | |\n| --- | --- |\n", matches);
+    Row("Match length, average", Share(all, static_cast<std::int64_t>(matches) * kTicksPerSecond) + " s");
+    Row("Match length, short to long (10%, half, 90%)", at(10) + ", " + at(50) + ", " + at(90));
+    Row("Rounds per match, average", Share(rounds, matches));
+    Row("Rounds in the longest match", std::to_string(most));
+    Row("Matches where everyone won a round", Share(shared * 100, matches) + "%");
+}
+
 }  // namespace
 
 int main(int count, char** words) {
@@ -156,6 +204,11 @@ int main(int count, char** words) {
 
     const auto players = static_cast<std::size_t>(
         std::min(std::max(count > 4 ? std::atoi(words[4]) : 2, 2), static_cast<int>(kMostPlayers)));
+
+    if (count > 5 && std::string(words[5]) == "matches") {
+        ReportMatches(tuning, players, rounds, seed);
+        return 0;
+    }
 
     const Totals even = Play(tuning, std::vector<bots::Skill>(players, bots::kSkills[1]), rounds, seed);
     std::int64_t all = 0;

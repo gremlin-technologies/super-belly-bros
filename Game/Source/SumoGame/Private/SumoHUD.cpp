@@ -63,7 +63,26 @@ void ASumoHUD::DrawHUD()
 			DrawCentered(FString::Printf(TEXT("P%d"), Player + 1), Head.Y, Head.X, Color);
 		}
 	}
-	if (State.reset > 0)
+	if (State.won_by > 0)
+	{
+		const int32 Champion = static_cast<int32>(State.won_by) - 1;
+		DrawCentered(FString::Printf(TEXT("P%d wins the match!"), Champion + 1), 70.0f, Middle, TextColor(Champion));
+		if (State.reset == 0)
+		{
+			DrawCentered(TEXT("Belly button for a rematch"), 120.0f, Middle);
+			for (int32 Player = 0; Player < Players; ++Player)
+			{
+				const bool bReady = (State.ready >> Player & 1u) != 0;
+				DrawCentered(bReady ? TEXT("Ready") : TEXT("..."), 165.0f,
+					Middle + BetweenScores * (Player - 0.5f * (Players - 1)), TextColor(Player));
+			}
+		}
+	}
+	else if (State.countdown > 0)
+	{
+		DrawCentered(TEXT("Ready?"), 70.0f, Middle);
+	}
+	else if (State.reset > 0)
 	{
 		DrawCentered(Winner == INDEX_NONE ? FString(TEXT("Same moment! Again"))
 			: FString::Printf(TEXT("P%d wins the round"), Winner + 1), 70.0f, Middle,

@@ -110,6 +110,12 @@ struct SimTuning {
     Fixed save_most = Fixed::FromRatio(45, 100);
     // Seconds from a ring-out to the next round.
     Fixed reset_time = Fixed::FromRatio(15, 10);
+    // Seconds everyone stands still on their marks before a round.
+    Fixed countdown_time = Fixed();
+    // Rounds that win the match for two players, and for three or four. With 0 the rounds
+    // just go on.
+    Fixed wins_for_two = Fixed();
+    Fixed wins_for_more = Fixed();
 };
 
 // Shows every tuning value with its name in the files. A new value goes in here and in
@@ -150,6 +156,9 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("save_least", tuning.save_least);
     visit("save_most", tuning.save_most);
     visit("reset_time", tuning.reset_time);
+    visit("countdown_time", tuning.countdown_time);
+    visit("wins_for_two", tuning.wins_for_two);
+    visit("wins_for_more", tuning.wins_for_more);
 }
 
 // Durations are counted in ticks. Every field is 4 bytes, so there is no padding to hash.
@@ -183,8 +192,17 @@ struct SimState {
     std::uint32_t tick = 0;
     // How many of the wrestlers are in the match, from 2 to kMostPlayers. The rest stay empty.
     std::uint32_t players = 2;
-    // Ticks left until the next round starts. 0 while a round is on.
+    // Ticks left before the round is on. Until then everyone stands on their mark.
+    std::uint32_t countdown = 0;
+    // Ticks left until the next round, or until a won match asks for a rematch. 0 while a
+    // round is on.
     std::uint32_t reset = 0;
+    // Who won the match, counting from 1. 0 is nobody yet.
+    std::uint32_t won_by = 0;
+    // One bit for each player, the lowest for the first: who wants a rematch, and who held
+    // the belly button in the last tick after a match was won.
+    std::uint32_t ready = 0;
+    std::uint32_t held = 0;
     std::array<Wrestler, kMostPlayers> wrestlers;
 };
 
@@ -194,7 +212,11 @@ template <typename State, typename Visitor>
 constexpr void VisitFields(State& state, Visitor&& visit) {
     visit(state.tick);
     visit(state.players);
+    visit(state.countdown);
     visit(state.reset);
+    visit(state.won_by);
+    visit(state.ready);
+    visit(state.held);
     for (auto& wrestler : state.wrestlers) {
         visit(wrestler.position.x);
         visit(wrestler.position.y);
@@ -233,7 +255,14 @@ struct SimEvent {
         // One for each who is out. other is who hit them last. The last one standing wins the
         // round. When the last ones go in the same tick, nobody does.
         kRingOut,
+        // Everyone is back on their mark.
         kRoundStarted,
+        // The countdown is over. Only comes when there was one.
+        kGo,
+        // Comes with the last kRingOut of a match. player won it.
+        kMatchWon,
+        // player wants a rematch. It starts when everyone does.
+        kReady,
     };
     static constexpr std::uint8_t kNobody = 0xFF;
 
@@ -275,6 +304,12 @@ SUMO_API Fixed RingRadius(std::uint32_t players, const SimTuning& tuning);
 // Everyone on their marks. Two face each other along x. Three and four stand evenly around
 // the middle, about as far from their neighbors as two are from each other.
 SUMO_API SimState StartState(std::uint32_t players = 2);
+
+// The same at the start of a match, with the countdown of the first round ahead.
+SUMO_API SimState StartMatch(std::uint32_t players, const SimTuning& tuning);
+
+// How many rounds win a match for this many players, or 0 when the rounds just go on.
+SUMO_API std::uint32_t WinsNeeded(std::uint32_t players, const SimTuning& tuning);
 
 // Adds what happened to events, if there is a list. That never changes the result.
 SUMO_API SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& tuning,

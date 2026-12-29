@@ -137,6 +137,11 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 			// With more than one to go for, the launch shows who it is.
 			LookAt = Shown[Player] + 100.0 * Flat(Wrestler.velocity).GetSafeNormal2D();
 		}
+		if (static_cast<int32>(State.won_by) == Player + 1 && Body.Height == 0.0 && Body.ClimbSpeed == 0.0)
+		{
+			// Whoever won the match can't stand still.
+			Body.ClimbSpeed = 480.0 * FMath::Min(Number(Tuning.show), 1.0);
+		}
 		Body.OutFor = Wrestler.out != 0 && Players > 2 ? Body.OutFor + Seconds : 0.0;
 		if (Body.OutFor > FallTime)
 		{

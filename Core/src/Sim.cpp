@@ -397,7 +397,7 @@ bool WatchRope(SimState& state, std::size_t player, bool frozen, const SimTuning
 }
 
 // The round is over when one is left standing, or none.
-void EndRound(SimState& state, const SimTuning& tuning) {
+void EndRound(SimState& state, const SimTuning& tuning, const Report& report) {
     std::uint32_t standing = 0;
     for (std::size_t i = 0; i < state.players; ++i) {
         standing += state.wrestlers[i].out == 0 ? 1U : 0U;
@@ -410,24 +410,53 @@ void EndRound(SimState& state, const SimTuning& tuning) {
         Wrestler& wrestler = state.wrestlers[i];
         wrestler.teeter = 0;
         wrestler.save = 0;
-        if (wrestler.out == 0) {
-            wrestler.wins += 1;
+        if (wrestler.out != 0) {
+            continue;
+        }
+        wrestler.wins += 1;
+        const std::uint32_t needed = WinsNeeded(state.players, tuning);
+        if (needed > 0 && wrestler.wins >= needed) {
+            state.won_by = static_cast<std::uint32_t>(i) + 1;
+            report(SimEvent::Type::kMatchWon, i, Fixed::FromInt(1), wrestler.position, {});
         }
     }
 }
 
-// Back to the marks, with only the clock, the players and the score kept.
-void StartRound(SimState& state, const Report& report) {
-    SimState fresh = StartState(state.players);
+// Back to the marks, with only the clock, the players and the score kept. After a won match
+// the score goes too.
+void StartRound(SimState& state, const SimTuning& tuning, const Report& report) {
+    SimState fresh = StartMatch(state.players, tuning);
     fresh.tick = state.tick;
-    for (std::size_t i = 0; i < state.players; ++i) {
+    for (std::size_t i = 0; i < state.players && state.won_by == 0; ++i) {
         fresh.wrestlers[i].wins = state.wrestlers[i].wins;
     }
     state = fresh;
     report(SimEvent::Type::kRoundStarted, 0, Fixed(), {}, {});
 }
 
+// After a won match: a new one starts when everyone has pressed the belly button. It has to go
+// down after the pause, so the last launch of the match doesn't count as an answer.
+void AskForRematch(SimState& state, const SimInputs& inputs, const SimTuning& tuning, const Report& report) {
+    std::uint32_t held = 0;
+    for (std::size_t i = 0; i < state.players; ++i) {
+        const std::uint32_t bit = 1U << i;
+        held |= (inputs[i].buttons & SimInput::kBelly) != 0 ? bit : 0U;
+        if (state.reset == 0 && (held & ~state.held & ~state.ready & bit) != 0) {
+            state.ready |= bit;
+            report(SimEvent::Type::kReady, i, Fixed(), state.wrestlers[i].position, {});
+        }
+    }
+    state.held = held;
+    if (state.ready == (1U << state.players) - 1) {
+        StartRound(state, tuning, report);
+    }
+}
+
 }  // namespace
+
+std::uint32_t WinsNeeded(std::uint32_t players, const SimTuning& tuning) {
+    return ToCount(players > 2 ? tuning.wins_for_more : tuning.wins_for_two);
+}
 
 Fixed RingRadius(std::uint32_t players, const SimTuning& tuning) {
     const std::uint32_t more = players > 2 ? players - 2 : 0;
@@ -457,6 +486,12 @@ SimState StartState(std::uint32_t players) {
     return state;
 }
 
+SimState StartMatch(std::uint32_t players, const SimTuning& tuning) {
+    SimState state = StartState(players);
+    state.countdown = ToTicks(tuning.countdown_time);
+    return state;
+}
+
 Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning) {
     const std::uint32_t full = ToTicks(tuning.charge_time);
     if (full <= 1) {
@@ -471,6 +506,13 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
     const Report report{events};
     SimState next = state;
     next.tick += 1;
+    if (next.countdown > 0) {
+        next.countdown -= 1;
+        if (next.countdown == 0) {
+            report(SimEvent::Type::kGo, 0, Fixed(), {}, {});
+        }
+        return next;
+    }
     // Everyone acts on the same picture: nobody sees where another one went in this tick.
     std::array<bool, kMostPlayers> frozen{};
     for (std::size_t i = 0; i < next.players; ++i) {
@@ -486,25 +528,33 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
             next.wrestlers[i].position += next.wrestlers[i].velocity / kTicksPerSecondFixed;
         }
     }
-    if (next.reset == 0) {
+    if (next.reset == 0 && next.won_by == 0) {
         BumpAll(next, frozen, tuning, report);
         bool fell = false;
         for (std::size_t i = 0; i < next.players; ++i) {
             fell = WatchRope(next, i, frozen[i], tuning, report) || fell;
         }
         if (fell) {
-            EndRound(next, tuning);
+            EndRound(next, tuning, report);
         }
-    } else {
-        for (std::size_t i = 0; i < next.players; ++i) {
-            if (next.wrestlers[i].out == 0) {
-                StayInRing(next.wrestlers[i], RingRadius(next.players, tuning));
-            }
+        return next;
+    }
+
+    // The round is over. Whoever won it may walk around until the next one.
+    for (std::size_t i = 0; i < next.players; ++i) {
+        if (next.wrestlers[i].out == 0) {
+            StayInRing(next.wrestlers[i], RingRadius(next.players, tuning));
         }
+    }
+    if (next.reset > 0) {
         next.reset -= 1;
-        if (next.reset == 0) {
-            StartRound(next, report);
+        if (next.reset == 0 && next.won_by == 0) {
+            StartRound(next, tuning, report);
+            return next;
         }
+    }
+    if (next.won_by > 0) {
+        AskForRematch(next, inputs, tuning, report);
     }
     return next;
 }

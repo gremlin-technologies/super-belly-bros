@@ -56,6 +56,9 @@ private:
 	void SeatPlayers();
 	void OnDeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device);
 	void UseTuning();
+	// A new match for everyone who has joined.
+	void StartMatch();
+	void ShowRing();
 	void TogglePanel();
 	void Advance(int64 Nanoseconds);
 	void OnEvent(const sumo::SimEvent& Event);

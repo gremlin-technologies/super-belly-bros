@@ -62,8 +62,14 @@ void ASumoSpeaker::OnEvent(const sumo::SimEvent& Event, const sumo::ShowTuning& 
 		Play(Event.other, {});
 		PlayNext(SumoSynth::Hit(Strength, Volume, Pitch, Number(Tuning.boing)));
 		break;
+	case EType::kMatchWon:
+		PlayNext(SumoSynth::Launch(1.0, Volume, 1.3 * Pitch));
+		PlayNext(SumoSynth::Chirp(Volume, 0.8 * Pitch));
+		break;
 	case EType::kPerfectBump:
 	case EType::kSaved:
+	case EType::kGo:
+	case EType::kReady:
 		PlayNext(SumoSynth::Chirp(Volume, Pitch));
 		break;
 	case EType::kTeeterStarted:
