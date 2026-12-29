@@ -419,8 +419,14 @@ class Head:
             up = points[:, 2] + np.where(points[:, 2] > 0, long - wide, 0)
             flare = (1 + 0.25 * smooth(-up, -0.8 * long, 0))[:, None]
             points = root + flare * (points[:, :1] * side + points[:, 1:2] * np.cross(way, side)) + up[:, None] * way
-            top = smooth(up / long, 0.25, 0.95)
-            model.add((points, faces), linear("#ff5a4d") * (0.75 * top)[:, None], name, skin=1 - 0.75 * top, blush=0.4 + 0.6 * top, rough=0.28)
+            top = smooth(up / long, 0.0, 0.7)
+            model.add((points, faces), linear("#ff6f66") * (0.85 * top)[:, None], name, skin=1 - 0.85 * top, blush=0.4 + 0.6 * top, rough=0.28)
+            # A plaster on it, so it also shows between red hair.
+            bump = lambda points, first=root, last=root + way * (long - wide), size=wide: sausage(points, first, last, 1.2 * size, size)
+            ahead = way + vec(0, -0.9, 0)
+            for turn in (0.9, -0.9) if name == "lump_l" else (0.5,):
+                along = np.cos(turn) * side + np.sin(turn) * np.cross(way, side)
+                plaster(model, bump, root + way * (long - wide) + wide * ahead / np.linalg.norm(ahead), ahead, along, 0.92 * wide, 0.27 * wide, name, off=0.7 * (turn < 0))
 
         # A black eye. It fades into the skin.
         aside, up, size = self.look["eyes"]

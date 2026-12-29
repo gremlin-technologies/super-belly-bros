@@ -17,7 +17,7 @@ owner can still change it.
   | From | What shows |
   | --- | --- |
   | 25% | A plaster on the nose and on the belly, and hair that starts to stand out |
-  | 50% | A big red lump and a black eye that doesn't open all the way |
+  | 50% | A big red lump with crossed plasters, so it shows in red hair too, and a black eye that doesn't open all the way |
   | 80% | Two big crossed plasters in front and behind, a second lump, and a missing tooth |
   | 115% | Stars around the head |
 
