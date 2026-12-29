@@ -49,8 +49,9 @@ belly button, and everyone gathers in the ring again.
 | Right half of the keyboard | Arrow keys | Right Ctrl or Enter | / or Right Shift |
 
 Hold belly to charge and let go to launch. Tap block just before someone hits you to block it,
-or tap it with a direction to step out of the way. At the last moment it is a perfect one, and
-the next press of belly is a full launch at once. A tap when nothing comes leaves you open.
+or tap it with a direction to step out of the way. Right at them it stays a block. At the last
+moment it is a perfect one, and the next press of belly is a full launch at once. A tap when
+nothing comes leaves you open.
 
 Any of these work together. A keyboard has room for two, so a third and a fourth player need
 controllers. If a controller comes unplugged, the match waits until it's

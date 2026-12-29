@@ -23,6 +23,11 @@ owner can still change it.
 
 - **One more button does both.** A tap without the stick blocks for 0.3 seconds. A tap with the
   stick is a quick step of 0.2 seconds, and launches go past it. Holding the button is one tap.
+- **A tap right at someone near is a block too,** within 45 degrees. People walk that way when a
+  launch comes. As a step into the launcher it was by far the easiest answer, because it could
+  be tapped early and still be perfect. Now a block and a step to the side leave the same time.
+- **A launch that went past someone can't hit them any more,** and neither can the skid after it.
+  Until the launcher is back in control only a new launch hits either of them.
 - **A tap at most 0.13 seconds before the launch lands is perfect.** A perfect block sends none
   of it on and all of it back, and a perfect dodge makes the launcher stumble on for half a
   second more. After either one, the next press of the belly button within 0.6 seconds is a
@@ -31,20 +36,28 @@ owner can still change it.
 - **A step can't take you out of the ring by itself.** Over the rope it is a teeter.
 - **A block doesn't stop all of a ridiculous launch.** What gets through is 2.5 times as much. A
   perfect block sends all of it back, and a step dodges it like any other.
-- **Neither attacking nor blocking wins alone.** In 2,000 bot rounds for each line, against
-  someone who only attacks:
+- **Neither attacking nor blocking wins alone.** This is
+  `sumo_feel_report Tuning 4000 1 2 styles`, the share of rounds that each style wins:
 
-  | Their style | Rounds they win |
-  | --- | --- |
-  | Blocks now and then on a guess | 49% |
-  | The same, and feels 1 launch in 4 coming | 57% |
-  | The same with 1 in 2 | 66% |
-  | Blocks on a guess all the time | 35% |
-  | Only blocks and never attacks first, and feels 3 in 4 coming | 48% |
+  | Style | Against only attacking | Against a bit of everything |
+  | --- | --- | --- |
+  | Only attacks | | 41% |
+  | Attacks, and blocks 10% of the time on a guess | 48% | 38% |
+  | The same, and feels 1 launch in 4 coming | 57% | 48% |
+  | The same with 1 in 2 | 66% | 55% |
+  | The same with 3 in 4 | 73% | 63% |
+  | Attacks, and blocks 60% of the time on a guess | 38% | 34% |
+  | Never attacks first, blocks 60% on a guess | 20% | 18% |
+  | The same, and feels 3 launches in 4 coming | 50% | 46% |
+  | The same, but only 10% on a guess | 59% | 53% |
 
+  So good timing wins, tapping on a guess loses, and with the same timing it pays to attack too.
 - **The bots changed too.** They block, step, use the full charge after a perfect one and go for
   someone who is open. Better ones feel more launches coming. They don't bluff.
-- **Rounds with two bots now take about 8 seconds** instead of 6.6.
+- **Bot rounds take 8.2 seconds with two,** instead of 6.6, 13.9 with three and 18.9 with four.
+- **The ring starts to shrink at 23 seconds with three and 31 with four.** It was 20 and 25. The
+  bigger ring and the blocks make rounds longer, and with four 15 out of 100 got that far. Now
+  it is 10, 6 and 3 out of 100 with two, three and four.
 - **Controllers have two buttons for belly and two for block,** and block is on the shoulders and
   triggers as well. Any of the four was belly before.
 - **The preset `no-blocks` turns it all off.** Without the second button everything plays as
@@ -63,7 +76,8 @@ owner can still change it.
   6.65 m, and it gives everyone at least as much floor as each of two has. Before it was 0.5 m,
   which left each of four with 25% less.
 - **Bot rounds get a little longer:** 12.4 seconds with three instead of 11.6, and 16.8 with
-  four instead of 14.3. The ring shrinks as before, and 4 rounds out of 100 get that far.
+  four instead of 14.3. The ring shrinks as before, and 4 rounds out of 100 get that far. Both
+  changed again with SUMO-67.
 - **The camera backs off with the ring,** so everyone is about a third smaller on the screen
   with four than with two.
 
