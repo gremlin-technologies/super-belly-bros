@@ -258,7 +258,7 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	State.countdown = 0;
 	State.clock = 600;
 	Screen = Look(TEXT("In a round"), Session, State);
-	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("0:15"));
+	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("0:21"));
 
 	TestEqual(TEXT("A name"), FSumoScreen::OverTheHead(1, State.wrestlers[1]), FString(TEXT("P2")));
 	State.wrestlers[1].counter = 10;

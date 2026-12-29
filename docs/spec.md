@@ -19,7 +19,7 @@ A round should take 10 to 20 seconds, and a rematch should be one button away. W
 - **Let go:** you launch belly first where the stick points, with a small aim assist toward the other wrestler. A tap is a short bump.
 - **Perfect bump:** let go just before the other belly lands and you send most of the hit back.
 - **Tap the second button to block:** a launch that lands just after the tap sends you back only a little, and the launcher bounces off you.
-- **Tap it with a direction to sidestep:** you take a quick step that way, and launches go past you.
+- **Tap it with a direction to sidestep:** you take a quick step that way, and launches go past you. Right at them it's a block.
 - **At the last moment it's perfect:** you don't move at all, or they stumble on toward the edge, and your next press of the belly button is a full launch at once.
 
 The risk is built in. A full charge that misses carries you toward the edge, and a tap when nothing comes leaves you open for a quarter of a second.
@@ -42,7 +42,7 @@ The risk is built in. A full charge that misses carries you toward the edge, and
 ### What stops a stalemate
 
 1. **Wobble:** every hit you take makes the next one send you further, like damage in Smash Bros. It fades slowly.
-2. **Shrinking ring:** after 15 seconds with two players, 20 with three and 25 with four, the edge shakes and drops piece by piece until someone falls.
+2. **Shrinking ring:** after 15 seconds with two players, 23 with three and 31 with four, the edge shakes and drops piece by piece until someone falls.
 
 ### Close neighbors
 

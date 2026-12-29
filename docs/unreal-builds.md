@@ -49,8 +49,9 @@ belly button, and everyone gathers in the ring again.
 | Right half of the keyboard | Arrow keys | Right Ctrl or Enter | / or Right Shift |
 
 Hold belly to charge and let go to launch. Tap block just before someone hits you to block it,
-or tap it with a direction to step out of the way. At the last moment it is a perfect one, and
-the next press of belly is a full launch at once. A tap when nothing comes leaves you open.
+or tap it with a direction to step out of the way. Right at them it stays a block. At the last
+moment it is a perfect one, and the next press of belly is a full launch at once. A tap when
+nothing comes leaves you open.
 
 Three perfect blocks, dodges or bumps earn ridiculous mode. Its 6 seconds start with your next
 launch, and every launch in it goes 2.5 times as hard. Your count stands under your score.
