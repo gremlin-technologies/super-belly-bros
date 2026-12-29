@@ -7,6 +7,9 @@ namespace
 constexpr double Gravity = 2000.0;
 // With the hat.
 constexpr double TopOfHead = 285.0;
+// How much further a mega belly reaches than one that only grew with the rest, in centimeters
+// before growing. Art/wrestler/model.py has the shape.
+constexpr double MegaReach = 16.5;
 constexpr double LowestFall = -1500.0;
 // Long enough to see someone tumble off before they turn up on the bench.
 constexpr double FallTime = 1.3;
@@ -183,7 +186,7 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 		if (Wrestler.out == 0)
 		{
 			InPicture.Add(Shown[Player]);
-			InPicture.Add(Bodies[Player].Pose.Location + FVector(0.0, 0.0, TopOfHead));
+			InPicture.Add(Bodies[Player].Pose.Location + FVector(0.0, 0.0, TopOfHead * Bodies[Player].Pose.Size));
 		}
 	}
 }
@@ -331,8 +334,18 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 
 	const double Long = FMath::Clamp(1.0 + Body.Squash.Value, 0.25, 1.9);
 	FSumoPose& Pose = Body.Pose;
-	// Someone who gets flat still reaches as far forward, so the bellies keep touching.
-	const double Forward = FMath::Max(1.0 - Long, 0.0) * SumoUnits::ToCentimeters(Rules.belly_radius);
+	Pose.Size = Number(sumo::MegaSize(Wrestler, Rules));
+	const double Biggest = FMath::Max(Number(Rules.mega_size) - 1.0, 0.01);
+	// It pops up past its size and settles, like everything else that's soft.
+	const double WantedMega = FMath::Clamp((Pose.Size - 1.0) / Biggest, 0.0, 1.0);
+	Body.Mega.Value -= WantedMega;
+	Body.Mega.Update(bPaused ? 0.0 : Seconds, 3.2, 0.3);
+	Body.Mega.Value += WantedMega;
+	Pose.Mega = FMath::Clamp(Body.Mega.Value, 0.0, 1.3);
+	// Someone who gets flat still reaches as far forward, so the bellies keep touching. And a mega
+	// belly doesn't reach further than the match says, so the rest of them stands back.
+	const double Forward = FMath::Max(1.0 - Long, 0.0) * SumoUnits::ToCentimeters(sumo::BellyReach(Wrestler, Rules)) -
+		MegaReach * Pose.Mega * Pose.Size * FMath::Min(Long, 1.0);
 	Pose.Location = Shown + Ahead * Forward + FVector(0.0, 0.0, Body.Height);
 
 	FVector Tilt(Body.LeanX.Value, Body.LeanY.Value, 0.0);
@@ -363,9 +376,10 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 	// What goes away in front comes back mostly at the sides. That reads as fat, not tall.
 	Pose.Scale = FVector(Long, FMath::Pow(Long, -0.75), FMath::Pow(Long, -0.25) * (1.0 - FMath::Min(Squat, 0.4)));
 	Pose.Scale *= FVector(1.0, 1.0 + 0.10 * Body.Braced, 1.0 - 0.16 * Body.Braced);
+	Pose.Scale *= Pose.Size;
 	const double Tremble = Charge >= 1.0 ? 0.03 * FMath::Sin(Time * 70.0) : 0.0;
 	Pose.BellySize = 1.0 + Number(Tuning.swell) * (Charge + Tremble) +
-		0.18 * Body.Braced + (bShow ? Body.Rainbow * (0.22 + 0.05 * FMath::Sin(Time * 45.0)) : 0.0);
+		0.18 * Body.Braced + (bShow ? Body.Rainbow * 0.05 * FMath::Sin(Time * 45.0) : 0.0);
 	const double Sway = FMath::Clamp(Body.Belly.Value, -1.2, 1.2);
 	Pose.BellyShift = FVector(14.0 * Sway, 0.0, -9.0 * FMath::Abs(Sway));
 	Pose.Flash = Body.Flash * Number(Tuning.flash);

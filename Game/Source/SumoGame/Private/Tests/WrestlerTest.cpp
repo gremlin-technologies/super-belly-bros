@@ -7,6 +7,8 @@
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "SumoActing.h"
 #include "SumoLook.h"
 #include "SumoShow.h"
@@ -107,6 +109,33 @@ bool FSumoWrestlerTest::RunTest(const FString& Parameters)
 		}
 	}
 
+	// Whatever head they have, all the damage can be seen on it.
+	for (int32 Head = 0; Head < FSumoLook::CountOf(ESumoPick::Head); ++Head)
+	{
+		FSumoLook Look;
+		Look.Change(ESumoPick::Head, Head);
+		if (!TestTrue(TEXT("There's a head"), Wrestler->Wear(Look)))
+		{
+			return false;
+		}
+		const USkeletalMesh* Mesh = Wrestler->GetPart(ESumoPick::Head)->GetSkeletalMeshAsset();
+		const FSkeletalMeshLODRenderData& Data = Mesh->GetResourceForRendering()->LODRenderData[0];
+		TMap<int32, int32> Points;
+		for (const FSkelMeshRenderSection& Section : Data.RenderSections)
+		{
+			for (uint32 Point = 0; Point < Section.NumVertices; ++Point)
+			{
+				++Points.FindOrAdd(Section.BoneMap[Data.GetSkinWeightVertexBuffer()->GetBoneIndex(Section.BaseVertexIndex + Point, 0)]);
+			}
+		}
+		for (const TCHAR* Bone : {TEXT("nose_plaster"), TEXT("cowlick"), TEXT("lump_l"), TEXT("lump_r"), TEXT("black_eye"),
+			TEXT("stars"), TEXT("tooth_grit"), TEXT("tooth_worry"), TEXT("tooth_mad")})
+		{
+			const int32 Found = Points.FindRef(Mesh->GetRefSkeleton().FindBoneIndex(Bone));
+			TestTrue(FString::Printf(TEXT("%s has %d points on %s"), *Mesh->GetName(), Found, Bone), Found > 20);
+		}
+	}
+
 	const auto Show = [&](const FSumoPose& Pose, const FSumoAct& Act)
 	{
 		Wrestler->ShowPose(Pose, Act);
@@ -123,7 +152,7 @@ bool FSumoWrestlerTest::RunTest(const FString& Parameters)
 	const FVector Belly = At(ESumoPick::Body, TEXT("belly"));
 	TestTrue(FString::Printf(TEXT("The belly is in front, at %s"), *Belly.ToString()), Belly.Equals(FVector(12.0, 0.0, 80.0), 0.5));
 	const FVector Arm = At(ESumoPick::Body, TEXT("lowerarm_l"));
-	TestTrue(FString::Printf(TEXT("The left arm is on the left, at %s"), *Arm.ToString()), Arm.Equals(FVector(-3.0, -53.0, 98.0), 0.5));
+	TestTrue(FString::Printf(TEXT("The left arm is on the left, at %s"), *Arm.ToString()), Arm.Equals(FVector(FSumoActing::ElbowStart.Y, -FSumoActing::ElbowStart.X, FSumoActing::ElbowStart.Z), 0.5));
 	const USkeletalMeshComponent* HeadPart = Wrestler->GetPart(ESumoPick::Head);
 	const FVector Size = HeadPart->GetBoneTransform(HeadPart->GetBoneIndex(TEXT("head"))).GetScale3D();
 	TestTrue(FString::Printf(TEXT("Nothing is scaled on the way, %s"), *Size.ToString()), Size.Equals(FVector::OneVector, 0.001));

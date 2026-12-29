@@ -42,6 +42,9 @@ struct SUMOGAME_API FSumoLook
 	FLinearColor GetSkin() const;
 	FLinearColor GetHair() const;
 	bool operator==(const FSumoLook& Other) const;
+	// How thick the clothes are on the belly, and around the elbows, in centimeters.
+	double GetClothes() const;
+	double GetSleeves() const;
 	ESumoDance GetDance() const { return static_cast<ESumoDance>(Get(ESumoPick::Dance)); }
 
 	// How the player in this seat looks until they pick something.

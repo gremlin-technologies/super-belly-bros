@@ -27,6 +27,61 @@ owner can still change it.
 - **They are loose files in a packaged game,** in `Sumo/Content/Screen`, like the tuning. Whoever swaps a
   picture there sees it after a restart.
 
+## 2026-12-29: More beat up with every hit (SUMO-93)
+
+### Settled
+
+- **The higher their damage, the more beat up someone looks.** There is no number on the screen.
+
+### Defaults
+
+- **Silly, and no blood.** It builds up in four stages, and each pops up with a wobble:
+
+  | From | What shows |
+  | --- | --- |
+  | 25% | A plaster on the nose and on the belly, and hair that starts to stand out |
+  | 50% | A big red lump with crossed plasters, so it shows in red hair too, and a black eye that doesn't open all the way |
+  | 80% | Two big crossed plasters in front and behind, a second lump, and a missing tooth |
+  | 115% | Stars around the head |
+
+- **In between, lumps grow and hair gets messier,** and from 40% on they sway and slump a little more.
+- **It never hides the player's color,** and every stage has something that shows from behind too.
+- **Everything is on every head and body** and is tucked away until it's needed, so any mix works. The
+  plasters on the body bend with the belly, a mega belly included.
+- **`FSumoActing::BruisedAt` has the stages.** They only change the look.
+
+## 2026-12-29: The look of mega belly (SUMO-92)
+
+### Settled
+
+- **All of them is 30% bigger, and the belly grows on top of that.** The funny face stays.
+
+### Defaults
+
+- **The belly gets much wider, rounder and lower,** in the shape `belly_mega` of every body. At its
+  widest it is about 1.8 times what it was.
+- **It ends where the match says it does.** The extra belly in front pushes the rest of the body back,
+  so a hit still lands where the bellies touch.
+- **It pops up a little past its size and settles,** and the belly keeps the changing colors.
+- **The mark on the floor grows along,** so you still see whose it is.
+
+## 2026-12-29: Arms stay outside (SUMO-83)
+
+### Settled
+
+- **Arms don't go through bodies,** in any move and with any clothes. The owner saw them do that most
+  of all in the chicken dance.
+
+### Defaults
+
+- **`SumoActing` knows how big the body is,** as the same two eggs that `Art/wrestler/model.py` starts
+  from, with the clothes on top. A move says where it wants the arms, and they get as close to that as
+  the body lets them. Close to the belly the hands lie flat on it.
+- **An arm goes on from where it was,** by 25 degrees in a 60th of a second at the most. Where two ways
+  around a belly are about as short, it would flicker between them otherwise.
+- **The arms of a model start away from the belly,** or the two would melt together.
+- **`Sumo.Arms` measures it** on the real models, and a build stops at 1.5 cm.
+
 ## 2026-12-29: First to three (SUMO-86)
 
 ### Settled
@@ -115,8 +170,8 @@ same, so SUMO-68 below still counts for that.
 
 ### Settled
 
-- **Players make their own wrestler,** the way Fall Guys does it: parts, colors and a victory dance.
-  Only how it works is borrowed.
+- **Players make their own wrestler,** the way other party games do it: parts, colors and a
+  victory dance.
 
 ### Defaults
 

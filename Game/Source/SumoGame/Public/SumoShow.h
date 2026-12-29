@@ -27,6 +27,10 @@ struct SUMOGAME_API FSumoPose
 	// Along the way they face, 1 is normal, less is flat. The other two make up for it.
 	FVector Scale = FVector::OneVector;
 	double BellySize = 1.0;
+	// How far they are into a mega belly, 0 to 1 and a little beyond when it pops up.
+	double Mega = 0.0;
+	// How many times as big all of them is. Scale has it already.
+	double Size = 1.0;
 	// How far the belly hangs out of place, seen from the body.
 	FVector BellyShift = FVector::ZeroVector;
 	// 0 is their own color, 1 is white.
@@ -78,6 +82,7 @@ private:
 	{
 		FSumoPose Pose;
 		FSumoSpring Squash;
+		FSumoSpring Mega;
 		FSumoSpring Belly;
 		// In degrees, on the ring floor's x and y.
 		FSumoSpring LeanX;

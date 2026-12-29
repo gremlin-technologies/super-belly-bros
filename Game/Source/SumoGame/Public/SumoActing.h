@@ -86,9 +86,16 @@ public:
 	static const FVector HandStart;
 	static FName MouthBone(EMouth Mouth);
 
+	// How much damage it takes until more of it shows: first a plaster, messy hair and a tuft that
+	// stands up, then a lump and a black eye, then big plasters, another lump and a missing tooth,
+	// and last the stars around their head.
+	static constexpr int32 Bruises = 4;
+	static constexpr double BruisedAt[Bruises] = {0.25, 0.5, 0.8, 1.15};
+
 	void Reset();
-	// How they celebrate. It stays until it is set again.
-	void SetDance(int32 Player, ESumoDance Dance) { Dances[Player] = Dance; }
+	// What they wear, which says how they celebrate and how much room their arms have. It stays
+	// until it is set again.
+	void SetLook(int32 Player, const FSumoLook& Look) { Actors[Player].Look = Look; }
 	void OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State);
 	// Call it after the show's own update. Poses has one for each wrestler in the match.
 	void Update(double Seconds, const sumo::SimState& State, const sumo::SimTuning& Rules,
@@ -102,6 +109,8 @@ public:
 	const FSumoAct& GetAct(int32 Player) const { return Actors[Player].Act; }
 	EMouth GetMouth(int32 Player) const { return Actors[Player].Mouth; }
 	EEyes GetEyes(int32 Player) const { return Actors[Player].Eyes; }
+	// How much of each stage of damage shows, from 0 to 1 and a little beyond as it pops up.
+	double GetBruise(int32 Player, int32 Stage) const { return Actors[Player].Bruise[Stage]; }
 
 private:
 	// Something that hangs loose, and swings when what holds it moves.
@@ -125,6 +134,7 @@ private:
 
 	struct FActor
 	{
+		FSumoLook Look;
 		FSumoFigure Figure;
 		EMouth Mouth = EMouth::Calm;
 		EEyes Eyes = EEyes::Open;
@@ -146,6 +156,14 @@ private:
 		FVector LastSpeed = FVector::ZeroVector;
 		bool bKnowsSpot = false;
 		FDangle Hair;
+		// Where each arm pointed in the last frame, the upper and the lower half, seen from the body.
+		FVector ArmWays[2][2];
+		bool bKnowsArms = false;
+
+		// What the hits so far did to them.
+		double Damage = 0.0;
+		double Bruise[Bruises] = {};
+		double BruiseSpeed[Bruises] = {};
 
 		FSumoAct Act;
 	};
@@ -157,9 +175,10 @@ private:
 	static void SetFace(FActor& Actor, EMouth Mouth, EEyes Eyes = EEyes::Open);
 	// Puts them in the middle of a dance. Returns how far the body is turned to the left.
 	static double Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, double Own);
-	static void Bend(FActor& Actor, const FSumoPose& Pose);
+	// Lets the damage show or takes it away, softly.
+	static void Hurt(FActor& Actor, double Damage, double Seconds);
+	void Bend(FActor& Actor, const FSumoPose& Pose, double Seconds) const;
 
 	FActor Actors[sumo::kMostPlayers];
-	ESumoDance Dances[sumo::kMostPlayers] = {};
 	double Time = 0.0;
 };
