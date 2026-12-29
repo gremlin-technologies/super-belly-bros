@@ -11,12 +11,11 @@ constexpr int kCountdown = 60;
 constexpr int kReset = 90;
 constexpr std::size_t kNobody = kMostPlayers;
 
-// Best of three for two, first to three for more, and a second of countdown.
+// First to three, and a second of countdown.
 SimTuning Rules() {
     SimTuning tuning;
     tuning.countdown_time = Fixed::FromInt(1);
-    tuning.wins_for_two = Fixed::FromInt(2);
-    tuning.wins_for_more = Fixed::FromInt(3);
+    tuning.wins_needed = Fixed::FromInt(3);
     return tuning;
 }
 
@@ -61,7 +60,10 @@ SimInputs Pressing(std::uint32_t players) {
 }
 
 SimState WonMatch() {
-    const SimState state = PlayRoundAndPause(PlayRoundAndPause(StartMatch(2, Rules()), 0), 0);
+    SimState state = StartMatch(2, Rules());
+    for (int round = 0; round < 3; ++round) {
+        state = PlayRoundAndPause(state, 0);
+    }
     CHECK_EQ(state.won_by, 1U);
     return state;
 }
@@ -86,31 +88,38 @@ TEST(Match, NobodyMovesDuringTheCountdown) {
     CHECK_EQ(state.wrestlers[0].charge, 1U);
 }
 
-TEST(Match, TwoPlayersPlayBestOfThree) {
+TEST(Match, TwoPlayFirstToThree) {
     for (const std::size_t player : {0U, 1U}) {
-        const SimState one = PlayRoundAndPause(StartMatch(2, Rules()), player);
-        CHECK_EQ(one.won_by, 0U);
-        CHECK_EQ(one.wrestlers[player].wins, 1U);
+        SimState two = PlayRoundAndPause(PlayRoundAndPause(StartMatch(2, Rules()), player), player);
+        CHECK_EQ(two.won_by, 0U);
+        CHECK_EQ(two.wrestlers[player].wins, 2U);
 
         std::vector<SimEvent> seen;
-        const SimState straight = PlayRound(one, player, &seen);
+        const SimState straight = PlayRound(two, player, &seen);
         CHECK_EQ(straight.won_by, player + 1);
         CHECK(seen.back().type == SimEvent::Type::kMatchWon);
         CHECK_EQ(static_cast<std::size_t>(seen.back().player), player);
 
-        const SimState even = PlayRoundAndPause(one, 1 - player);
+        const SimState even = PlayRoundAndPause(PlayRoundAndPause(two, 1 - player), 1 - player);
         CHECK_EQ(even.won_by, 0U);
-        CHECK(Score(even) == (Wins{1, 1}));
+        CHECK(Score(even) == (Wins{2, 2}));
         // A round that nobody wins changes nothing, also now.
         const SimState again = PlayRoundAndPause(even, kNobody);
         CHECK_EQ(again.won_by, 0U);
-        CHECK(Score(again) == (Wins{1, 1}));
+        CHECK(Score(again) == (Wins{2, 2}));
         CHECK_EQ(PlayRound(again, player).won_by, player + 1);
         CHECK_EQ(PlayRound(even, 1 - player).won_by, 2 - player);
     }
 }
 
-TEST(Match, FourPlayFirstToThreeAndCanGoTheWholeWay) {
+TEST(Match, ThreeAndFourPlayToThreeAsWell) {
+    SimState three = StartMatch(3, Rules());
+    for (int round = 0; round < 2; ++round) {
+        three = PlayRoundAndPause(three, 1);
+        CHECK_EQ(three.won_by, 0U);
+    }
+    CHECK_EQ(PlayRound(three, 1).won_by, 2U);
+
     SimState state = StartMatch(4, Rules());
     for (const std::size_t winner : {0U, 1U, 2U, 3U, 0U, 1U, 2U, 3U}) {
         state = PlayRoundAndPause(state, winner);
@@ -124,9 +133,9 @@ TEST(Match, FourPlayFirstToThreeAndCanGoTheWholeWay) {
 
 TEST(Match, WithoutAGoalTheRoundsJustGoOn) {
     SimTuning tuning = Rules();
-    tuning.wins_for_two = Fixed();
-    CHECK_EQ(WinsNeeded(2, tuning), 0U);
-    CHECK_EQ(WinsNeeded(3, tuning), 3U);
+    CHECK_EQ(WinsNeeded(tuning), 3U);
+    tuning.wins_needed = Fixed();
+    CHECK_EQ(WinsNeeded(tuning), 0U);
     SimState state = StartMatch(2, tuning);
     state.wrestlers[0].wins = 50;
     state.countdown = 1;
@@ -165,7 +174,7 @@ TEST(Match, TheRematchStartsWhenEveryoneHasPressedOnce) {
 }
 
 TEST(Match, AButtonHeldFromTheMatchIsNoAnswer) {
-    SimState state = PlayRound(PlayRoundAndPause(StartMatch(2, Rules()), 1), 1);
+    SimState state = PlayRound(PlayRoundAndPause(PlayRoundAndPause(StartMatch(2, Rules()), 1), 1), 1);
     // Both press during the pause and keep holding.
     state = Run(state, Pressing(3), kReset + 100, Rules());
     CHECK_EQ(state.ready, 0U);
