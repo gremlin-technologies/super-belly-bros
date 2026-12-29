@@ -17,7 +17,7 @@ owner can still change it.
   | From | What shows |
   | --- | --- |
   | 25% | A plaster on the nose and on the belly, and hair that starts to stand out |
-  | 50% | A big red lump and a black eye that doesn't open all the way |
+  | 50% | A big red lump with crossed plasters, so it shows in red hair too, and a black eye that doesn't open all the way |
   | 80% | Two big crossed plasters in front and behind, a second lump, and a missing tooth |
   | 115% | Stars around the head |
 
@@ -110,7 +110,8 @@ This replaces wobble, which added about 13% to the next knock for a full launch 
 - **2.5% for each m/s of knock.** A full launch into someone standing costs 22%, a quick tap 10%. What a hit costs
   doesn't grow with the damage they already have.
 - **Landing a clean hit costs nothing,** and neither does a perfect block, dodge or bump. Whoever runs into
-  one pays for it. A normal block costs a little, and a clash costs both.
+  one pays for it: 27% for a full launch into a perfect block. Into a normal block the launcher pays 16% and
+  the blocker 4%. An even clash costs both the same.
 - **It never fades, and starts at 0% in every round.** There is no number on the screen.
 - **`bounce` goes from 0.675 to 0.55,** so the first hits send you less far than before and the later
   ones further. From about 15% on, a full launch hits harder than it used to. The presets `bouncy` and

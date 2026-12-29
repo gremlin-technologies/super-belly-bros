@@ -32,8 +32,8 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
 
 ### Two to four players on one screen
 
-Press the belly button to join. The first to join is P1. The match starts by itself 4 seconds
-after the last one joins, and until then you can bump around. The first to
+Press the belly button to join. The first to join is P1. The match starts by itself
+4 seconds after the last one is ready, and until then you can bump around. The first to
 win three rounds wins the match. With three or four, the last one standing wins the round, and
 whoever is out can jump on the bench with the belly button.
 
