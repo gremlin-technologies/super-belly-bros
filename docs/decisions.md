@@ -4,6 +4,20 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: First to three (SUMO-86)
+
+### Settled
+
+- **A match of two is longer than best of three.** The owner asked for "best out of 3 instead of 2".
+
+### Defaults
+
+- **That reads as first to three round wins,** because a match was best of three already. Three and four
+  play to three as before, so one value, `wins_needed`, is for everyone.
+- **A match of two takes 39 seconds between equal bots,** 4.1 rounds, and was 24. With three it is 73 and with
+  four 110, as before.
+- **The first one who gets a mega belly wins 72% of the matches of two,** and it was 81% with first to two.
+
 ## 2026-12-29: Damage (SUMO-85)
 
 This replaces wobble, which added about 13% to the next knock for a full launch and faded.

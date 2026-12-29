@@ -137,7 +137,7 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	const sumo::SimTuning& Rules)
 {
 	const sumo::Seats& Seats = Session.GetSeats();
-	const uint32 Goal = sumo::WinsNeeded(State.players, Rules);
+	const uint32 Goal = sumo::WinsNeeded(Rules);
 	int32 Standing = INDEX_NONE;
 	uint32 Rounds = 0;
 	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
