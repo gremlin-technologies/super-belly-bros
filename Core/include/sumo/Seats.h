@@ -35,6 +35,13 @@ public:
         return false;
     }
 
+    // Gives up the seat of a device. Everyone behind it moves up, so there are no gaps.
+    void Leave(std::int32_t device) {
+        for (std::size_t i = SeatOf(device); i < kSeats; ++i) {
+            seats_[i] = i + 1 < kSeats ? seats_[i + 1] : Seat();
+        }
+    }
+
     void Unplug(std::int32_t device) { SetUnplugged(device, true); }
     void PlugIn(std::int32_t device) { SetUnplugged(device, false); }
 

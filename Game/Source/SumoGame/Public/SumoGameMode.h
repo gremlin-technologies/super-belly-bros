@@ -9,7 +9,7 @@
 
 #include "sumo/LocalMatch.h"
 #include "sumo/LockstepMatch.h"
-#include "sumo/Seats.h"
+#include "sumo/Session.h"
 #include "sumo/Transport.h"
 
 #include "SumoGameMode.generated.h"
@@ -18,6 +18,7 @@ class ASumoArena;
 class ASumoDust;
 class ASumoSpeaker;
 class FSumoControls;
+class SSumoScreens;
 class SWidget;
 class ASumoWrestler;
 
@@ -43,8 +44,6 @@ public:
 	FVector GetFeet(int32 Player) const;
 	// What the player should know about the link, or nothing when all is well.
 	FString GetLinkMessage() const;
-	// How a player can join or get back in, or nothing when they are fine.
-	FString GetSeatMessage(int32 Player) const;
 	// What's wrong with the tuning files, or nothing.
 	FString GetTuningProblem() const;
 	FString GetPresetName() const;
@@ -55,7 +54,8 @@ private:
 	void StartLink();
 	void StartTuning();
 	void StartControls();
-	void SeatPlayers();
+	void HearButtons();
+	void Do(sumo::Session::Action Action);
 	void OnDeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device);
 	void UseTuning();
 	// A new match for everyone who has joined.
@@ -77,7 +77,8 @@ private:
 	TSharedPtr<SWidget> Panel;
 
 	TSharedPtr<FSumoControls> Controls;
-	sumo::Seats Seats;
+	sumo::Session Session;
+	TSharedPtr<SSumoScreens> Screens;
 
 	// Play on this machine only.
 	sumo::LocalMatch LocalMatch;

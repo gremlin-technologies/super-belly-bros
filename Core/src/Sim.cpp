@@ -445,8 +445,11 @@ void EndRound(SimState& state, const SimTuning& tuning, const Report& report) {
 void StartRound(SimState& state, const SimTuning& tuning, const Report& report) {
     SimState fresh = StartMatch(state.players, tuning);
     fresh.tick = state.tick;
-    for (std::size_t i = 0; i < state.players && state.won_by == 0; ++i) {
-        fresh.wrestlers[i].wins = state.wrestlers[i].wins;
+    if (state.won_by == 0) {
+        fresh.countdown = ToTicks(tuning.countdown_time);
+        for (std::size_t i = 0; i < state.players; ++i) {
+            fresh.wrestlers[i].wins = state.wrestlers[i].wins;
+        }
     }
     state = fresh;
     report(SimEvent::Type::kRoundStarted, 0, Fixed(), {}, {});
@@ -530,7 +533,7 @@ SimState StartState(std::uint32_t players) {
 
 SimState StartMatch(std::uint32_t players, const SimTuning& tuning) {
     SimState state = StartState(players);
-    state.countdown = ToTicks(tuning.countdown_time);
+    state.countdown = ToTicks(tuning.countdown_time + tuning.countdown_first);
     return state;
 }
 

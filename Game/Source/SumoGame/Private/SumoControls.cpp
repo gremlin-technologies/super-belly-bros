@@ -5,6 +5,7 @@
 namespace
 {
 constexpr double StickDeadZone = 0.2;
+constexpr double StickStep = 0.6;
 
 struct FKeyMap
 {
@@ -85,6 +86,26 @@ TArray<int32> FSumoControls::TakeBellyPresses()
 	return MoveTemp(BellyPresses);
 }
 
+TArray<int32> FSumoControls::TakeMenuPresses()
+{
+	return MoveTemp(MenuPresses);
+}
+
+int32 FSumoControls::TakeMenuSteps()
+{
+	const int32 Steps = MenuSteps;
+	MenuSteps = 0;
+	return Steps;
+}
+
+void FSumoControls::LetGoOfButtons()
+{
+	for (TPair<int32, FDevice>& Device : Devices)
+	{
+		Device.Value.Held.Reset();
+	}
+}
+
 bool FSumoControls::TakePanelPress()
 {
 	const bool bPressed = bPanelPressed;
@@ -103,12 +124,15 @@ void FSumoControls::Forget(int32 Device)
 {
 	Devices.Remove(Device);
 	BellyPresses.Remove(Device);
+	MenuPresses.Remove(Device);
 }
 
 void FSumoControls::Release()
 {
 	Devices.Reset();
 	BellyPresses.Reset();
+	MenuPresses.Reset();
+	MenuSteps = 0;
 }
 
 int32 FSumoControls::DeviceOf(const FInputEvent& Event, const FKey& Key)
@@ -116,6 +140,10 @@ int32 FSumoControls::DeviceOf(const FInputEvent& Event, const FKey& Key)
 	if (Key.IsGamepadKey())
 	{
 		return FirstController + FMath::Max(Event.GetInputDeviceId().GetId(), 0);
+	}
+	if (Key == EKeys::BackSpace)
+	{
+		return RightKeys;
 	}
 	const FKeyMap& Map = MapOf(RightKeys);
 	const bool bRight = Map.Left.Contains(Key) || Map.Right.Contains(Key) || Map.Up.Contains(Key) ||
@@ -137,12 +165,27 @@ bool FSumoControls::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEv
 		return true;
 	}
 #endif
+	if (Event.IsRepeat())
+	{
+		// Only a real press counts, also after LetGoOfButtons.
+		return false;
+	}
 	const int32 Device = DeviceOf(Event, Key);
 	bool bWasDown = false;
 	Devices.FindOrAdd(Device).Held.Add(Key, &bWasDown);
-	if (!bWasDown && !Event.IsRepeat() && MapOf(Device).Belly.Contains(Key))
+	if (bWasDown)
+	{
+		return false;
+	}
+	const FKeyMap& Map = MapOf(Device);
+	if (Map.Belly.Contains(Key))
 	{
 		BellyPresses.AddUnique(Device);
+	}
+	MenuSteps += (Map.Down.Contains(Key) ? 1 : 0) - (Map.Up.Contains(Key) ? 1 : 0);
+	if (Key == EKeys::Gamepad_Special_Right || Key == EKeys::Escape || Key == EKeys::BackSpace)
+	{
+		MenuPresses.AddUnique(Device);
 	}
 	// Everyone else may use the key too.
 	return false;
@@ -164,7 +207,18 @@ bool FSumoControls::HandleAnalogInputEvent(FSlateApplication& SlateApp, const FA
 	}
 	else if (Key == EKeys::Gamepad_LeftY)
 	{
-		Devices.FindOrAdd(DeviceOf(Event, Key)).Stick.Y = Event.GetAnalogValue();
+		FDevice& Device = Devices.FindOrAdd(DeviceOf(Event, Key));
+		Device.Stick.Y = Event.GetAnalogValue();
+		const double Far = FMath::Abs(Device.Stick.Y);
+		if (Far > StickStep && !Device.bStepped)
+		{
+			Device.bStepped = true;
+			MenuSteps += Device.Stick.Y < 0.0 ? 1 : -1;
+		}
+		else if (Far < 0.5 * StickStep)
+		{
+			Device.bStepped = false;
+		}
 	}
 	return false;
 }

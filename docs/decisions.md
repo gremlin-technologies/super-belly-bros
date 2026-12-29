@@ -4,6 +4,24 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: The screens (SUMO-27)
+
+### Defaults
+
+- **The title and the join screen are the ring itself.** The first press of the belly button
+  joins, and whoever is in can bump around right away. That is also where people learn the
+  button, before anything counts.
+- **The match starts 4 seconds after the last one joins,** so two people press once each and
+  play. Four players start after 1.5 seconds.
+- **Joining during a match means joining the next one.** After the result everyone gathers in
+  the ring again.
+- **The menu button leaves before a match and pauses during one.** The belly button picks,
+  because every device has it.
+- **The hint "hold to charge, let go to launch" shows while joining and in the first seconds
+  of a match,** with each player's own button under their name. A controller's button is
+  called a face button, because the game can't tell yet which kind of controller it is.
+- **The first countdown takes 3 seconds,** the later ones 1.2.
+
 ## 2026-12-28: The shrinking ring (SUMO-26)
 
 ### Defaults

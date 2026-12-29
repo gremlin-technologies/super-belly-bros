@@ -72,6 +72,23 @@ TEST(Seats, AnotherDeviceCanTakeOverForAnUnpluggedOne) {
     CHECK_EQ(seats.DeviceOf(1), 7);
 }
 
+TEST(Seats, WhenSomeoneLeavesTheOthersMoveUp) {
+    Seats seats;
+    for (const std::int32_t device : {7, 3, 5, 9}) {
+        seats.Join(device);
+    }
+    seats.Unplug(5);
+    seats.Leave(3);
+    CHECK_EQ(seats.Count(), 3U);
+    CHECK_EQ(seats.DeviceOf(0), 7);
+    CHECK_EQ(seats.DeviceOf(1), 5);
+    CHECK(seats.IsUnplugged(1));
+    CHECK_EQ(seats.DeviceOf(2), 9);
+    CHECK_EQ(seats.DeviceOf(3), Seats::kNobody);
+    seats.Leave(3);
+    CHECK_EQ(seats.Count(), 3U);
+}
+
 TEST(Seats, UnpluggingAStrangerChangesNothing) {
     Seats seats;
     seats.Join(7);

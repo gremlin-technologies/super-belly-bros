@@ -32,9 +32,14 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
 
 ### Two to four players on one screen
 
-Press the belly button to join. The first to join plays the left wrestler, P1. The match starts
-over when someone joins. With three or four, the last one standing wins the round, and whoever
-is out can jump on the bench with the belly button.
+Press the belly button to join. The first to join is P1. The match starts by itself 4 seconds
+after the last one joins, and until then you can bump around. Two play best of three, three or
+four play first to three wins. With three or four, the last one standing wins the round, and
+whoever is out can jump on the bench with the belly button.
+
+**Menu on a controller, Esc, or Backspace for the right half of the keyboard** leaves before a
+match starts. During a match it pauses, with a menu to go on, start over, go back to the title
+or quit. Someone who presses the belly button during a match joins the next one.
 
 | Device | Move | Belly |
 | --- | --- | --- |

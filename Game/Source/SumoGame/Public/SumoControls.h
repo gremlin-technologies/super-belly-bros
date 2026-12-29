@@ -10,6 +10,8 @@
 //   left half:   W A S D, belly on Space
 //   right half:  the arrow keys, belly on Right Ctrl or Enter
 //   controller:  left stick or D-pad, belly on any of the four face buttons
+// Menu on a controller, Esc and Backspace are the menu button: Esc for the left half and
+// Backspace for the right.
 // F1 or Tab opens the tuning panel. F2, or View on a controller, switches to the next preset.
 class SUMOGAME_API FSumoControls : public IInputProcessor
 {
@@ -27,6 +29,13 @@ public:
 	sumo::SimInput ReadAny() const;
 	// The devices whose belly button went down since the last call.
 	TArray<int32> TakeBellyPresses();
+	// The same for the menu button.
+	TArray<int32> TakeMenuPresses();
+	// Steps down a menu since the last call, from any device. Up is less than 0.
+	int32 TakeMenuSteps();
+	// Lets go of every button until it is pressed again, so that the press that closes a menu
+	// doesn't go on into the match.
+	void LetGoOfButtons();
 	// True once for each press.
 	bool TakePanelPress();
 	bool TakePresetPress();
@@ -45,12 +54,16 @@ private:
 	{
 		TSet<FKey> Held;
 		FVector2D Stick = FVector2D::ZeroVector;
+		// The stick counts as a step once, until it comes back to the middle.
+		bool bStepped = false;
 	};
 
 	static int32 DeviceOf(const FInputEvent& Event, const FKey& Key);
 
 	TMap<int32, FDevice> Devices;
 	TArray<int32> BellyPresses;
+	TArray<int32> MenuPresses;
+	int32 MenuSteps = 0;
 	bool bPanelPressed = false;
 	bool bPresetPressed = false;
 };

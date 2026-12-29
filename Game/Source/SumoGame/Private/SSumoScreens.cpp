@@ -1,0 +1,174 @@
+#include "SSumoScreens.h"
+
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+constexpr float Width = 1920.0f;
+constexpr float Height = 1080.0f;
+
+FSlateFontInfo Font(int32 Size)
+{
+	FSlateFontInfo Info = FCoreStyle::GetDefaultFontStyle("Bold", Size);
+	// Readable on the ring as well as on the dark around it.
+	Info.OutlineSettings = FFontOutlineSettings(FMath::Max(Size / 14, 2), FLinearColor(0.0f, 0.0f, 0.0f, 0.9f));
+	return Info;
+}
+
+EVisibility VisibleIf(bool bVisible)
+{
+	return bVisible ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+}
+}
+
+void SSumoScreens::Construct(const FArguments& Args)
+{
+	SetVisibility(EVisibility::HitTestInvisible);
+
+	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
+	{
+		Row->AddSlot().AutoWidth().Padding(14.0f, 0.0f)[MakeChip(Player)];
+	}
+	ChipRow = Row;
+
+	ChildSlot
+	[
+		SNew(SScaleBox)
+		.Stretch(EStretch::ScaleToFit)
+		[
+			SNew(SBox)
+			.WidthOverride(Width)
+			.HeightOverride(Height)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, 24.0f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Row]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						MakeLine(44, [this]() { return Screen.Clock; })
+					]
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, 210.0f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						MakeLine(104, [this]() { return Screen.Title; }, []() { return FLinearColor(1.0f, 0.80f, 0.25f); })
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						MakeLine(32, [this]() { return Screen.Subtitle; })
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						MakeLine(60, [this]() { return Screen.Banner; }, [this]() { return Screen.BannerColor; })
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						MakeLine(32, [this]() { return Screen.BelowBanner; })
+					]
+				]
+				+ SOverlay::Slot()[MakePauseMenu()]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 0.0f, 70.0f)
+				[
+					MakeLine(28, [this]() { return Screen.Hint; })
+				]
+			]
+		]
+	];
+}
+
+TSharedRef<SWidget> SSumoScreens::MakeLine(int32 Size, TFunction<FString()> Text, TFunction<FLinearColor()> Color)
+{
+	const TSharedRef<STextBlock> Line = SNew(STextBlock)
+		.Font(Font(Size))
+		.Justification(ETextJustify::Center)
+		.Text_Lambda([Text]() { return FText::FromString(Text()); })
+		.ColorAndOpacity_Lambda([Color]() { return FSlateColor(Color ? Color() : FLinearColor::White); })
+		.Visibility_Lambda([Text]() { return VisibleIf(!Text().IsEmpty()); });
+	Lines.Add(Line);
+	return Line;
+}
+
+TSharedRef<SWidget> SSumoScreens::MakeChip(int32 Player)
+{
+	const auto Color = [this, Player]() { return Screen.Chips[Player].Color; };
+	return SNew(SBox)
+		.MinDesiredWidth(210.0f)
+		.Visibility_Lambda([this, Player]() { return VisibleIf(Screen.Chips[Player].bShow); })
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, 12.0f, 0.0f)
+				[
+					MakeLine(36, [this, Player]() { return Screen.Chips[Player].Name; }, Color)
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					MakeLine(60, [this, Player]() { return Screen.Chips[Player].Score; })
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				MakeLine(24, [this, Player]() { return Screen.Chips[Player].Below; }, Color)
+			]
+		];
+}
+
+TSharedRef<SWidget> SSumoScreens::MakePauseMenu()
+{
+	const TSharedRef<SVerticalBox> Items = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 40.0f)
+		[
+			MakeLine(72, []() { return FString(TEXT("Paused")); })
+		];
+	for (int32 Choice = 0; Choice < sumo::Session::kChoices; ++Choice)
+	{
+		Items->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 8.0f)
+		[
+			MakeLine(44, [this, Choice]()
+			{
+				// The arrows help anyone who can't see the color.
+				const FString Name = FSumoScreen::ChoiceName(Choice);
+				return Choice == Screen.Choice ? FString::Printf(TEXT("> %s <"), *Name) : Name;
+			}, [this, Choice]()
+			{
+				return Choice == Screen.Choice ? FLinearColor(1.0f, 0.80f, 0.25f) : FLinearColor(0.7f, 0.7f, 0.7f);
+			})
+		];
+	}
+	return SNew(SBorder)
+		.Visibility_Lambda([this]() { return VisibleIf(Screen.bPaused); })
+		.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
+		.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.65f))
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			Items
+		];
+}
+
+float SSumoScreens::MeasureWidest()
+{
+	SlatePrepass(1.0f);
+	float Widest = ChipRow->GetDesiredSize().X;
+	for (const TSharedRef<STextBlock>& Line : Lines)
+	{
+		if (Line->GetVisibility() != EVisibility::Collapsed)
+		{
+			Widest = FMath::Max(Widest, Line->GetDesiredSize().X);
+		}
+	}
+	return Widest;
+}

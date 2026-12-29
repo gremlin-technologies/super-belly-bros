@@ -1,0 +1,31 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "SumoScreen.h"
+#include "Widgets/SCompoundWidget.h"
+
+class STextBlock;
+
+// Draws an FSumoScreen over the whole picture. Everything is laid out on 1920 by 1080 and scaled
+// to fit, so it looks the same on a small window and on a big television.
+class SUMOGAME_API SSumoScreens : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SSumoScreens) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& Args);
+
+	void Show(const FSumoScreen& InScreen) { Screen = InScreen; }
+	// How wide the widest line is, out of 1920. For checking that everything fits.
+	float MeasureWidest();
+
+private:
+	TSharedRef<SWidget> MakeLine(int32 Size, TFunction<FString()> Text, TFunction<FLinearColor()> Color = nullptr);
+	TSharedRef<SWidget> MakeChip(int32 Player);
+	TSharedRef<SWidget> MakePauseMenu();
+
+	FSumoScreen Screen;
+	TArray<TSharedRef<STextBlock>> Lines;
+	TSharedPtr<SWidget> ChipRow;
+};
