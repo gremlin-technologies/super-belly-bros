@@ -336,6 +336,20 @@ TEST(Guard, AMegaLaunchGetsThroughABlockButNotAPerfectOne) {
     CHECK(Flight(perfect, 0) > Flight(Meet(4, Guard()), 0) * Fixed::FromRatio(3, 2));
 }
 
+TEST(Guard, APerfectOneHurtsOnlyTheLauncher) {
+    const Fixed open = Damage(Meet(12, {}).after.wrestlers[1]);
+    const Met block = Meet(12, Guard());
+    CHECK(Damage(block.after.wrestlers[1]) > Fixed());
+    CHECK(Damage(block.after.wrestlers[1]) * Fixed::FromInt(3) < open);
+    CHECK(Damage(block.after.wrestlers[0]) > Fixed());
+    const Met perfect = Meet(4, Guard());
+    CHECK_EQ(Damage(perfect.after.wrestlers[1]), Fixed());
+    CHECK(Damage(perfect.after.wrestlers[0]) > Damage(block.after.wrestlers[0]));
+    // Nobody touches anyone in a dodge.
+    const Met dodge = Meet(4, Guard(0, 127));
+    CHECK_EQ(Damage(dodge.after.wrestlers[0]) + Damage(dodge.after.wrestlers[1]), Fixed());
+}
+
 // Nobody loses by the step alone, however close to the rope.
 TEST(Guard, AStepOverTheRopeIsATeeter) {
     SimState state = RedAlone();

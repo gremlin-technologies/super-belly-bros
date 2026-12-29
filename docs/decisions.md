@@ -4,6 +4,45 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: Damage (SUMO-85)
+
+This replaces wobble, which added about 13% to the next knock for a full launch and faded.
+
+### Settled
+
+- **Whoever takes hits gets easier to knock off,** and looks more beat up. Behind the scenes it is
+  a percentage.
+- **There is no HP.** A round is still only won by a ring-out.
+
+### Defaults
+
+- **At 100% a knock is twice as hard,** and 150% is the most. On open ground a full launch sends someone fresh
+  1.7 m, 3.9 m at 50% and 6.8 m at 100%. The ring of two is 4.55 m from the middle to the rope.
+- **2.5% for each m/s of knock.** A full launch into someone standing costs 22%, a quick tap 10%. What a hit costs
+  doesn't grow with the damage they already have.
+- **Landing a clean hit costs nothing,** and neither does a perfect block, dodge or bump. Whoever runs into
+  one pays for it. A normal block costs a little, and a clash costs both.
+- **It never fades, and starts at 0% in every round.** There is no number on the screen.
+- **`bounce` goes from 0.675 to 0.55,** so the first hits send you less far than before and the later
+  ones further. From about 15% on, a full launch hits harder than it used to. The presets `bouncy` and
+  `soft` move along with it.
+- **What it does, in 1,000 bot rounds each,** together with mega belly's size where a match has one:
+
+  | | Two | Three | Four |
+  | --- | --- | --- | --- |
+  | Round length | 8.2 s, was 8.8 | 14.3 s, was 15.7 | 19.3 s, was 21.1 |
+  | Hits in a round | 10, was 10 | 22, was 25 | 38, was 43 |
+  | Rounds over after one hit | 3%, was 6% | 0%, was 0% | 0%, was 0% |
+  | Rounds that reach the shrinking ring | 5%, was 10% | 3%, was 10% | 2%, was 5% |
+  | Damage of whoever goes out | 88% | 115% | 132% |
+
+- **In a match, a mega belly causes 28% of the ring-outs with two,** 37% with three and 39% with four.
+  7% of the rounds of two end on the first hit there. The first one who gets a mega belly wins 81%
+  of the matches of two, 54% with three and 35% with four.
+- **Good timing still beats only attacking,** and blocking blindly still loses to it. Never attacking
+  first got better: with good timing it wins 57% to 62% against someone who only attacks.
+- **`damage_gain` and `damage_most` change it,** and 0 for the first turns it off.
+
 ## 2026-12-29: Mega belly (SUMO-84)
 
 This replaces ridiculous mode, in name and in looks. How it is earned and how long it lasts stay the

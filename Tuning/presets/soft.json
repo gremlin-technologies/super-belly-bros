@@ -1,8 +1,7 @@
 {
   "skid_drag": 25,
   "smallest_pop": 1.4,
-  "bounce": 0.45,
-  "wobble_gain": 0.009,
+  "bounce": 0.4,
   "pause_most": 7,
   "squash": 0.28,
   "spring": 4.5,

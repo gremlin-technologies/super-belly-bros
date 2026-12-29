@@ -41,7 +41,7 @@ The risk is built in. A full charge that misses carries you toward the edge, and
 
 ### What stops a stalemate
 
-1. **Wobble:** every hit you take makes the next one send you further, like damage in Smash Bros. It fades slowly.
+1. **Damage:** every hit you take makes the next one send you further, and you look more beat up. Behind the scenes it is a percentage. It starts over with every round, and there is no number on the screen.
 2. **Shrinking ring:** after 15 seconds with two players, 23 with three and 31 with four, the edge shakes and drops piece by piece until someone falls.
 
 ### Close neighbors
@@ -57,22 +57,22 @@ The bounce is designed, not simulated: a short formula decides each hit, and eve
 1. **Contact:** the game measures how fast the two bellies are closing and who brought the speed.
 2. **Hit pause:** both wrestlers freeze for 3 to 11 frames, longer for bigger hits. Smash does the same, [up to 30 frames](https://ssbwiki.com/Hitlag).
 3. **Squash:** during the pause the bellies flatten against each other and the camera punches in.
-4. **Launch:** both fly apart. The wrestler who drove the hit keeps more ground, and wobble multiplies the distance.
+4. **Launch:** both fly apart. The wrestler who drove the hit keeps more ground, and damage makes the knock harder: at 50% it is half as hard again, and sends you more than twice as far.
 5. **Stun:** the one who got hit has no control for a moment and skids.
 6. **Settle:** the belly jiggles like a spring until it calms down.
 
 ### Values you can change while the game runs
 
-They live in one text file that reloads on save. The standard feel is halfway between the first build you played and its bouncy preset, as you asked after that playtest. The really silly range is earned with three perfects.
+They live in one text file that reloads on save. The standard feel is halfway between the first build you played and its bouncy preset, as you asked after that playtest, with damage on top since then. The really silly range is earned with three perfects.
 
 | Value | Start | Turn it up for |
 | --- | --- | --- |
 | Walk speed | 4.2 m/s | A faster, more slippery game |
 | Launch speed, tap to full charge | 3.3 to 9.5 m/s | Bigger commitment and bigger misses |
 | Time to full charge | 0.7 s | More reading of the other player |
-| Bounce strength | 0.675 × closing speed | Longer flights |
+| Bounce strength | 0.55 × closing speed | Longer flights |
 | Smallest pop | 2.1 m/s | Funnier light bumps |
-| Wobble gained per hit | 1.2% per m/s of launch | Shorter rounds |
+| Damage per hit | 2.5% per m/s of knock, so about 22% for a full launch | Shorter rounds |
 | Stun | 0.04 s per m/s of launch | More helpless skidding |
 | Hit pause | 3 to 11 frames | Heavier hits |
 | Perfect bump window | 5 frames | An easier counter |

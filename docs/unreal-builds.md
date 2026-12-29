@@ -57,6 +57,9 @@ Three perfect blocks, dodges or bumps earn a mega belly. You grow by 30% and rea
 further, and every launch goes 2.5 times as hard. Its 6 seconds start with your next launch. Your
 count stands under your score.
 
+Every hit you take makes the next one send you further, until the next round. Clean hits and perfect
+timing cost you nothing.
+
 Any of these work together. A keyboard has room for two, so a third and a fourth player need
 controllers. If a controller comes unplugged, the match waits until it's
 back or until someone presses the belly button on another device. The menu can also go on
