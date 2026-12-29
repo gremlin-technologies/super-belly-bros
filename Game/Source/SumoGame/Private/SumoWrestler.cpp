@@ -189,8 +189,8 @@ bool ASumoWrestler::Wear(const FSumoLook& Look)
 		Mark->SetUsingAbsoluteLocation(true);
 		Mark->SetUsingAbsoluteRotation(true);
 		Mark->SetUsingAbsoluteScale(true);
-		Coat = UMaterialInstanceDynamic::Create(MarkMesh->GetMaterials()[0].MaterialInterface, this);
-		Mark->SetMaterial(0, Coat);
+		Dye = UMaterialInstanceDynamic::Create(MarkMesh->GetMaterials()[0].MaterialInterface, this);
+		Mark->SetMaterial(0, Dye);
 	}
 	for (int32 Index = 0; Index < PartCount; ++Index)
 	{
@@ -198,13 +198,13 @@ bool ASumoWrestler::Wear(const FSumoLook& Look)
 		{
 			Parts[Index]->SetSkeletalMesh(Meshes[Index]);
 			Parts[Index]->SetAnimInstanceClass(USumoAnimInstance::StaticClass());
-			Parts[Index]->SetMaterial(0, Coat);
+			Parts[Index]->SetMaterial(0, Dye);
 			UE_LOG(LogSumoWrestler, Display, TEXT("Sumo model %s"), *Meshes[Index]->GetName());
 		}
 	}
-	Coat->SetVectorParameterValue(TEXT("Player"), Color);
-	Coat->SetVectorParameterValue(TEXT("Skin"), Look.GetSkin());
-	Coat->SetVectorParameterValue(TEXT("Hair"), Look.GetHair());
+	Dye->SetVectorParameterValue(TEXT("Player"), Color);
+	Dye->SetVectorParameterValue(TEXT("Skin"), Look.GetSkin());
+	Dye->SetVectorParameterValue(TEXT("Hair"), Look.GetHair());
 	return true;
 }
 
@@ -227,10 +227,10 @@ void ASumoWrestler::ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act)
 			Part->SetMorphTarget(Shape.Key, Shape.Value);
 		}
 	}
-	Coat->SetVectorParameterValue(TEXT("Rainbow"),
+	Dye->SetVectorParameterValue(TEXT("Rainbow"),
 		FLinearColor(static_cast<float>(Pose.Hue), 0.55f, 1.0f).HSVToLinearRGB());
-	Coat->SetScalarParameterValue(TEXT("RainbowAmount"), 0.75f * static_cast<float>(Pose.Rainbow));
-	Coat->SetScalarParameterValue(TEXT("GlowAmount"), 0.7f * static_cast<float>(Pose.Flash));
+	Dye->SetScalarParameterValue(TEXT("RainbowAmount"), 0.75f * static_cast<float>(Pose.Rainbow));
+	Dye->SetScalarParameterValue(TEXT("GlowAmount"), 0.7f * static_cast<float>(Pose.Flash));
 
 	// On the floor under them, smaller while they hop, and gone when they fall or stand on the bench.
 	const double Air = FMath::Max(Pose.Location.Z, 0.0);

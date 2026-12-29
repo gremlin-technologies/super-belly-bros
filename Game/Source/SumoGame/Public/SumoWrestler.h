@@ -79,7 +79,7 @@ private:
 
 	// One for all of it.
 	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> Coat;
+	TObjectPtr<UMaterialInstanceDynamic> Dye;
 
 	USkeletalMeshComponent* AddModel(const TCHAR* Name);
 	void ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act);
