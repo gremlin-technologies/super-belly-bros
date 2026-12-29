@@ -143,6 +143,47 @@ bool FSumoActingTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
+
+	// The more damage, the more beat up they look, and nobody takes it along to the next round.
+	FSumoShow Show;
+	Show.SetTuning(sumo::ShowTuning(), Rules);
+	FSumoActing Acting;
+	sumo::SimState State = sumo::StartState();
+	const auto Stages = [&](int32 Percent)
+	{
+		State.wrestlers[0].damage = sumo::Fixed::FromRatio(Percent, 100);
+		const FVector Shown[] = {FVector(-200.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0)};
+		const FSumoPose* Poses[] = {&Show.GetPose(0), &Show.GetPose(1)};
+		for (int32 Frame = 0; Frame < 60; ++Frame)
+		{
+			Show.Update(1.0 / 60.0, State, Shown);
+			Acting.Update(1.0 / 60.0, State, Rules, Poses);
+		}
+		int32 Count = 0;
+		for (int32 Stage = 0; Stage < FSumoActing::Bruises; ++Stage)
+		{
+			const double Bruise = Acting.GetBruise(0, Stage);
+			TestTrue(FString::Printf(TEXT("At %d%% stage %d shows all or nothing, %.3f"), Percent, Stage, Bruise),
+				Bruise < 0.02 || FMath::Abs(Bruise - 1.0) < 0.02);
+			Count += Bruise > 0.5;
+		}
+		return Count;
+	};
+	const auto SizeOf = [&Acting](const TCHAR* Bone) { return Acting.GetAct(0).Bones.Find(Bone)->GetScale3D().GetMax(); };
+	const auto ShapeOf = [&Acting](const TCHAR* Shape) { return *Acting.GetAct(0).Shapes.Find(Shape); };
+	TestEqual(TEXT("Fresh"), Stages(0), 0);
+	TestTrue(TEXT("Nothing hurts"), SizeOf(TEXT("nose_plaster")) < 0.1 && SizeOf(TEXT("lump_l")) < 0.1 &&
+		SizeOf(TEXT("stars")) < 0.1 && SizeOf(TEXT("tooth_grit")) > 0.9 && ShapeOf(TEXT("no_strip")) > 0.9);
+	TestEqual(TEXT("After a hit"), Stages(30), 1);
+	TestTrue(TEXT("A plaster"), SizeOf(TEXT("nose_plaster")) > 0.9 && SizeOf(TEXT("lump_l")) < 0.1 && ShapeOf(TEXT("no_strip")) < 0.1);
+	TestEqual(TEXT("After three"), Stages(60), 2);
+	TestTrue(TEXT("A lump"), SizeOf(TEXT("lump_l")) > 0.9 && SizeOf(TEXT("black_eye")) > 0.9 && ShapeOf(TEXT("no_cross")) > 0.9);
+	TestEqual(TEXT("After four"), Stages(90), 3);
+	TestTrue(TEXT("A tooth is gone"), SizeOf(TEXT("tooth_grit")) < 0.1 && ShapeOf(TEXT("no_cross")) < 0.1 && ShapeOf(TEXT("messy")) > 0.9);
+	TestEqual(TEXT("At the most"), Stages(150), 4);
+	TestTrue(TEXT("Stars"), SizeOf(TEXT("stars")) > 0.9);
+	TestEqual(TEXT("The other one feels nothing"), static_cast<int32>(Acting.GetBruise(1, 0)), 0);
+	TestEqual(TEXT("In a new round"), Stages(0), 0);
 	return true;
 }
 

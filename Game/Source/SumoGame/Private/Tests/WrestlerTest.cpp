@@ -7,6 +7,8 @@
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "SumoActing.h"
 #include "SumoLook.h"
 #include "SumoShow.h"
@@ -104,6 +106,33 @@ bool FSumoWrestlerTest::RunTest(const FString& Parameters)
 		for (const TPair<FName, float>& Shape : Moves.Shapes)
 		{
 			TestTrue(FString::Printf(TEXT("Look %d has the shape %s"), Round, *Shape.Key.ToString()), Shapes.Contains(Shape.Key));
+		}
+	}
+
+	// Whatever head they have, all the damage can be seen on it.
+	for (int32 Head = 0; Head < FSumoLook::CountOf(ESumoPick::Head); ++Head)
+	{
+		FSumoLook Look;
+		Look.Change(ESumoPick::Head, Head);
+		if (!TestTrue(TEXT("There's a head"), Wrestler->Wear(Look)))
+		{
+			return false;
+		}
+		const USkeletalMesh* Mesh = Wrestler->GetPart(ESumoPick::Head)->GetSkeletalMeshAsset();
+		const FSkeletalMeshLODRenderData& Data = Mesh->GetResourceForRendering()->LODRenderData[0];
+		TMap<int32, int32> Points;
+		for (const FSkelMeshRenderSection& Section : Data.RenderSections)
+		{
+			for (uint32 Point = 0; Point < Section.NumVertices; ++Point)
+			{
+				++Points.FindOrAdd(Section.BoneMap[Data.GetSkinWeightVertexBuffer()->GetBoneIndex(Section.BaseVertexIndex + Point, 0)]);
+			}
+		}
+		for (const TCHAR* Bone : {TEXT("nose_plaster"), TEXT("cowlick"), TEXT("lump_l"), TEXT("lump_r"), TEXT("black_eye"),
+			TEXT("stars"), TEXT("tooth_grit"), TEXT("tooth_worry"), TEXT("tooth_mad")})
+		{
+			const int32 Found = Points.FindRef(Mesh->GetRefSkeleton().FindBoneIndex(Bone));
+			TestTrue(FString::Printf(TEXT("%s has %d points on %s"), *Mesh->GetName(), Found, Bone), Found > 20);
 		}
 	}
 

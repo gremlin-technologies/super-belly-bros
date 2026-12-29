@@ -4,6 +4,29 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: More beat up with every hit (SUMO-93)
+
+### Settled
+
+- **The higher their damage, the more beat up someone looks.** There is no number on the screen.
+
+### Defaults
+
+- **Silly, and no blood.** It builds up in four stages, and each pops up with a wobble:
+
+  | From | What shows |
+  | --- | --- |
+  | 25% | A plaster on the nose and on the belly, and hair that starts to stand out |
+  | 50% | A big red lump with crossed plasters, so it shows in red hair too, and a black eye that doesn't open all the way |
+  | 80% | Two big crossed plasters in front and behind, a second lump, and a missing tooth |
+  | 115% | Stars around the head |
+
+- **In between, lumps grow and hair gets messier,** and from 40% on they sway and slump a little more.
+- **It never hides the player's color,** and every stage has something that shows from behind too.
+- **Everything is on every head and body** and is tucked away until it's needed, so any mix works. The
+  plasters on the body bend with the belly, a mega belly included.
+- **`FSumoActing::BruisedAt` has the stages.** They only change the look.
+
 ## 2026-12-29: The look of mega belly (SUMO-92)
 
 ### Settled

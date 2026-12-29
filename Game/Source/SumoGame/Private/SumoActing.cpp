@@ -342,6 +342,7 @@ void FSumoActing::Update(double Seconds, const sumo::SimState& State, const sumo
 			Actor.LastSpeed = Speed;
 			Actor.bKnowsSpot = true;
 		}
+		Hurt(Actor, ToNumber(sumo::Damage(State.wrestlers[Player])), Seconds);
 		Play(Actor, Seconds, State, Player, Rules, Pose);
 		Bend(Actor, Pose, Seconds);
 	}
@@ -615,8 +616,18 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		}
 		else
 		{
-			SetFace(Actor, EMouth::Calm);
+			// Someone who took a lot has a hard time smiling.
+			SetFace(Actor, Actor.Damage >= BruisedAt[2] ? EMouth::Worry : EMouth::Calm);
 		}
+	}
+	if (!bCelebrates && Wrestler.out == 0)
+	{
+		// The more it hurts, the more they sway and slump.
+		const double Tired = FMath::SmoothStep(0.4, 1.3, Actor.Damage);
+		Wanted.Tip += 5.0 * Tired * Wave(Time, 0.45, Own);
+		Wanted.Tilt += 8.0 * Tired * Wave(Time, 0.45, Own + 0.15);
+		Wanted.Bend += 3.0 * Tired;
+		Wanted.Nod += 5.0 * Tired;
 	}
 
 	// The camera sees most of a match from the side, so everyone turns toward it a little, as in
@@ -679,6 +690,7 @@ void FSumoActing::Dress(double Seconds, TConstArrayView<const FSumoPose*> Poses,
 		Actor.FaceFor += Seconds;
 		Actor.Proud = FMath::Max(Actor.Proud - Seconds, 0.0);
 		Actor.Hair.Update(Seconds, FVector::ZeroVector, 3.4, 0.16, 30.0);
+		Hurt(Actor, 0.0, Seconds);
 
 		FSumoFigure Wanted;
 		if (Dancing[Player])
@@ -772,7 +784,28 @@ double FSumoActing::Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, do
 	}
 }
 
-void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose, double Seconds)
+void FSumoActing::Hurt(FActor& Actor, double Damage, double Seconds)
+{
+	Actor.Damage = Damage;
+	for (int32 Stage = 0; Stage < Bruises; ++Stage)
+	{
+		const double Wanted = Damage >= BruisedAt[Stage] ? 1.0 : 0.0;
+		// It pops up past its size, and shrinks without that.
+		const double Pull = Wanted > 0.0 ? 420.0 : 900.0;
+		const double Drag = Wanted > 0.0 ? 14.0 : 60.0;
+		double& Value = Actor.Bruise[Stage];
+		double& Speed = Actor.BruiseSpeed[Stage];
+		for (double Rest = FMath::Min(Seconds, 0.25); Rest > 0.0; Rest -= 1.0 / 120.0)
+		{
+			const double Step = FMath::Min(Rest, 1.0 / 120.0);
+			Speed += Step * (Pull * (Wanted - Value) - Drag * Speed);
+			Value += Step * Speed;
+		}
+		Value = FMath::Clamp(Value, 0.0, 1.5);
+	}
+}
+
+void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose, double Seconds) const
 {
 	const FSumoFigure& Figure = Actor.Figure;
 	TMap<FName, FTransform>& Bones = Actor.Act.Bones;
@@ -853,9 +886,11 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose, double Seconds)
 		// Both look a little inward, or they'd seem to stare past you.
 		Set(bLeft ? TEXT("gaze_l") : TEXT("gaze_r"),
 			Turn(Up, -40.0 * Figure.LookLeft + 8.0 * Out) * Turn(Left, 40.0 * Figure.LookUp));
+		// The black eye doesn't open all the way.
+		const double Upper = bLeft ? Figure.UpperLid : FMath::Max(Figure.UpperLid, 0.42 * FMath::Min(Actor.Bruise[1], 1.0));
 		// At rest the lids meet in the middle. Open, they are rolled up behind the eye.
 		Set(bLeft ? TEXT("lidup_l") : TEXT("lidup_r"),
-			Turn(Front, -Figure.Angry * Out) * Turn(Left, 75.0 - 150.0 * Figure.UpperLid));
+			Turn(Front, -Figure.Angry * Out) * Turn(Left, 75.0 - 150.0 * Upper));
 		Set(bLeft ? TEXT("liddown_l") : TEXT("liddown_r"),
 			Turn(Front, 0.3 * Figure.Angry * Out) * Turn(Left, -75.0 + 150.0 * Figure.LowerLid));
 		// The brows go up with big eyes and down with angry ones.
@@ -863,7 +898,26 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose, double Seconds)
 		Set(bLeft ? TEXT("brow_l") : TEXT("brow_r"), Turn(Front, -0.9 * Figure.Angry * Out), FVector(0.0, 0.0, Raised));
 	}
 
+	// What the hits did to them. Every head and body has all of it, and most of it is tucked away.
+	const auto Grow = [&Set](const TCHAR* Bone, double Size, const FQuat& Rotation = FQuat::Identity)
+	{ Set(Bone, Rotation, FVector::ZeroVector, FMath::Max(Size, Gone)); };
+	// Lumps keep growing.
+	const double More = 0.85 + 0.25 * FMath::Clamp(Actor.Damage, 0.0, 1.5);
+	Grow(TEXT("nose_plaster"), Actor.Bruise[0]);
+	Grow(TEXT("cowlick"), Actor.Bruise[0], Swing(Actor.Hair.Value, 0.9));
+	Grow(TEXT("lump_l"), Actor.Bruise[1] * More);
+	Grow(TEXT("black_eye"), Actor.Bruise[1]);
+	Grow(TEXT("lump_r"), Actor.Bruise[2] * More);
+	Grow(TEXT("stars"), Actor.Bruise[3], Turn(Front, 9.0 * Wave(Time, 0.9)) * Turn(Up, 210.0 * Time));
+	const double Tooth = Actor.Bruise[2] > 0.5 ? Gone : 1.0;
+	Grow(TEXT("tooth_grit"), Tooth);
+	Grow(TEXT("tooth_worry"), Tooth);
+	Grow(TEXT("tooth_mad"), Tooth);
+
 	TMap<FName, float>& Shapes = Actor.Act.Shapes;
+	Shapes.Add(TEXT("messy"), static_cast<float>(FMath::Clamp((Actor.Damage - 0.1) / 0.7, 0.0, 1.0) * FMath::Min(Actor.Bruise[0], 1.0)));
+	Shapes.Add(TEXT("no_strip"), static_cast<float>(1.0 - FMath::Min(Actor.Bruise[0], 1.1)));
+	Shapes.Add(TEXT("no_cross"), static_cast<float>(1.0 - FMath::Min(Actor.Bruise[2], 1.1)));
 	Shapes.Add(TEXT("belly_bulge"), static_cast<float>(Bulge));
 	Shapes.Add(TEXT("belly_mega"), static_cast<float>(Pose.Mega));
 	Shapes.Add(TEXT("belly_squash"), static_cast<float>(FMath::Clamp(0.8 * (1.0 - Pose.Scale.X / Pose.Size), 0.0, 0.5)));
