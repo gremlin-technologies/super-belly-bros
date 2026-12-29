@@ -4,6 +4,28 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: Hit words (SUMO-77)
+
+### Settled
+
+- **A word pops up when bellies meet,** flat and illustrated, with no blocky 3D letters. The
+  owner's first set: WHAM, BONK, WHAP, KERPLUNK, BOOP, BOP and BAM. There can be more later.
+
+### Defaults
+
+- **How hard the hit is picks the word:** BOOP, BOP, BAM, WHAP and WHAM, from the gentlest to the
+  hardest. The softest fifth of the hits says nothing. Between bots each of the five gets about
+  as many as the next.
+- **BONK is for blocks and perfect bumps,** whatever the hit was, and **KERPLUNK** for falling out,
+  a moment after they leave the edge.
+- **A word lasts three quarters of a second,** at the spot of the hit, and is bigger for harder ones.
+- **Models are built from their scripts in every build,** on a machine of its own. It installs
+  packages from the internet, so it never sees the token for Epic's image. Neither the exports nor
+  Unreal's own files are committed, so a model is reviewed as text.
+- **Blender works in centimeters** and faces -Y, so nothing is scaled on the way to Unreal.
+- **`--plain` leaves out everything from `Art/`.** The check with two copies uses it on one side, to
+  see that looks never change a match.
+
 ## 2026-12-28: Art starts now
 
 ### Settled

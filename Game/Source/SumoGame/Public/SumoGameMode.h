@@ -17,6 +17,7 @@
 class ASumoArena;
 class ASumoDust;
 class ASumoSpeaker;
+class ASumoWords;
 class FSumoControls;
 class SSumoScreens;
 class SWidget;
@@ -98,6 +99,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<ASumoDust> Dust;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ASumoWords> Words;
 
 	UPROPERTY(Transient)
 	TObjectPtr<ASumoSpeaker> Speaker;

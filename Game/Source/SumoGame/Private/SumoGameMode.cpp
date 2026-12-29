@@ -17,6 +17,7 @@
 #include "SumoSpeaker.h"
 #include "SumoTuningPanel.h"
 #include "SumoUnits.h"
+#include "SumoWords.h"
 #include "SumoWrestler.h"
 #include "UnrealClient.h"
 #include "UdpTransport.h"
@@ -56,6 +57,11 @@ void ASumoGameMode::StartPlay()
 	Arena = World->SpawnActor<ASumoArena>();
 	Dust = World->SpawnActor<ASumoDust>();
 	Speaker = World->SpawnActor<ASumoSpeaker>();
+	Words = World->SpawnActor<ASumoWords>();
+	if (!Options.bPlain)
+	{
+		Words->LoadModels();
+	}
 	StartTuning();
 
 	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
@@ -360,6 +366,10 @@ void ASumoGameMode::OnEvent(const sumo::SimEvent& Event)
 	}
 	const double Amount = Tuning->GetShow().dust.Raw() * 1.0 / sumo::Fixed::kOneRaw;
 	const bool bShow = Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2);
+	if (bShow)
+	{
+		Words->OnEvent(Event);
+	}
 	if (bShow && Event.type == sumo::SimEvent::Type::kBellyHit)
 	{
 		Dust->Puff(SumoUnits::ToWorld(Event.position), Amount * Event.strength.Raw() / sumo::Fixed::kOneRaw);
@@ -440,7 +450,10 @@ void ASumoGameMode::ShowMatch(double Seconds)
 	{
 		Player->GetViewportSize(Width, Height);
 	}
-	Arena->ShowCamera(Show.GetCamera(Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0));
+	const FSumoCameraPose Camera =
+		Show.GetCamera(Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0);
+	Arena->ShowCamera(Camera);
+	Words->Update(Seconds, Camera);
 }
 
 void ASumoGameMode::ReportHashes()

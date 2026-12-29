@@ -170,7 +170,7 @@ Thick, smooth vinyl toys: big belly, tiny legs, few details, one bright belt col
 | Step | Rule |
 | --- | --- |
 | Blender | 5.3, pinned, run as a script |
-| Size | Real meters, about 2 m tall, feet at zero, facing Blender's -Y |
+| Size | Centimeters, about 200 tall, feet at zero, facing Blender's -Y |
 | Bones | One shared skeleton for every wrestler, about 20 bones, plus one for the belly |
 | Belly | Two shapes, `belly_squash` and `belly_bulge`, driven by the game |
 | Export | FBX, at scale 1.0, no extra end bones |

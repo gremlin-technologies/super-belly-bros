@@ -91,6 +91,10 @@ has to be the same on both for the same tick.
 Every build checks this by itself: two copies play 10,000 scripted ticks, and the run fails
 when their hashes differ.
 
+### Without the models
+
+`./Sumo.sh --plain` leaves out everything from `Art/`. Both play exactly the same.
+
 ### Taking a picture
 
 `./Sumo.sh --picture /full/path/picture.png` saves the screen after one second and quits.
