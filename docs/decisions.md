@@ -43,6 +43,9 @@ owner can still change it.
   of a match,** with each player's own button under their name. A controller's button is
   called a face button, because the game can't tell yet which kind of controller it is.
 - **The first countdown takes 3 seconds,** the later ones 1.2.
+- **The scores are in the two corners at the top.** With three or four players the bench is in
+  the middle there, so the clock moves next to the scores on the left. The words about the
+  falling edge only come before the first drop.
 
 ## 2026-12-28: The shrinking ring (SUMO-26)
 
@@ -55,7 +58,10 @@ owner can still change it.
   stands on it is out, even in the middle of a save or of the freeze after a hit.
 - **It never gets smaller than 0.6 m.** Two bellies can't both fit on that, so every round
   ends, also when everyone only runs away.
-- **The top of the screen counts down to the first drop.** Nothing shrinks for one player
+- **When a drop would take everyone who is left, whoever is closest to the middle wins.** Two
+  people who both hold the middle would otherwise replay the round again and again. Only an
+  exact tie is played again.
+- **The top of the screen counts down to the next drop.** Nothing shrinks for one player
   alone.
 
 ## 2026-12-28: Matches (SUMO-25)
