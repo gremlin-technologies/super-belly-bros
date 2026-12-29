@@ -6,11 +6,12 @@ centimeters. Its left is +X."""
 import numpy as np
 
 from shared.parts import Parts
-from shared.shapes import blend, egg, linear, onto, sausage, smooth, vec
+from shared.shapes import blend, cast, egg, linear, onto, sausage, sheet, smooth, tube, vec
 
 INK = vec(0.035, 0.014, 0.016)
 PAPER = linear("#fff6e6")
 GOLD = linear("#ffd45c")
+PAD = linear("#f3c9a4")
 
 PELVIS, SPINE, BELLY, NECK = vec(0, 0, 45), vec(0, 0, 66), vec(0, -12, 80), vec(0, 2, 128)
 # The left ones. SumoActing.cpp has the same, and the test Sumo.Wrestler compares them. The arms
@@ -135,3 +136,46 @@ def add_limb_bones(model, names):
             model.bone(f"lowerarm_{name}", f"upperarm_{name}", ELBOW * flip, (HAND - ELBOW) * flip)
         model.bone(f"thigh_{name}", "pelvis", HIP * flip, (ANKLE - HIP) * flip)
         model.bone(f"foot_{name}", f"thigh_{name}", ANKLE * flip, vec(4, -18, -8) * flip)
+
+
+def plaster(model, shape, spot, out, along, long, wide, weights, shapes=None, off=0.0):
+    """A sticking plaster on a surface, with an inked edge so it shows on anything. Weights and
+    shapes can be functions of the points. `off` lifts it over another one."""
+    out = np.asarray(out, float) / np.linalg.norm(out)
+    along = along - out * (along @ out)
+    along /= np.linalg.norm(along)
+    across = np.cross(out, along)
+
+    def add(mesh, color):
+        points = mesh[0]
+        model.add(
+            mesh, color, weights(points) if callable(weights) else weights, rough=0.85,
+            shapes=shapes(points) if shapes else None,
+        )
+
+    rows, columns = 25, 9
+    x, y = np.meshgrid(np.linspace(-1, 1, rows), np.linspace(-1, 1, columns), indexing="ij")
+    thick = 0.9 * (1 - np.maximum(np.abs(x) ** 14, np.abs(y) ** 8))
+    # Round ends.
+    end = np.clip((np.abs(x) * long - (long - wide)) / wide, 0, 1)
+    y = y * np.sqrt(np.maximum(1 - end**2, 0.03))
+    flat = (spot + np.multiply.outer(x, long * along) + np.multiply.outer(y, wide * across)).reshape(-1, 3)
+    hit = cast(shape, flat + 14 * out, -out)
+    height = (hit - flat) @ out
+    # Past an edge there's nothing to stick to. It stays at the height of the rest.
+    good = (np.abs(shape(hit)) < 0.6) & (np.abs(height) < 12)
+    height = np.where(good, height, np.median(height[good])).reshape(rows, columns)
+    # It spans a step like a tent does.
+    for _ in range(12):
+        height[1:-1] = np.maximum(height[1:-1], 0.5 * (height[:-2] + height[2:]))
+        height[:, 1:-1] = np.maximum(height[:, 1:-1], 0.5 * (height[:, :-2] + height[:, 2:]))
+    top = (flat + out * (height + thick + 0.25 + off).reshape(-1, 1)).reshape(rows, columns, 3)
+    faces = sheet(rows, columns)
+    a, b, c = (top.reshape(-1, 3)[faces[:, i]] for i in range(3))
+    if (np.cross(b - a, c - a) @ out).sum() < 0:
+        faces = faces[:, ::-1]
+    # The middle is a pad of another color.
+    pad = smooth(0.36 - np.abs(x), -0.05, 0.05) * smooth(0.8 - np.abs(np.linspace(-1, 1, columns)), -0.1, 0.1)
+    add((top.reshape(-1, 3), faces), PAPER + (PAD - PAPER) * pad.reshape(-1, 1))
+    edge = np.concatenate([top[:-1, 0], top[-1, :-1], top[:0:-1, -1], top[0, :0:-1]])
+    add(tube(edge, 0.2 * wide**0.5 + 0.25, 6, closed=True), INK)
