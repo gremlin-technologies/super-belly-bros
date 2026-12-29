@@ -4,6 +4,24 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: Art alongside the feel round (SUMO-71)
+
+### Settled
+
+- **Art goes on while the feel is being tuned.** It no longer waits for the couch match
+  playtest.
+- **The direction:** soft and cartoon-like, with expressive silly faces. The wrestlers have no
+  gender. The belly proportions stay as they are. The designs are our own.
+
+### Defaults
+
+- **The game moves the bones itself, from the match state.** There are no animation files, so
+  every motion is text that can be reviewed and tuned.
+- **Blender works in centimeters** and faces -Y, so nothing is scaled on the way to Unreal.
+- **Every build makes the models from their Blender scripts.** Neither the exports nor Unreal's
+  own files are committed, so a model is reviewed as text.
+- **New looks stay behind `--new-look`** until the owner approves them.
+
 ## 2026-12-28: Combos (SUMO-57)
 
 ### Defaults

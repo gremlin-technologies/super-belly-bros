@@ -63,6 +63,10 @@ void ASumoGameMode::StartPlay()
 		if (ASumoWrestler* Wrestler = World->SpawnActor<ASumoWrestler>())
 		{
 			Wrestler->SetPlayer(Player);
+			if (Options.bNewLook)
+			{
+				Wrestler->UseModel();
+			}
 			Wrestlers.Add(Wrestler);
 		}
 	}

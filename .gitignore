@@ -14,6 +14,8 @@ Game/Intermediate/
 Game/Saved/
 Game/Packaged/
 Game/Tuning/
+# Art/import makes this again from Art/ in every build.
+Game/Content/Art/
 Game/*.sln
 Game/*.workspace
 Game/*.code-workspace

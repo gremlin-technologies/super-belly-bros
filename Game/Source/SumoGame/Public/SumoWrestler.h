@@ -7,6 +7,7 @@
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USceneComponent;
+class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 struct FSumoPose;
@@ -26,6 +27,11 @@ public:
 	void SetPlayer(int32 Player);
 	static FLinearColor GetPlayerColor(int32 Player);
 	virtual void BeginPlay() override;
+
+	// Trades the capsule for the model that was made in Blender. Without a model it stays a
+	// capsule and returns false. Call it after BeginPlay.
+	bool UseModel();
+	const USkeletalMeshComponent* GetModel() const { return Model; }
 
 	void ShowPose(const FSumoPose& Pose);
 
@@ -56,6 +62,14 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> Model;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> ModelPaint;
+
+	void ShowModelPose(const FSumoPose& Pose);
 
 	FLinearColor Color = FLinearColor::Gray;
 };

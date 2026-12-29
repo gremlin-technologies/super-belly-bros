@@ -36,6 +36,10 @@ FSumoLaunchOptions FSumoLaunchOptions::Parse(const TCHAR* CommandLine)
 		{
 			Options.bScripted = true;
 		}
+		else if (Words[Index] == TEXT("--new-look"))
+		{
+			Options.bNewLook = true;
+		}
 		else if (Words[Index] == TEXT("--hold-keys"))
 		{
 			Value.ParseIntoArray(Options.HeldKeys, TEXT(","));

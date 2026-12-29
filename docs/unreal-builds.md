@@ -82,6 +82,11 @@ has to be the same on both for the same tick.
 Every build checks this by itself: two copies play 10,000 scripted ticks, and the run fails
 when their hashes differ.
 
+### The new wrestlers
+
+`./Sumo.sh --new-look` shows the models from Blender instead of the capsules. For now that is a
+plain test model.
+
 ### Taking a picture
 
 `./Sumo.sh --picture /full/path/picture.png` saves the screen after one second and quits.

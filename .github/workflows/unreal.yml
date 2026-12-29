@@ -55,6 +55,16 @@ jobs:
           lfs: true
           persist-credentials: false
 
+      - uses: actions/setup-python@v6
+        with:
+          # The version Blender's package is made for.
+          python-version: "3.13"
+
+      - name: Build models
+        run: |
+          python3 -m pip install --quiet bpy==5.3.1
+          tools/ci/build_models.sh
+
       - name: Check access to Epic's image
         env:
           GHCR_TOKEN: ${{ secrets.EPIC_GHCR_TOKEN }}
@@ -109,10 +119,13 @@ jobs:
       - name: Compile
         run: docker exec unreal tools/ci/unreal.sh compile
 
+      - name: Import models
+        run: docker exec unreal tools/ci/unreal.sh import
+
       - name: Test
         run: |
           docker exec unreal tools/ci/unreal.sh test || echo "The editor returned an error; the report decides."
-          python3 tools/ci/check_unreal_tests.py out/report/index.json --must-pass Sumo.Smoke
+          python3 tools/ci/check_unreal_tests.py out/report/index.json --must-pass Sumo.Smoke --must-pass Sumo.Model
 
       - name: Controls
         run: docker exec unreal tools/ci/press_keys.sh out/logs

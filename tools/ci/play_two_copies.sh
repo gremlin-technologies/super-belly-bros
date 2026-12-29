@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Starts two copies of the packaged game on this machine, without a screen, lets them play
 # a scripted match over the network and compares their hashes.
+# The host shows the Blender models, so this also checks that they got into the package and
+# that a different look doesn't change the match.
 #   play_two_copies.sh <packaged game folder> <log folder> [ticks]
 set -euo pipefail
 
@@ -15,7 +17,7 @@ common=(-nullrhi -nosound -unattended -stdout -FullStdOutLogOutput "-ExecCmds=t.
   --scripted --stop-at "$ticks")
 
 chmod +x "$game"
-timeout "$limit" "$game" --host 47777 "${common[@]}" > "$logs/copy-host.log" 2>&1 &
+timeout "$limit" "$game" --host 47777 --new-look "${common[@]}" > "$logs/copy-host.log" 2>&1 &
 host=$!
 timeout "$limit" "$game" --join 127.0.0.1:47777 "${common[@]}" > "$logs/copy-join.log" 2>&1 &
 join=$!
@@ -36,4 +38,9 @@ if ! diff "$logs/hashes-host.txt" "$logs/hashes-join.txt"; then
   echo "::error::The two copies got different results."
   exit 1
 fi
+if ! model=$(grep --only-matching --max-count=1 "Sumo model SK_.*" "$logs/copy-host.log"); then
+  echo "::error::The packaged game has no wrestler model."
+  exit 1
+fi
+echo "::notice title=Model::$model"
 echo "::notice title=Two copies::In step for $last ticks. $(tail --lines 1 "$logs/hashes-host.txt")"
