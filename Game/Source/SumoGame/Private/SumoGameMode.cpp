@@ -57,15 +57,11 @@ void ASumoGameMode::StartPlay()
 	Speaker = World->SpawnActor<ASumoSpeaker>();
 	StartTuning();
 
-	const FLinearColor Colors[] = {
-		FLinearColor(0.80f, 0.12f, 0.08f),
-		FLinearColor(0.05f, 0.25f, 0.80f),
-	};
-	for (const FLinearColor& Color : Colors)
+	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
 	{
 		if (ASumoWrestler* Wrestler = World->SpawnActor<ASumoWrestler>())
 		{
-			Wrestler->SetColor(Color);
+			Wrestler->SetPlayer(Player);
 			Wrestlers.Add(Wrestler);
 		}
 	}
@@ -148,12 +144,20 @@ void ASumoGameMode::SeatPlayers()
 {
 	for (const int32 Device : Controls->TakeBellyPresses())
 	{
-		const bool bWasFull = Seats.IsFull();
-		if (Seats.Join(Device) && Seats.IsFull() && !bWasFull)
+		const uint32 Before = Seats.Count();
+		if (Seats.Join(Device) && Seats.Count() > Before && Seats.Count() > 1)
 		{
-			// One player alone can warm up. The match counts from when both are here.
-			LocalMatch.Restart();
+			// One player alone can warm up. The match counts from when two are here, and
+			// starts over for a third and a fourth.
+			LocalMatch.Restart(Seats.Count());
 			Show.Reset();
+			UseTuning();
+			continue;
+		}
+		const std::size_t Player = Seats.SeatOf(Device);
+		if (Player < sumo::Seats::kSeats)
+		{
+			Show.Cheer(static_cast<int32>(Player));
 		}
 	}
 }
@@ -169,9 +173,12 @@ FString ASumoGameMode::GetSeatMessage(int32 Player) const
 		return FString::Printf(
 			TEXT("P%d's controller is unplugged. Plug it in, or press the belly button on another one"), Player + 1);
 	}
-	if (Seats.DeviceOf(Player) == sumo::Seats::kNobody && (Player == 0 || Seats.DeviceOf(0) != sumo::Seats::kNobody))
+	if (Player == static_cast<int32>(Seats.Count()))
 	{
-		return FString::Printf(TEXT("P%d: press A on a controller, Space or Right Ctrl to join"), Player + 1);
+		// The next free seat. Two can share the keyboard, so after that it takes controllers.
+		return Player < 2
+			? FString::Printf(TEXT("P%d: press A on a controller, Space or Right Ctrl to join"), Player + 1)
+			: FString::Printf(TEXT("P%d can join with A on another controller"), Player + 1);
 	}
 	return FString();
 }
@@ -201,7 +208,9 @@ void ASumoGameMode::UseTuning()
 	LocalMatch.SetTuning(Tuning->GetRules());
 	if (Arena)
 	{
-		Arena->SetRingRadius(Tuning->GetRules().ring_radius);
+		const uint32 Players = LocalMatch.Current().players;
+		Arena->SetRingRadius(sumo::RingRadius(Players, Tuning->GetRules()));
+		Arena->ShowBench(Players > 2);
 	}
 }
 
@@ -290,7 +299,12 @@ void ASumoGameMode::Advance(int64 Nanoseconds)
 		{
 			return sumo::ScriptedInputs(Tick);
 		}
-		return {Controls->Read(Seats.DeviceOf(0)), Controls->Read(Seats.DeviceOf(1))};
+		sumo::SimInputs Inputs;
+		for (std::size_t Player = 0; Player < sumo::Seats::kSeats; ++Player)
+		{
+			Inputs[Player] = Controls->Read(Seats.DeviceOf(Player));
+		}
+		return Inputs;
 	}, [this](const sumo::SimEvent& Event) { OnEvent(Event); });
 }
 
@@ -335,6 +349,11 @@ FString ASumoGameMode::GetLinkMessage() const
 	return FString();
 }
 
+FVector ASumoGameMode::GetFeet(int32 Player) const
+{
+	return Show.GetPose(Player).Location;
+}
+
 FVector ASumoGameMode::GetShownLocation(int32 Player) const
 {
 	return SumoUnits::ToWorld(LinkedMatch ? LinkedMatch->ShownPosition(Player) : LocalMatch.ShownPosition(Player));
@@ -342,11 +361,20 @@ FVector ASumoGameMode::GetShownLocation(int32 Player) const
 
 void ASumoGameMode::ShowMatch(double Seconds)
 {
-	const FVector Shown[] = {GetShownLocation(0), GetShownLocation(1)};
+	const int32 Players = static_cast<int32>(GetMatchState().players);
+	TArray<FVector, TInlineAllocator<sumo::kMostPlayers>> Shown;
+	for (int32 Player = 0; Player < Players; ++Player)
+	{
+		Shown.Add(GetShownLocation(Player));
+	}
 	Show.Update(Seconds, GetMatchState(), Shown);
 	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
 	{
-		Wrestlers[Index]->ShowPose(Show.GetPose(Index));
+		Wrestlers[Index]->SetActorHiddenInGame(Index >= Players);
+		if (Index < Players)
+		{
+			Wrestlers[Index]->ShowPose(Show.GetPose(Index));
+		}
 	}
 	Dust->Update(static_cast<float>(Seconds));
 
@@ -428,7 +456,7 @@ void ASumoGameMode::ReportPositions()
 	{
 		return;
 	}
-	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
+	for (int32 Index = 0; Index < static_cast<int32>(GetMatchState().players); ++Index)
 	{
 		const FVector InMatch = SumoUnits::ToWorld(GetMatchState().wrestlers[Index].position);
 		const FVector Shown = Wrestlers[Index]->GetActorLocation();

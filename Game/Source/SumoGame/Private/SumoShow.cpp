@@ -5,8 +5,14 @@
 namespace
 {
 constexpr double Gravity = 2000.0;
-constexpr double TopOfHead = 200.0;
+// With the hat.
+constexpr double TopOfHead = 285.0;
 constexpr double LowestFall = -1500.0;
+// Long enough to see someone tumble off before they turn up on the bench.
+constexpr double FallTime = 1.3;
+constexpr double BetweenSeats = 150.0;
+// The ring this camera was set up for.
+constexpr double UsualRing = 455.0;
 // Far enough back to show the whole ring.
 const FVector CameraRest(0.0, 1250.0, 760.0);
 const FVector LookAtRest(0.0, 0.0, 60.0);
@@ -119,6 +125,7 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 
 	InPicture.Reset();
 	const double RingRadius = SumoUnits::ToCentimeters(sumo::RingRadius(State.players, Rules));
+	WidestRing = RingRadius;
 	for (int32 Player = 0; Player < Players; ++Player)
 	{
 		const sumo::Wrestler& Wrestler = State.wrestlers[Player];
@@ -129,6 +136,12 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 		{
 			// With more than one to go for, the launch shows who it is.
 			LookAt = Shown[Player] + 100.0 * Flat(Wrestler.velocity).GetSafeNormal2D();
+		}
+		Body.OutFor = Wrestler.out != 0 && Players > 2 ? Body.OutFor + Seconds : 0.0;
+		if (Body.OutFor > FallTime)
+		{
+			UpdateWatcher(Body, Player, Seconds, RingRadius);
+			continue;
 		}
 		UpdateBody(Body, Seconds, Wrestler, Shown[Player], LookAt, RingRadius);
 		if (Wrestler.out == 0)
@@ -286,20 +299,69 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 	Pose.Flash = Body.Flash * Number(Tuning.flash);
 }
 
-FSumoCameraPose FSumoShow::RestingCamera()
+void FSumoShow::Cheer(int32 Player)
+{
+	FBody& Body = Bodies[Player];
+	if (Body.OutFor > FallTime && Body.Height == 0.0)
+	{
+		Body.ClimbSpeed = 520.0;
+		Body.Squash.Speed += 4.0;
+	}
+}
+
+FVector FSumoShow::BenchMiddle(double RingRadius)
+{
+	// Away from the camera, and a little up, so nobody in the ring hides it.
+	return FVector(0.0, -RingRadius - 190.0, 60.0);
+}
+
+void FSumoShow::UpdateWatcher(FBody& Body, int32 Player, double Seconds, double RingRadius) const
+{
+	if (Body.OutFor - Seconds <= FallTime)
+	{
+		// Drops in from above, upright again.
+		const double OutFor = Body.OutFor;
+		Body = FBody();
+		Body.OutFor = OutFor;
+		Body.Height = 250.0;
+	}
+	Body.Squash.Update(Seconds, FMath::Max(Number(Tuning.spring), 0.1), FMath::Max(Number(Tuning.damping), 0.1));
+	if (Body.Height != 0.0 || Body.ClimbSpeed != 0.0)
+	{
+		Body.ClimbSpeed -= Gravity * Seconds;
+		Body.Height += Body.ClimbSpeed * Seconds;
+		if (Body.Height <= 0.0)
+		{
+			Body.Squash.Speed -= 4.0 * Number(Tuning.squash);
+			Body.Height = 0.0;
+			Body.ClimbSpeed = 0.0;
+		}
+	}
+	const double Seat = (Player - 0.5 * (static_cast<double>(sumo::kMostPlayers) - 1.0)) * BetweenSeats;
+	FSumoPose& Pose = Body.Pose;
+	Pose = FSumoPose();
+	Pose.Location = BenchMiddle(RingRadius) + FVector(Seat, 0.0, Body.Height);
+	// They watch the ring, so they face the camera.
+	Pose.Rotation = FQuat(FVector::UpVector, FMath::DegreesToRadians(90.0));
+	const double Long = FMath::Clamp(1.0 + Body.Squash.Value, 0.6, 1.5);
+	Pose.Scale = FVector(FMath::Pow(Long, -0.5), FMath::Pow(Long, -0.5), Long);
+}
+
+FSumoCameraPose FSumoShow::RestingCamera(double RingRadius)
 {
 	FSumoCameraPose Camera;
-	Camera.Location = CameraRest;
+	const double Back = FMath::Max(RingRadius / UsualRing, 1.0);
+	Camera.Location = LookAtRest + (CameraRest - LookAtRest) * Back;
 	Camera.Rotation = (LookAtRest - CameraRest).Rotation();
 	return Camera;
 }
 
 FSumoCameraPose FSumoShow::GetCamera(double Aspect) const
 {
-	FSumoCameraPose Camera = RestingCamera();
+	FSumoCameraPose Camera = RestingCamera(WidestRing);
 	const double Closer = Zoom * Number(Tuning.zoom);
 	const FVector LookAt = FMath::Lerp(LookAtRest, HitSpot + FVector(0.0, 0.0, 80.0), FMath::Min(1.5 * Closer, 0.6));
-	Camera.Rotation = (LookAt - CameraRest).Rotation();
+	Camera.Rotation = (LookAt - Camera.Location).Rotation();
 	Camera.FieldOfView *= 1.0 - FMath::Min(Closer, 0.6);
 	Camera.FieldOfView = FitFieldOfView(Camera, Camera.FieldOfView, Aspect, InPicture);
 

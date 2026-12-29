@@ -12,7 +12,7 @@ namespace sumo {
 class Seats {
 public:
     static constexpr std::int32_t kNobody = -1;
-    static constexpr std::size_t kSeats = 2;
+    static constexpr std::size_t kSeats = kMostPlayers;
 
     // The belly button went down on this device. It takes the seat of an unplugged device
     // first, or else the first free one, so the first to join plays the left wrestler.
@@ -50,8 +50,23 @@ public:
         return kSeats;
     }
     bool IsUnplugged(std::size_t player) const { return seats_[player].unplugged; }
-    bool AnyoneUnplugged() const { return seats_[0].unplugged || seats_[1].unplugged; }
-    bool IsFull() const { return seats_[0].device != kNobody && seats_[1].device != kNobody; }
+    bool AnyoneUnplugged() const {
+        for (const Seat& seat : seats_) {
+            if (seat.unplugged) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // How many have joined. They hold the first seats, without gaps.
+    std::uint32_t Count() const {
+        std::uint32_t count = 0;
+        for (const Seat& seat : seats_) {
+            count += seat.device != kNobody ? 1U : 0U;
+        }
+        return count;
+    }
+    bool IsFull() const { return Count() == kSeats; }
 
 private:
     struct Seat {

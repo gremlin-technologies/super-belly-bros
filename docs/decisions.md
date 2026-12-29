@@ -4,6 +4,23 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: Four on one screen (SUMO-56)
+
+### Defaults
+
+- **Red, blue, yellow and mint, each with its own hat:** a topknot, a pointed hat, a top hat
+  and a cap with a propeller. The hats are stand-ins until the art milestone, but telling
+  players apart by outline stays.
+- **A third or fourth player joins with the belly button at any time,** and that starts the
+  match over. The join screen (SUMO-27) changes when people can join.
+- **Two on the keyboard at most.** Many keyboards lose keys when three people press at once.
+- **Whoever is out watches from a bench behind the ring** and can jump with the belly button.
+  It is only for show, and only with three or four.
+- **The camera backs off as the ring grows,** and still shows everyone who plays.
+- **`roomy` is the lever for round length.** Bot rounds of two take 7.3 seconds, under the 10
+  to 20 the spec aims for. This preset only moves the rope out to 5.6 m, which gives 9.2
+  seconds, and leaves the bounce alone. The owner picks at the next playtest (SUMO-32).
+
 ## 2026-12-28: Up to four in the ring (SUMO-55)
 
 ### Defaults

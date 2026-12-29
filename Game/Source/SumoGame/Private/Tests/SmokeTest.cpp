@@ -59,6 +59,13 @@ bool FSumoFrameRateTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("Hash at %lld frames a second"), Rate),
 			sumo::HashState(Match.Current()) == sumo::kScriptedMatchHash);
 	}
+
+	sumo::SimState Four = sumo::StartState(4);
+	while (Four.tick < 600)
+	{
+		Four = sumo::Step(Four, sumo::ScriptedInputs(Four.tick), {});
+	}
+	TestTrue(TEXT("Hash of a match of four"), sumo::HashState(Four) == sumo::kScriptedMatchOfFourHash);
 	return true;
 }
 
@@ -257,61 +264,102 @@ double WidthNeeded(const FSumoCameraPose& Camera, const FVector& Point)
 }
 }
 
-// A whole scripted match with the show running: it never touches the match, everything stays
-// a real number, and the camera keeps both in the picture.
+// Whole scripted matches of two and of four with the show running: it never touches the match,
+// everything stays a real number, and the camera keeps everyone in the picture.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoShowTest, "Sumo.Show",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
 
 bool FSumoShowTest::RunTest(const FString& Parameters)
 {
 	const FSumoTuning Tuning(FSumoTuning::DefaultFolder());
-	for (const bool bOn : {true, false})
+	const auto ShownIn = [](const sumo::LocalMatch& Match)
 	{
-		sumo::ShowTuning Values = Tuning.GetShow();
-		Values.show = sumo::Fixed::FromInt(bOn ? 1 : 0);
-		FSumoShow Show;
-		Show.SetTuning(Values, sumo::SimTuning());
-		sumo::LocalMatch Match;
-		double Flattest = 1.0;
-		double Highest = 0.0;
-		bool bReal = true;
-		bool bInPicture = true;
-		while (Match.Current().tick < 600)
+		TArray<FVector> Shown;
+		for (uint32 Player = 0; Player < Match.Current().players; ++Player)
 		{
-			Match.Advance(1000000000 / 144, sumo::ScriptedInputs,
-				[&Show, &Match](const sumo::SimEvent& Event) { Show.OnEvent(Event, Match.Current()); });
-			const FVector Shown[] = {SumoUnits::ToWorld(Match.ShownPosition(0)), SumoUnits::ToWorld(Match.ShownPosition(1))};
-			Show.Update(1.0 / 144.0, Match.Current(), Shown);
-			FSumoCameraPose Camera = Show.GetCamera(16.0 / 9.0);
-			for (int32 Player = 0; Player < 2; ++Player)
+			Shown.Add(SumoUnits::ToWorld(Match.ShownPosition(Player)));
+		}
+		return Shown;
+	};
+	for (const uint32 Players : {2u, 4u})
+	{
+		for (const bool bOn : {true, false})
+		{
+			sumo::ShowTuning Values = Tuning.GetShow();
+			Values.show = sumo::Fixed::FromInt(bOn ? 1 : 0);
+			FSumoShow Show;
+			Show.SetTuning(Values, sumo::SimTuning());
+			sumo::LocalMatch Match(sumo::SimTuning(), Players);
+			double Flattest = 1.0;
+			double Highest = 0.0;
+			bool bReal = true;
+			bool bInPicture = true;
+			while (Match.Current().tick < 600)
 			{
-				const FSumoPose& Pose = Show.GetPose(Player);
-				bReal = bReal && !Pose.Location.ContainsNaN() && !Pose.Rotation.ContainsNaN() && !Pose.Scale.ContainsNaN();
-				Flattest = FMath::Min(Flattest, Pose.Scale.X);
-				Highest = FMath::Max(Highest, Pose.Location.Z);
-				if (Match.Current().wrestlers[Player].out == 0)
+				Match.Advance(1000000000 / 144, sumo::ScriptedInputs,
+					[&Show, &Match](const sumo::SimEvent& Event) { Show.OnEvent(Event, Match.Current()); });
+				const TArray<FVector> Shown = ShownIn(Match);
+				Show.Update(1.0 / 144.0, Match.Current(), Shown);
+				FSumoCameraPose Camera = Show.GetCamera(16.0 / 9.0);
+				for (int32 Player = 0; Player < Shown.Num(); ++Player)
 				{
-					bInPicture = bInPicture && WidthNeeded(Camera, Shown[Player]) < 1.0;
+					const FSumoPose& Pose = Show.GetPose(Player);
+					bReal = bReal && !Pose.Location.ContainsNaN() && !Pose.Rotation.ContainsNaN() && !Pose.Scale.ContainsNaN();
+					if (Match.Current().wrestlers[Player].out == 0)
+					{
+						Flattest = FMath::Min(Flattest, Pose.Scale.X);
+						Highest = FMath::Max(Highest, Pose.Location.Z);
+						bInPicture = bInPicture && WidthNeeded(Camera, Shown[Player]) < 1.0;
+					}
 				}
 			}
+			TestTrue(TEXT("The match is the same"), sumo::HashState(Match.Current()) ==
+				(Players == 2 ? sumo::kScriptedMatchHash : sumo::kScriptedMatchOfFourHash));
+			TestTrue(TEXT("Only real numbers"), bReal);
+			TestTrue(TEXT("Everyone stays in the picture"), bInPicture);
+			TestEqual(TEXT("Bellies get flat"), Flattest < 0.75, bOn);
+			TestEqual(TEXT("They hop"), Highest > 10.0, bOn);
 		}
-		TestTrue(TEXT("The match is the same"), sumo::HashState(Match.Current()) == sumo::kScriptedMatchHash);
-		TestTrue(TEXT("Only real numbers"), bReal);
-		TestTrue(TEXT("Both stay in the picture"), bInPicture);
-		TestEqual(TEXT("Bellies get flat"), Flattest < 0.75, bOn);
-		TestEqual(TEXT("They hop"), Highest > 10.0, bOn);
+	}
+
+	// Someone who is out while others play on turns up on the bench, and jumps when they press.
+	{
+		FSumoShow Show;
+		Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
+		sumo::SimState State = sumo::StartState(3);
+		State.wrestlers[1].out = 1;
+		const FVector Shown[] = {SumoUnits::ToWorld(State.wrestlers[0].position), FVector(700.0, 0.0, 0.0),
+			SumoUnits::ToWorld(State.wrestlers[2].position)};
+		const auto Wait = [&](int32 Frames)
+		{
+			for (int32 Frame = 0; Frame < Frames; ++Frame)
+			{
+				Show.Update(1.0 / 60.0, State, Shown);
+			}
+		};
+		Wait(30);
+		TestTrue(TEXT("Falls first"), Show.GetPose(1).Location.Z < -100.0);
+		Wait(180);
+		const double Top = FSumoShow::BenchMiddle(0.0).Z;
+		TestEqual(TEXT("Stands on the bench"), Show.GetPose(1).Location.Z, Top);
+		TestTrue(TEXT("Outside the ring"), Show.GetPose(1).Location.Size2D() > 600.0);
+		Show.Cheer(1);
+		Wait(5);
+		TestTrue(TEXT("Jumps"), Show.GetPose(1).Location.Z > Top + 10.0);
+		Show.Cheer(0);
+		Wait(1);
+		TestEqual(TEXT("Not someone who plays"), Show.GetPose(0).Location.Z, 0.0);
 	}
 
 	// One player alone knocks the other one out, and the second player joins during the fall.
 	FSumoShow Show;
 	Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
 	sumo::LocalMatch Match;
-	const auto Play = [&Show, &Match]()
+	const auto Play = [&Show, &Match, &ShownIn]()
 	{
 		Match.Advance(1000000000 / 60, sumo::ScriptedInputs,
 			[&Show, &Match](const sumo::SimEvent& Event) { Show.OnEvent(Event, Match.Current()); });
-		const FVector Shown[] = {SumoUnits::ToWorld(Match.ShownPosition(0)), SumoUnits::ToWorld(Match.ShownPosition(1))};
-		Show.Update(1.0 / 60.0, Match.Current(), Shown);
+		Show.Update(1.0 / 60.0, Match.Current(), ShownIn(Match));
 	};
 	const auto Tipped = [&Show](int32 Player)
 	{

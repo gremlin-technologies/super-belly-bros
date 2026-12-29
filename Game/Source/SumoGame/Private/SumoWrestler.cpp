@@ -8,6 +8,8 @@
 #include "SumoShow.h"
 #include "UObject/ConstructorHelpers.h"
 
+#include "sumo/Sim.h"
+
 namespace
 {
 // In centimeters. The belly reaches 75 in front of the middle, which is belly_radius in
@@ -17,6 +19,7 @@ constexpr double BodyHeight = 200.0;
 constexpr double BellyRadius = 52.0;
 constexpr double BasicShapeSize = 100.0;
 const FVector BellyMiddle(23.0, 0.0, 88.0);
+constexpr int32 PartsInHat = 2;
 }
 
 ASumoWrestler::ASumoWrestler()
@@ -25,6 +28,8 @@ ASumoWrestler::ASumoWrestler()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
 		TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
@@ -46,6 +51,21 @@ ASumoWrestler::ASumoWrestler()
 		Pupils.Add(AddPart(*FString::Printf(TEXT("%sPupil"), Which), Sphere.Object, Material.Object,
 			FVector(56.0, 19.0 * Side, 162.0), FVector(13.0)));
 	}
+
+	const auto AddHat = [this](const TCHAR* Name, UStaticMesh* Mesh, double Height, const FVector& Size)
+	{
+		Hats.Add(AddPart(Name, Mesh, Material.Object, FVector(0.0, 0.0, Height), Size));
+	};
+	// P1 has a topknot, P2 a pointed hat, P3 a top hat and P4 a cap with a propeller.
+	AddHat(TEXT("KnotBand"), Cylinder.Object, 202.0, FVector(26.0, 26.0, 16.0));
+	AddHat(TEXT("Knot"), Sphere.Object, 224.0, FVector(46.0, 46.0, 40.0));
+	AddHat(TEXT("Point"), Cone.Object, 236.0, FVector(74.0, 74.0, 96.0));
+	AddHat(TEXT("PointBall"), Sphere.Object, 286.0, FVector(22.0));
+	AddHat(TEXT("Brim"), Cylinder.Object, 192.0, FVector(126.0, 126.0, 8.0));
+	AddHat(TEXT("Crown"), Cylinder.Object, 228.0, FVector(76.0, 76.0, 70.0));
+	AddHat(TEXT("Stalk"), Cylinder.Object, 212.0, FVector(10.0, 10.0, 44.0));
+	AddHat(TEXT("Propeller"), Cube.Object, 236.0, FVector(20.0, 150.0, 8.0));
+	SetPlayer(0);
 }
 
 UStaticMeshComponent* ASumoWrestler::AddPart(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material,
@@ -61,9 +81,30 @@ UStaticMeshComponent* ASumoWrestler::AddPart(const TCHAR* Name, UStaticMesh* Mes
 	return Part;
 }
 
-void ASumoWrestler::SetColor(const FLinearColor& InColor)
+FLinearColor ASumoWrestler::GetPlayerColor(int32 Player)
 {
-	Color = InColor;
+	static const FLinearColor Colors[] = {
+		FLinearColor(0.80f, 0.12f, 0.08f),
+		FLinearColor(0.05f, 0.25f, 0.80f),
+		FLinearColor(0.90f, 0.62f, 0.04f),
+		FLinearColor(0.30f, 0.75f, 0.50f),
+	};
+	static_assert(UE_ARRAY_COUNT(Colors) == sumo::kMostPlayers);
+	return Colors[Player];
+}
+
+void ASumoWrestler::SetPlayer(int32 Player)
+{
+	Color = GetPlayerColor(Player);
+	for (int32 Index = 0; Index < Hats.Num(); ++Index)
+	{
+		Hats[Index]->SetVisibility(Index / PartsInHat == Player);
+	}
+}
+
+void ASumoWrestler::BeginPlay()
+{
+	Super::BeginPlay();
 	const auto Paint = [](UStaticMeshComponent* Part, const FLinearColor& PartColor)
 	{
 		UMaterialInstanceDynamic* Coat = Part->CreateAndSetMaterialInstanceDynamic(0);
@@ -83,6 +124,10 @@ void ASumoWrestler::SetColor(const FLinearColor& InColor)
 	{
 		Paint(Eyes[Index], FLinearColor::White);
 		Paint(Pupils[Index], FLinearColor(0.01f, 0.01f, 0.01f));
+	}
+	for (UStaticMeshComponent* Part : Hats)
+	{
+		Paint(Part, FLinearColor(0.85f, 0.85f, 0.80f));
 	}
 }
 

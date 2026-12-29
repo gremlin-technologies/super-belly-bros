@@ -30,9 +30,11 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
 2. Unpack the zip, then the `.tar.gz` inside it.
 3. Run the `.sh` file in the `Linux` folder. It needs a graphics card with Vulkan drivers.
 
-### Two players on one screen
+### Two to four players on one screen
 
-Press the belly button to join. The first to join plays the left wrestler, P1.
+Press the belly button to join. The first to join plays the left wrestler, P1. The match starts
+over when someone joins. With three or four, the last one standing wins the round, and whoever
+is out can jump on the bench with the belly button.
 
 | Device | Move | Belly |
 | --- | --- | --- |
@@ -40,15 +42,17 @@ Press the belly button to join. The first to join plays the left wrestler, P1.
 | Left half of the keyboard | W A S D | Space |
 | Right half of the keyboard | Arrow keys | Right Ctrl or Enter |
 
-Any two of these work together. If a controller comes unplugged, the match waits until it's
+Any of these work together. A keyboard has room for two, so a third and a fourth player need
+controllers. If a controller comes unplugged, the match waits until it's
 back or until someone presses the belly button on another device.
 
 ### Changing the feel
 
 All of this works while you play.
 
-- **F2, or View on a controller:** the next preset. There are three, `soft`, `bouncy` and
-  `ridiculous`, and then the values without a preset.
+- **F2, or View on a controller:** the next preset: `bouncy`, `ridiculous`, `roomy`
+  and `soft`, and then the values without a preset. `roomy` is the standard feel in a wider
+  ring, for longer rounds.
 - **F1 or Tab:** a slider for every value. Hover over one to see what it does. **Save** keeps
   your values as a preset of your own, and **Copy** gives you the changes as text for an issue.
 - **A text editor:** the files are in `Sumo/Tuning`. The game picks up a saved file right

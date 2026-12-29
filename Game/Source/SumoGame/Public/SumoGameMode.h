@@ -37,8 +37,10 @@ public:
 
 	// For showing only. Nothing outside the core can change a match.
 	const sumo::SimState& GetMatchState() const;
-	// Where a wrestler is drawn now.
+	// Where a wrestler is in the match now, between two ticks.
 	FVector GetShownLocation(int32 Player) const;
+	// Where their feet are drawn: also in the air, over the edge, or on the bench.
+	FVector GetFeet(int32 Player) const;
 	// What the player should know about the link, or nothing when all is well.
 	FString GetLinkMessage() const;
 	// How a player can join or get back in, or nothing when they are fine.
