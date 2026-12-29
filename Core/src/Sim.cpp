@@ -41,9 +41,6 @@ std::uint32_t ToCount(Fixed value) {
 
 std::uint32_t ToTicks(Fixed seconds) { return ToCount(seconds * kTicksPerSecondFixed); }
 
-// How long ridiculous mode is when it has just been earned.
-std::uint32_t SuperTicks(const SimTuning& tuning) { return std::max(ToTicks(tuning.super_time), 1U); }
-
 // Pulls the velocity toward the wanted one, as feet on sand would.
 void Walk(Wrestler& wrestler, Vec2 wanted, const SimTuning& tuning) {
     const Fixed share = Clamp(tuning.grip / kTicksPerSecondFixed, Fixed(), Fixed::FromInt(1));
@@ -509,12 +506,12 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
         if (mine.counter) {
             wrestler.counter = ToTicks(tuning.counter_time);
         }
-        const std::uint32_t needed = ToCount(tuning.perfects_needed);
+        const std::uint32_t needed = PerfectsNeeded(tuning);
         if (needed > 0 && wrestler.ridiculous == 0) {
             wrestler.perfects += mine.perfects;
             if (wrestler.perfects >= needed) {
                 wrestler.perfects = 0;
-                wrestler.ridiculous = SuperTicks(tuning);
+                wrestler.ridiculous = RidiculousTicks(tuning);
                 report(SimEvent::Type::kSuperStarted, i, Fixed::FromInt(1), wrestler.position, {});
             }
         }
@@ -692,7 +689,7 @@ void StartRound(SimState& state, const SimTuning& tuning, const Report& report) 
             fresh.wrestlers[i].wins = state.wrestlers[i].wins;
             fresh.wrestlers[i].perfects = state.wrestlers[i].perfects;
             // Only one that nobody has seen in use yet.
-            const bool unused = state.wrestlers[i].ridiculous >= SuperTicks(tuning);
+            const bool unused = state.wrestlers[i].ridiculous >= RidiculousTicks(tuning);
             fresh.wrestlers[i].ridiculous = unused ? state.wrestlers[i].ridiculous : 0;
         }
     }
@@ -782,6 +779,10 @@ SimState StartMatch(std::uint32_t players, const SimTuning& tuning) {
     return state;
 }
 
+std::uint32_t PerfectsNeeded(const SimTuning& tuning) { return ToCount(tuning.perfects_needed); }
+
+std::uint32_t RidiculousTicks(const SimTuning& tuning) { return std::max(ToTicks(tuning.super_time), 1U); }
+
 Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning) {
     const std::uint32_t full = ToTicks(tuning.charge_time);
     if (full <= 1) {
@@ -827,7 +828,7 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
     if (next.reset == 0 && next.won_by == 0) {
         for (std::size_t i = 0; i < next.players; ++i) {
             Wrestler& wrestler = next.wrestlers[i];
-            const bool runs = wrestler.super != 0 || wrestler.ridiculous < SuperTicks(tuning);
+            const bool runs = wrestler.super != 0 || wrestler.ridiculous < RidiculousTicks(tuning);
             if (runs && wrestler.ridiculous > 0 && wrestler.out == 0 && !frozen[i] && --wrestler.ridiculous == 0) {
                 report(SimEvent::Type::kSuperEnded, i, Fixed(), wrestler.position, {});
             }

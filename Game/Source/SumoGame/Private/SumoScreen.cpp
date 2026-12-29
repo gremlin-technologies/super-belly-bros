@@ -98,8 +98,8 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 		Rounds += State.wrestlers[Player].wins;
 		Standing = State.wrestlers[Player].out == 0 ? Player : Standing;
 	}
-	const uint32 Needed = static_cast<uint32>(FMath::Max(Rules.perfects_needed.Raw() / sumo::Fixed::kOneRaw, 0));
-	const uint32 Whole = static_cast<uint32>(FMath::Max(Rules.super_time.Raw() / sumo::Fixed::kOneRaw, 0)) * sumo::kTicksPerSecond;
+	const uint32 Needed = sumo::PerfectsNeeded(Rules);
+	const uint32 Whole = sumo::RidiculousTicks(Rules);
 	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 	{
 		const sumo::Wrestler& Wrestler = State.wrestlers[Player];

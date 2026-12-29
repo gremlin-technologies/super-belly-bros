@@ -166,6 +166,19 @@ TEST(Ridiculous, ItEndsWhenTheTimeIsUp) {
     CHECK_EQ(state.wrestlers[0].super, 1U);
 }
 
+TEST(Ridiculous, HalfNumbersGoToTheNearest) {
+    SimTuning tuning = Rules();
+    tuning.perfects_needed = Fixed::FromRatio(27, 10);
+    tuning.super_time = Fixed::FromRatio(65, 10);
+    CHECK_EQ(PerfectsNeeded(tuning), 3U);
+    CHECK_EQ(RidiculousTicks(tuning), 390U);
+    SimState state = Close();
+    state.wrestlers[1].perfects = 1;
+    state = Do(Perfect::kBlock, state, tuning);
+    CHECK_EQ(state.wrestlers[1].ridiculous, 0U);
+    CHECK_EQ(Do(Perfect::kBlock, state, tuning).wrestlers[1].ridiculous, 390U);
+}
+
 TEST(Ridiculous, APerfectOneDuringItDoesntCount) {
     SimState state = Close();
     state.wrestlers[1].ridiculous = 100;

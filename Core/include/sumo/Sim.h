@@ -436,6 +436,11 @@ private:
     std::size_t count_ = 0;
 };
 
+// How many perfect blocks, dodges and bumps start ridiculous mode, or 0 when nothing does. And
+// how many ticks it lasts.
+SUMO_API std::uint32_t PerfectsNeeded(const SimTuning& tuning);
+SUMO_API std::uint32_t RidiculousTicks(const SimTuning& tuning);
+
 // How full a charge is, from 0 to 1.
 SUMO_API Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning);
 

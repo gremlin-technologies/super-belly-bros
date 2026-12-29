@@ -35,17 +35,18 @@ This replaces the combos of SUMO-57.
 
   | | Two | Three | Four |
   | --- | --- | --- | --- |
-  | Earned in a match | 0.9 | 3.4 | 5.3 |
-  | Of those, used | 94% | 98% | 99% |
-  | Launches in it, in a match | 1.3 | 8.5 | 18.0 |
-  | That land | 60% | 60% | 61% |
-  | Of those, that send someone out | 97% | 82% | 70% |
-  | Matches won by the first one who gets it | 83% | 45% | 33% |
+  | Earned in a match | 0.9 | 3.5 | 5.3 |
+  | Of those, used | 93% | 99% | 99% |
+  | Launches in it, in a match | 1.3 | 8.4 | 17.2 |
+  | That land | 64% | 62% | 61% |
+  | Of those, that send someone out | 97% | 83% | 73% |
+  | Matches won by the first one who gets it | 77% | 49% | 37% |
 
 - **With two, it nearly always wins the round it is used in.** The first of two to time three
-  perfectly wins 67% of the matches even when the launches are plain ones, so about 16 points of
-  the 83% are the mode. `super_power` and `perfects_needed` change that.
-- **Bot rounds take 8.8 seconds** with two, 15.9 with three and 21.0 with four.
+  perfectly wins 63% of the matches even when the launches are plain ones, so about 14 points of
+  the 77% are the mode. `super_power` and `perfects_needed` change that.
+- **Bot rounds take 8.8 seconds** with two, 15.7 with three and 21.1 with four. The ring starts to
+  shrink in 10, 10 and 5 out of 100 of them.
 - **The preset `no-ridiculous` turns it off.** It was `no-combos`.
 - **The feel report no longer counts launches after a round is over,** when nobody can be hit.
 
