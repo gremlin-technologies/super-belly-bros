@@ -4,6 +4,27 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: Combos (SUMO-57)
+
+### Defaults
+
+- **Two clean hits in a row earn one ridiculous launch,** and a perfect bump counts as two, so
+  it earns one alone. The plan was three, but then only 2 out of 5 matches between two bots
+  had one at all. With two there is about one per match, and 3 to 6 with three or four
+  players. `combo_needed` changes it. The preset `no-combos` turns them off.
+- **A clean hit is a launch that brings more speed than the other one and hits at least 0.45
+  as hard as a full launch.** That same hit ends the other one's row, also when they had
+  already earned one. Bots lose about three out of four that way: with two they earn 3.6 a
+  match and launch 0.9. If that feels unfair, an earned one could survive a hit.
+- **The next full charge uses it up,** whether it lands or not. Shorter launches save it.
+- **It sends them 2.5 times as hard and flies 1.2 times as fast.** In bot matches 4 to 6 out
+  of 10 land, and 84% to 100% of those end in a ring-out. A perfect bump sends all of it back.
+- **Everyone can see it:** the belly grows, trembles and runs through all colors, and the name
+  over the head gets three exclamation marks. The rest of the body keeps its color.
+- **A row starts from nothing every round.**
+- **Rounds get a little shorter:** 6.6 seconds with two bots, 11.6 with three and 14.3 with
+  four.
+
 ## 2026-12-28: The screens (SUMO-27)
 
 ### Defaults

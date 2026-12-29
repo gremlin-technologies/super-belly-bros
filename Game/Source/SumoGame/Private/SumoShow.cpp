@@ -308,13 +308,20 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 		Pose.Rotation = FQuat(Axis, FMath::DegreesToRadians(Angle)) * Facing;
 	}
 
+	// Earned a ridiculous launch, or in the middle of one. Everyone has to see that coming.
+	const bool bSuper = sumo::HasSuper(Wrestler, Rules) || Wrestler.super != 0;
+	Body.Rainbow = Toward(Body.Rainbow, bSuper && Wrestler.out == 0 ? 1.0 : 0.0, 10.0, Seconds);
+	Pose.Rainbow = Body.Rainbow;
+	Pose.Hue = FMath::Fmod(Time * 300.0, 360.0);
+
 	const double Charge = Number(sumo::ChargeShare(Wrestler, Rules));
 	// Squats a little while charging, and trembles once full.
 	const double Squat = Number(Tuning.swell) * 0.35 * Charge;
 	// What goes away in front comes back mostly at the sides. That reads as fat, not tall.
 	Pose.Scale = FVector(Long, FMath::Pow(Long, -0.75), FMath::Pow(Long, -0.25) * (1.0 - FMath::Min(Squat, 0.4)));
 	const double Tremble = Charge >= 1.0 ? 0.03 * FMath::Sin(Time * 70.0) : 0.0;
-	Pose.BellySize = 1.0 + Number(Tuning.swell) * (Charge + Tremble);
+	Pose.BellySize = 1.0 + Number(Tuning.swell) * (Charge + Tremble) +
+		(bShow ? Body.Rainbow * (0.22 + 0.05 * FMath::Sin(Time * 45.0)) : 0.0);
 	const double Sway = FMath::Clamp(Body.Belly.Value, -1.2, 1.2);
 	Pose.BellyShift = FVector(14.0 * Sway, 0.0, -9.0 * FMath::Abs(Sway));
 	Pose.Flash = Body.Flash * Number(Tuning.flash);

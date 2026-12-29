@@ -119,6 +119,7 @@ void ASumoWrestler::BeginPlay()
 	{
 		Paints.Add(Paint(Part, Color));
 	}
+	// The belly comes last. ShowPose counts on that.
 	Paints.Add(Paint(Belly, Color));
 	for (int32 Index = 0; Index < Eyes.Num(); ++Index)
 	{
@@ -136,12 +137,19 @@ void ASumoWrestler::ShowPose(const FSumoPose& Pose)
 	SetActorTransform(FTransform(Pose.Rotation, Pose.Location, Pose.Scale));
 	Belly->SetRelativeLocation(BellyMiddle + Pose.BellyShift);
 	Belly->SetRelativeScale3D(FVector(2.0 * BellyRadius * Pose.BellySize / BasicShapeSize));
-	const FLinearColor Now = FMath::Lerp(Color, FLinearColor::White, static_cast<float>(Pose.Flash));
+	const float Flash = static_cast<float>(Pose.Flash);
 	for (UMaterialInstanceDynamic* Coat : Paints)
 	{
 		if (Coat)
 		{
-			Coat->SetVectorParameterValue(TEXT("Color"), Now);
+			Coat->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(Color, FLinearColor::White, Flash));
 		}
+	}
+	if (Paints.Num() > 0 && Paints.Last())
+	{
+		// The belly alone, so their own color still tells who it is.
+		const FLinearColor Bright = FLinearColor(static_cast<float>(Pose.Hue), 0.9f, 1.0f).HSVToLinearRGB();
+		const FLinearColor Now = FMath::Lerp(Color, Bright, static_cast<float>(Pose.Rainbow));
+		Paints.Last()->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(Now, FLinearColor::White, Flash));
 	}
 }

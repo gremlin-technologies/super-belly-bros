@@ -161,6 +161,11 @@ void Act(SimState& state, std::size_t player, const SimInput& input, const SimTu
             return;
         }
         wrestler.launch = 0;
+        wrestler.super = 0;
+        if (!HasSuper(wrestler, tuning)) {
+            // A miss ends the row, but it can't take back what is earned already.
+            wrestler.combo = 0;
+        }
         wrestler.recover = ToTicks(tuning.miss_time) + 1;
         report(SimEvent::Type::kMissed, player, Fixed(), wrestler.position, Normalized(wrestler.velocity));
     }
@@ -185,6 +190,13 @@ void Act(SimState& state, std::size_t player, const SimInput& input, const SimTu
         wrestler.charge = 0;
         wrestler.launch = 1;
         report(SimEvent::Type::kLaunched, player, share, wrestler.position, direction);
+        if (share >= Fixed::FromInt(1) && HasSuper(wrestler, tuning)) {
+            // Used up, whether it lands or not.
+            wrestler.combo = 0;
+            wrestler.super = 1;
+            wrestler.velocity = wrestler.velocity * tuning.super_speed;
+            report(SimEvent::Type::kSuperLaunched, player, share, wrestler.position, direction);
+        }
         return;
     }
     Walk(wrestler, stick * tuning.walk_speed, tuning);
@@ -211,6 +223,8 @@ struct Pushes {
     std::uint32_t recover = 0;
     std::uint32_t pause = 0;
     bool hit = false;
+    std::uint32_t combo = 0;
+    bool combo_over = false;
     // Who hit them hardest, and how hard.
     std::size_t by = 0;
     Fixed hardest;
@@ -269,20 +283,45 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
     // Where the bellies met, the same seen from either side.
     const Vec2 middle = both[0].position + (both[1].position - both[0].position) * Fixed::FromRatio(1, 2);
     std::size_t driver = brought[1] > brought[0] ? 1 : 0;
+    // Who hit cleanly, or 2 for nobody. Two who bring exactly the same are even.
+    std::size_t clean = brought[0] == brought[1] || both[driver].launch == 0 ? 2 : driver;
+    std::uint32_t counted = 1;
     for (std::size_t i = 0; i < 2; ++i) {
         if (fresh[i] && both[1 - i].launch > 0 && !fresh[1 - i]) {
             driver = i;
+            clean = i;
+            counted = 2;
             share[i] = tuning.bump_return - tuning.recoil;
             share[1 - i] = tuning.bump_keep - tuning.recoil;
             report(SimEvent::Type::kPerfectBump, who[i], one, both[i].position, ahead[i], who[1 - i]);
             break;
         }
     }
-    const Fixed strength = tuning.launch_full > Fixed() ? power / tuning.launch_full : one;
+    Fixed strength = tuning.launch_full > Fixed() ? power / tuning.launch_full : one;
+    if (tuning.combo_needed > Fixed() && strength >= tuning.combo_strength && clean < 2) {
+        all[who[clean]].combo += counted;
+        all[who[1 - clean]].combo_over = true;
+    }
+    // A ridiculous launch hits that much harder. Whoever launched it only feels that when it
+    // comes back at them.
+    std::array<Fixed, 2> times = {one, one};
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (both[i].super == 0 || clean == 2) {
+            continue;
+        }
+        const std::size_t flies = 1 - clean;
+        if (clean == i || counted == 2) {
+            times[flies] = tuning.super_power;
+            strength = strength * Max(tuning.super_power, one);
+            report(SimEvent::Type::kSuperHit, who[clean], strength, middle, ahead[clean], who[flies]);
+            break;
+        }
+    }
     report(SimEvent::Type::kBellyHit, who[driver], strength, middle, ahead[driver], who[1 - driver]);
 
     for (std::size_t i = 0; i < 2; ++i) {
-        const Fixed knock = Max(pop * (tuning.recoil + share[1 - i]), Fixed()) * (one + both[i].wobble);
+        const Fixed knock =
+            Max(pop * times[i] * (tuning.recoil + share[1 - i]), Fixed()) * (one + both[i].wobble);
         Pushes& mine = all[who[i]];
         const Vec2 from = both[1 - i].position;
         if (!mine.hit || knock > mine.hardest ||
@@ -315,6 +354,11 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
         Wrestler& wrestler = state.wrestlers[i];
         const Pushes& mine = all[i];
         wrestler.position += mine.shift;
+        const bool had = HasSuper(wrestler, tuning);
+        wrestler.combo = mine.combo_over ? 0 : std::min(wrestler.combo + mine.combo, ToCount(tuning.combo_needed));
+        if (HasSuper(wrestler, tuning) && !had) {
+            report(SimEvent::Type::kSuperEarned, i, Fixed::FromInt(1), wrestler.position, {});
+        }
         if (!mine.hit) {
             if (!frozen[i]) {
                 wrestler.velocity += mine.push;
@@ -325,6 +369,7 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
         wrestler.velocity = frozen[i] ? wrestler.velocity + mine.knock : mine.knock;
         wrestler.charge = 0;
         wrestler.launch = 0;
+        wrestler.super = 0;
         wrestler.recover = std::max(frozen[i] ? wrestler.recover : 0U, mine.recover);
         wrestler.wobble = Min(wrestler.wobble + mine.wobble, tuning.wobble_most);
         wrestler.pause = std::max(wrestler.pause, mine.pause);
@@ -384,6 +429,7 @@ bool WatchRope(SimState& state, std::size_t player, bool frozen, bool dropped, c
             wrestler.velocity = {};
             wrestler.charge = 0;
             wrestler.launch = 0;
+            wrestler.super = 0;
             wrestler.recover = 0;
             report(SimEvent::Type::kTeeterStarted, player, share, wrestler.position, outward);
         }
@@ -560,6 +606,11 @@ SimState StartMatch(std::uint32_t players, const SimTuning& tuning) {
     SimState state = StartState(players);
     state.countdown = ToTicks(tuning.countdown_time + tuning.countdown_first);
     return state;
+}
+
+bool HasSuper(const Wrestler& wrestler, const SimTuning& tuning) {
+    const std::uint32_t needed = ToCount(tuning.combo_needed);
+    return needed > 0 && wrestler.combo >= needed;
 }
 
 Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning) {

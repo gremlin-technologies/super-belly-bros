@@ -4,13 +4,13 @@ This is a snapshot of the owner's design doc, taken December 28, 2026. The doc i
 the live version. Where this file and `decisions.md` differ, `decisions.md` wins.
 In here, "you" is the owner.
 
-Two round wrestlers charge up, launch belly first and try to bounce each other out of the ring, best of three, two players on one screen. Online play comes later, and the code is built so it can. The plan puts the bounce in a small, plain C++ core that Claude can test in seconds, and lets Unreal draw it.
+Round wrestlers charge up, launch belly first and try to bounce each other out of the ring, best of three, two to four players on one screen. Online play comes later, and the code is built so it can. The plan puts the bounce in a small, plain C++ core that Claude can test in seconds, and lets Unreal draw it.
 
 Choices still open are listed in [decisions.md](decisions.md).
 
 ## The game
 
-A round should take 10 to 20 seconds, and a rematch should be one button away.
+A round should take 10 to 20 seconds, and a rematch should be one button away. With bots, a round now takes about 7 seconds with two players, 12 with three and 14 with four. The couch match playtest decides if two players need longer.
 
 ### Controls: a stick and one button
 
@@ -23,19 +23,26 @@ The risk is built in: a full charge that misses carries you toward the edge.
 
 ### Match rules
 
-- **Best of three:** first to two rounds wins.
-- **Ring-out:** you lose the round when the middle of your body crosses the rope.
+- **Best of three:** with two players, the first to win two rounds. With three or four, the last one standing wins the round, and the first to win three rounds wins the match.
+- **Ring-out:** you're out of the round when the middle of your body crosses the rope.
 - **Teeter:** at low speed on the rope you windmill your arms for a moment and can still save yourself. A hard hit skips it.
 - **Both out:** whoever crossed last wins. If it's the same instant, replay the round.
+
+### Combos
+
+- **Earning one:** two clean hits in a row, or one perfect bump, earn one ridiculous launch. Taking a hard hit ends your row.
+- **Seeing it coming:** the belly grows, trembles and runs through all colors, so everyone knows.
+- **Using it:** your next full charge goes 2.5 times as hard. If you miss, it's gone, and a perfect bump sends all of it back at you.
+- **Turning it off:** press F2, or View on a controller, until it says `no-combos`.
 
 ### What stops a stalemate
 
 1. **Wobble:** every hit you take makes the next one send you further, like damage in Smash Bros. It fades slowly.
-2. **Shrinking ring:** at 30 seconds the edge starts crumbling inward until someone falls.
+2. **Shrinking ring:** after 15 seconds with two players, 20 with three and 25 with four, the edge shakes and drops piece by piece until someone falls.
 
 ### Close neighbors
 
-[Circle of Sumo: Online Rumble](https://store.steampowered.com/app/1181790/Circle_of_Sumo_Online_Rumble/) is the one to play first: free, online, up to four players, 92% positive from about 1,000 reviews. [Sumo Fumble](https://store.steampowered.com/app/4357300/Sumo_Fumble_Physics_Party/) is a newer couch game with floppy physics and no online play listed. The opening here is one very good belly bounce, played one on one.
+[Circle of Sumo: Online Rumble](https://store.steampowered.com/app/1181790/Circle_of_Sumo_Online_Rumble/) is the one to play first: free, online, up to four players, 92% positive from about 1,000 reviews. [Sumo Fumble](https://store.steampowered.com/app/4357300/Sumo_Fumble_Physics_Party/) is a newer couch game with floppy physics and no online play listed. The opening here is one very good belly bounce, for up to four players and just as good with two.
 
 ## Bounce feel
 
@@ -52,20 +59,20 @@ The bounce is designed, not simulated: a short formula decides each hit, and eve
 
 ### Values you can change while the game runs
 
-They live in one text file that reloads on save. The first numbers come from a throwaway test or are guesses, so treat them as a place to start.
+They live in one text file that reloads on save. The standard feel is halfway between the first build you played and its bouncy preset, as you asked after that playtest. The ridiculous range is earned with combos.
 
 | Value | Start | Turn it up for |
 | --- | --- | --- |
 | Walk speed | 4.2 m/s | A faster, more slippery game |
 | Launch speed, tap to full charge | 3.3 to 9.5 m/s | Bigger commitment and bigger misses |
 | Time to full charge | 0.7 s | More reading of the other player |
-| Bounce strength | 1.35 × closing speed | Longer flights |
-| Smallest pop | 2.5 m/s | Funnier light bumps |
-| Wobble gained per hit | 9% per m/s of launch | Shorter rounds |
-| Stun | 0.035 s per m/s of launch | More helpless skidding |
+| Bounce strength | 0.675 × closing speed | Longer flights |
+| Smallest pop | 2.1 m/s | Funnier light bumps |
+| Wobble gained per hit | 1.2% per m/s of launch | Shorter rounds |
+| Stun | 0.04 s per m/s of launch | More helpless skidding |
 | Hit pause | 3 to 11 frames | Heavier hits |
 | Perfect bump window | 5 frames | An easier counter |
-| Teeter window | 20 frames | More last-second saves |
+| Teeter window | 36 frames | More last-second saves |
 | Belly spring and damping | set in milestone 1 | More jiggle |
 | Camera punch, shake and sound layers | set in milestone 1 | More drama |
 
@@ -216,19 +223,19 @@ Each milestone ends with something you play, and the next one's tickets wait unt
 
 | Milestone | You play or look at | You judge | What may change |
 | --- | --- | --- | --- |
-| **0. It runs** | A Linux build with two capsules on a disc, moving in step on two copies | Does it start on your machine? Is getting a build easy? | Build setup, engine version |
-| **1. First bounce** | Two gray capsules on one screen, with charge, launch, hit pause, squash and one thud sound, and sliders for the feel | Do you laugh? Do you want another go? | Every bounce value, the one-button idea |
-| **2. Couch match** | A full match for two on one couch: title screen, joining with controllers, best of three, round clock and shrinking ring | Round length, the shrinking ring, learning it with no instructions | Rules, timer, controls, screens |
+| **0. It runs** (passed December 28) | A Linux build with two capsules on a disc, moving in step on two copies | Does it start on your machine? Is getting a build easy? | Build setup, engine version |
+| **1. First bounce** (passed December 28) | Two gray capsules on one screen, with charge, launch, hit pause, squash and one thud sound, and sliders for the feel | Do you laugh? Do you want another go? | Every bounce value, the one-button idea |
+| **2. Couch match** | A full match for two to four on one couch: title screen, joining with controllers, best of three, round clock, shrinking ring, and combos that earn one ridiculous launch | Round length, the shrinking ring, combos, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
 | **3. The look** | One finished wrestler, a ring, camera work and real sound | Style, telling the players apart, and whether big hits read clearly | Art direction, belly motion, camera |
-| **4. Reasons to replay** | Four wrestlers, a rematch flow and more to do on one couch | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
+| **4. Reasons to replay** | Four different wrestlers and more to do on one couch, with power-ups if combos aren't enough | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
 | **5. Online** | The finished match against a friend in another house, joined by room code | Where lag stops feeling fair, and whether drops make sense | Input delay, how corrections are hidden, whether rollback stays |
-| **6. Ready for strangers** | A Steam test build with settings, controller prompts and crash reports | Would you hand this to someone you don't know? | Launch scope, price, platforms |
+| **6. Ready for strangers** | A Steam test build with settings, controller prompts and crash reports, and a try of Steam Remote Play Together, where a friend joins your couch match from another house | Would you hand this to someone you don't know? | Launch scope, price, platforms |
 
 **The gate after 2:** if the capsules aren't fun by then, keep tuning or change the idea. Better models won't fix it.
 
 ## How the tickets flow
 
-The [backlog](https://github.com/gremlin-technologies/super-belly-bros/milestones) holds 32 tickets, for the first two milestones and for online, and one outline for each of the others. Tickets get the `queued` label one milestone at a time, when the owner says to start. The mailgoose loop carries over: `queued` issues are built lowest number first, a separate reviewer checks each pull request, and nobody merges their own. Three things are new because a reviewer can't judge fun or looks.
+The [backlog](https://github.com/gremlin-technologies/super-belly-bros/milestones) holds the tickets, with plain outlines for what comes later. Tickets get the `queued` label one milestone at a time, when the owner says to start. The mailgoose loop carries over: `queued` issues are built lowest number first, a separate reviewer checks each pull request, and nobody merges their own. Three things are new because a reviewer can't judge fun or looks.
 
 - **Playtest gates:** each milestone ends in one `playtest` issue for you, with a build link and three or four questions. Tickets for the next milestone aren't marked `queued` until you close it, and your notes become tickets first.
 - **`needs-feel`:** a change to feel ships as a named preset you can switch to in the game. The reviewer can merge it because the default doesn't change until you pick it.

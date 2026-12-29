@@ -144,6 +144,10 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
     std::int64_t rounds = 0;
     int most = 0;
     int shared = 0;
+    int earned = 0;
+    int launched = 0;
+    int landed = 0;
+    int ended = 0;
     for (int match = 0; match < matches; ++match) {
         std::vector<bots::Bot> bots;
         for (std::size_t i = 0; i < players; ++i) {
@@ -151,6 +155,9 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
         }
         SimState state = StartMatch(static_cast<std::uint32_t>(players), tuning);
         int played = 1;
+        // Who is on their way from a ridiculous hit, with no other hit since.
+        std::array<bool, kMostPlayers> flying{};
+        std::uint8_t super_hit = SimEvent::kNobody;
         while (state.won_by == 0 && state.tick < 20 * kLongestRound) {
             SimInputs inputs;
             for (std::size_t i = 0; i < players; ++i) {
@@ -160,6 +167,21 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
             state = Step(state, inputs, tuning, &events);
             for (const SimEvent& event : events) {
                 played += event.type == SimEvent::Type::kRoundStarted ? 1 : 0;
+                earned += event.type == SimEvent::Type::kSuperEarned ? 1 : 0;
+                launched += event.type == SimEvent::Type::kSuperLaunched ? 1 : 0;
+                if (event.type == SimEvent::Type::kSuperHit) {
+                    ++landed;
+                    super_hit = event.other;
+                } else if (event.type == SimEvent::Type::kBellyHit) {
+                    // kSuperHit comes right before the kBellyHit it belongs to.
+                    flying[event.player] = super_hit == event.player;
+                    flying[event.other] = super_hit == event.other;
+                    super_hit = SimEvent::kNobody;
+                } else if (event.type == SimEvent::Type::kRingOut) {
+                    ended += flying[event.player] ? 1 : 0;
+                } else if (event.type == SimEvent::Type::kRoundStarted) {
+                    flying.fill(false);
+                }
             }
         }
         std::size_t winners = 0;
@@ -182,6 +204,10 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
     Row("Rounds per match, average", Share(rounds, matches));
     Row("Rounds in the longest match", std::to_string(most));
     Row("Matches where everyone won a round", Share(shared * 100, matches) + "%");
+    Row("Ridiculous launches earned per match", Share(earned, matches));
+    Row("Ridiculous launches made per match", Share(launched, matches));
+    Row("Ridiculous launches that land", Share(landed * 100, launched) + "%");
+    Row("Landed ones that send someone out", Share(ended * 100, landed) + "%");
 }
 
 }  // namespace

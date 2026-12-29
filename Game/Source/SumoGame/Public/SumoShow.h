@@ -31,6 +31,10 @@ struct SUMOGAME_API FSumoPose
 	FVector BellyShift = FVector::ZeroVector;
 	// 0 is their own color, 1 is white.
 	double Flash = 0.0;
+	// How much of the belly is in the colors of a ridiculous launch, and which one, in degrees
+	// around the color wheel.
+	double Rainbow = 0.0;
+	double Hue = 0.0;
 };
 
 struct SUMOGAME_API FSumoCameraPose
@@ -86,6 +90,7 @@ private:
 		// How far someone who is out has slipped on past where the match left them.
 		double Slip = 0.0;
 		double Flash = 0.0;
+		double Rainbow = 0.0;
 		// How flat to stay for as long as the hit pause lasts.
 		double PressedFlat = 0.0;
 		FVector LastVelocity = FVector::ZeroVector;

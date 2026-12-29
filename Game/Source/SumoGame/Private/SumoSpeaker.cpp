@@ -62,6 +62,15 @@ void ASumoSpeaker::OnEvent(const sumo::SimEvent& Event, const sumo::ShowTuning& 
 		Play(Event.other, {});
 		PlayNext(SumoSynth::Hit(Strength, Volume, Pitch, Number(Tuning.boing)));
 		break;
+	case EType::kSuperEarned:
+		PlayNext(SumoSynth::Charge(0.5, Volume, 1.6 * Pitch));
+		break;
+	case EType::kSuperLaunched:
+		PlayNext(SumoSynth::Launch(1.0, Volume, 0.6 * Pitch));
+		break;
+	case EType::kSuperHit:
+		PlayNext(SumoSynth::Chirp(Volume, 0.6 * Pitch));
+		break;
 	case EType::kEdgeWarning:
 		PlayNext(SumoSynth::Hit(0.4, 0.7 * Volume, 0.5 * Pitch, 0.0));
 		break;
