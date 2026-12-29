@@ -1,6 +1,7 @@
 #include "SumoScreen.h"
 
 #include "SumoControls.h"
+#include "SumoShow.h"
 #include "SumoWardrobe.h"
 #include "SumoWrestler.h"
 
@@ -10,6 +11,38 @@ constexpr uint32 GoTicks = 45;
 constexpr uint32 HintTicks = 4 * sumo::kTicksPerSecond;
 const TCHAR* const HowToPlay =
 	TEXT("Belly: hold to charge, let go to launch\nBlock: tap as they hit you, or with a direction to dodge");
+
+// More than this many of anything don't fit in a row.
+constexpr uint32 MostInRow = 5;
+// In centimeters, for someone of the usual size: a bit over the top of the head.
+constexpr double TagHeight = 285.0;
+constexpr double OverHead = 40.0;
+
+FSumoScreen::FBursts BurstsOf(const sumo::Wrestler& Wrestler, const sumo::SimTuning& Rules)
+{
+	FSumoScreen::FBursts Bursts;
+	const uint32 Needed = sumo::PerfectsNeeded(Rules);
+	Bursts.bMega = Wrestler.mega > 0;
+	if (Needed == 0 && !Bursts.bMega)
+	{
+		return Bursts;
+	}
+	const uint32 Shown = FMath::Clamp(Needed, 1u, MostInRow);
+	// One after the other, while a mega belly runs out.
+	const float Left = static_cast<float>(Shown) * static_cast<float>(Wrestler.mega) / static_cast<float>(sumo::MegaTicks(Rules));
+	if (!Bursts.bMega && Needed > MostInRow)
+	{
+		Bursts.Full.Add(Wrestler.perfects > 0 ? 1.0f : 0.0f);
+		Bursts.Count = FString::Printf(TEXT("%u/%u"), Wrestler.perfects, Needed);
+		return Bursts;
+	}
+	for (uint32 Index = 0; Index < Shown; ++Index)
+	{
+		const float Before = static_cast<float>(Index);
+		Bursts.Full.Add(Bursts.bMega ? FMath::Clamp(Left - Before, 0.0f, 1.0f) : Index < Wrestler.perfects ? 1.0f : 0.0f);
+	}
+	return Bursts;
+}
 
 uint32 ToSeconds(uint32 Ticks)
 {
@@ -106,7 +139,7 @@ void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 	}
 	if (Here == 0)
 	{
-		Screen.Title = TEXT("SUPER BELLY BROS");
+		Screen.Title = TEXT("SUPER BELLY\nBROS");
 		Screen.Subtitle = TEXT("Bump them out of the ring. Two to four players, one couch");
 	}
 	else if (Session.StartsIn() > 0)
@@ -129,7 +162,7 @@ void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 		: FString::Printf(TEXT("Join: %sor the bottom button on a controller"), *Buttons);
 	if (Here > 0)
 	{
-		Screen.Hint += TEXT(".   Change your wrestler: Esc, Backspace or Menu");
+		Screen.Hint += TEXT("\nChange your wrestler: Esc, Backspace or Menu");
 	}
 }
 
@@ -137,35 +170,28 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	const sumo::SimTuning& Rules)
 {
 	const sumo::Seats& Seats = Session.GetSeats();
-	const uint32 Goal = sumo::WinsNeeded(State.players, Rules);
+	const uint32 Goal = sumo::WinsNeeded(Rules);
 	int32 Standing = INDEX_NONE;
 	uint32 Rounds = 0;
 	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 	{
 		Screen.Chips[Player].bShow = true;
-		Screen.Chips[Player].Score = FString::FromInt(static_cast<int32>(State.wrestlers[Player].wins));
+		Screen.Chips[Player].Wins = static_cast<int32>(State.wrestlers[Player].wins);
+		Screen.Chips[Player].Goal = Goal <= MostInRow ? static_cast<int32>(Goal) : 0;
+		Screen.Chips[Player].Score = Goal > MostInRow ? FString::Printf(TEXT("%u/%u"), State.wrestlers[Player].wins, Goal)
+			: FString::FromInt(static_cast<int32>(State.wrestlers[Player].wins));
+		Screen.Chips[Player].Bursts = BurstsOf(State.wrestlers[Player], Rules);
 		Rounds += State.wrestlers[Player].wins;
 		Standing = State.wrestlers[Player].out == 0 ? Player : Standing;
 	}
-	const uint32 Needed = sumo::PerfectsNeeded(Rules);
 	const uint32 Whole = sumo::MegaTicks(Rules);
-	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
-	{
-		const sumo::Wrestler& Wrestler = State.wrestlers[Player];
-		if (Wrestler.mega > 0)
-		{
-			Screen.Chips[Player].Below = FString::Printf(TEXT("Mega belly! %u"), ToSeconds(Wrestler.mega));
-		}
-		else if (Needed > 0)
-		{
-			Screen.Chips[Player].Below = FString::Printf(TEXT("Perfect: %u of %u"), Wrestler.perfects, Needed);
-		}
-	}
 	const bool bFirstRound = Goal > 0 && Rounds == 0;
 	if (bFirstRound && State.reset == 0 && State.clock < HintTicks)
 	{
 		for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 		{
+			// Later there are bursts here.
+			Screen.Chips[Player].Bursts = FSumoScreen::FBursts();
 			Screen.Chips[Player].Below = BothButtons(Seats.DeviceOf(Player));
 		}
 		Screen.BelowBanner = HowToPlay;
@@ -202,6 +228,7 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 				: TEXT("Someone new? Press your belly button to join.  Esc or Menu to stop");
 			for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 			{
+				Screen.Chips[Player].Bursts = FSumoScreen::FBursts();
 				const bool bReady = (State.ready >> Player & 1u) != 0;
 				Screen.Chips[Player].Below = bReady ? FString(TEXT("Ready!")) : FSumoScreen::ButtonName(Seats.DeviceOf(Player));
 			}
@@ -223,7 +250,7 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	}
 	else if (Unleashed != INDEX_NONE)
 	{
-		Screen.Banner = FString::Printf(TEXT("P%d has a mega belly!"), Unleashed + 1);
+		Screen.Banner = FString::Printf(TEXT("P%d: Mega belly!"), Unleashed + 1);
 		Screen.BannerColor = FSumoScreen::TextColor(Unleashed);
 	}
 	else if (Ring.warns && Ring.radius == sumo::RingRadius(State.players, Rules))
@@ -234,9 +261,9 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	}
 	else if (Ring.drop_in > 0)
 	{
-		// Not just a number, or it could be someone's score.
 		const uint32 Left = ToSeconds(Ring.drop_in);
-		Screen.Clock = FString::Printf(TEXT("%u:%02u"), Left / 60, Left % 60);
+		Screen.Clock = FString::Printf(TEXT("%u"), Left);
+		Screen.bClockHot = Left <= 3;
 	}
 }
 }
@@ -291,14 +318,46 @@ bool FSumoScreen::IsOnTheLeft(int32 Player) const
 	return Player < (PlayersShown() + 1) / 2;
 }
 
-FString FSumoScreen::OverTheHead(int32 Player, const sumo::Wrestler& Wrestler)
+int32 FSumoScreen::FBursts::Earned() const
 {
-	if (Wrestler.counter > 0)
+	int32 Earned = 0;
+	for (const float Share : Full)
 	{
-		// For as long as it gives them a full charge at once.
-		return TEXT("Perfect!");
+		Earned += Share > 0.0f ? 1 : 0;
 	}
-	return FString::Printf(TEXT("P%d%s"), Player + 1, Wrestler.mega > 0 ? TEXT(" !!!") : TEXT(""));
+	return Earned;
+}
+
+void FSumoScreen::AddTag(int32 Player, const sumo::SimState& State, const sumo::SimTuning& Rules, const FVector& Feet,
+	const FSumoCameraPose& Camera, double Aspect)
+{
+	const sumo::Wrestler& Wrestler = State.wrestlers[Player];
+	const double Size = static_cast<double>(sumo::MegaSize(Wrestler, Rules).Raw()) / sumo::Fixed::kOneRaw;
+	FTag& Tag = Tags[Player];
+	// Nobody needs a name on their way down.
+	Tag.bShow = Feet.Z > -100.0 &&
+		Project(Feet + FVector(0.0, 0.0, TagHeight * Size + OverHead), Camera, Aspect, Tag.Spot);
+	Tag.Name = FString::Printf(TEXT("P%d"), Player + 1);
+	Tag.Color = TextColor(Player);
+	if (Wrestler.counter > 0 && Wrestler.out == 0)
+	{
+		// For as long as a perfect one gives them a full charge at once.
+		Tag.Bursts = BurstsOf(Wrestler, Rules);
+	}
+}
+
+bool FSumoScreen::Project(const FVector& Point, const FSumoCameraPose& Camera, double Aspect, FVector2f& Spot)
+{
+	const FVector Seen = Camera.Rotation.Quaternion().Inverse().RotateVector(Point - Camera.Location);
+	if (Seen.X < 1.0)
+	{
+		return false;
+	}
+	// The field of view goes from side to side of the picture. The screen is as wide as that, or as high.
+	const double Side = FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView));
+	const double Unit = FMath::Max(960.0, 540.0 * Aspect) / Side;
+	Spot = FVector2f(static_cast<float>(960.0 + Unit * Seen.Y / Seen.X), static_cast<float>(540.0 - Unit * Seen.Z / Seen.X));
+	return true;
 }
 
 FString FSumoScreen::ButtonName(int32 Device)

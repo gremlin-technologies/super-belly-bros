@@ -4,7 +4,7 @@ This is a snapshot of the owner's design doc, taken December 28, 2026. The doc i
 the live version. Where this file and `decisions.md` differ, `decisions.md` wins.
 In here, "you" is the owner.
 
-Round wrestlers charge up, launch belly first and try to bounce each other out of the ring, best of three, two to four players on one screen. Online play comes later, and the code is built so it can. The plan puts the bounce in a small, plain C++ core that Claude can test in seconds, and lets Unreal draw it.
+Round wrestlers charge up, launch belly first and try to bounce each other out of the ring, first to three rounds, two to four players on one screen. Online play comes later, and the code is built so it can. The plan puts the bounce in a small, plain C++ core that Claude can test in seconds, and lets Unreal draw it.
 
 Choices still open are listed in [decisions.md](decisions.md).
 
@@ -26,14 +26,14 @@ The risk is built in. A full charge that misses carries you toward the edge, and
 
 ### Match rules
 
-- **Best of three:** with two players, the first to win two rounds. With three or four, the last one standing wins the round, and the first to win three rounds wins the match.
+- **First to three:** the last one standing wins the round, and the first to win three rounds wins the match, however many play.
 - **Ring-out:** you're out of the round when the middle of your body crosses the rope.
 - **Teeter:** at low speed on the rope you windmill your arms for a moment and can still save yourself. A hard hit skips it.
 - **Both out:** whoever crossed last wins. If it's the same instant, replay the round.
 
 ### Mega belly
 
-- **Earning it:** three perfect blocks, dodges or bumps, in any mix. The count stays from round to round and starts over with a new match. Plain hits don't count.
+- **Earning it:** three perfect blocks, dodges or bumps, in any mix. Each one fills in a little burst under your score. The count stays from round to round and starts over with a new match. Plain hits don't count.
 - **Seeing it coming:** the whole wrestler grows by 30% in a quarter of a second and gets a much bigger belly, with a silly face, so everyone knows. They reach that much further too.
 - **Using it:** the 6 seconds start with your first launch, and every launch until then goes 2.5 times as hard. A new round ends it, but one you haven't used yet stays.
 - **Living with it:** a sidestep dodges it, and a perfect block or bump sends all of it back.
@@ -229,7 +229,7 @@ Each milestone ends with something you play, and the next one's tickets wait unt
 | --- | --- | --- | --- |
 | **0. It runs** (passed December 28) | A Linux build with two capsules on a disc, moving in step on two copies | Does it start on your machine? Is getting a build easy? | Build setup, engine version |
 | **1. First bounce** (passed December 28) | Two gray capsules on one screen, with charge, launch, hit pause, squash and one thud sound, and sliders for the feel | Do you laugh? Do you want another go? | Every bounce value, the one-button idea |
-| **2. Couch match** (played December 28, one more round on the feel) | A full match for two to four on one couch: title screen, joining with controllers, best of three, round clock, shrinking ring, blocks and sidesteps, and a mega belly to earn | Round length, the shrinking ring, blocking and dodging, the mega belly, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
+| **2. Couch match** (played December 28, one more round on the feel) | A full match for two to four on one couch: title screen, joining with controllers, first to three rounds, round clock, shrinking ring, blocks and sidesteps, and a mega belly to earn | Round length, the shrinking ring, blocking and dodging, the mega belly, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
 | **3. The look** | One finished wrestler, a ring, camera work and real sound | Style, telling the players apart, and whether big hits read clearly | Art direction, belly motion, camera |
 | **4. Reasons to replay** | Four different wrestlers and more to do on one couch, with power-ups if mega belly isn't enough | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
 | **5. Online** | The finished match against a friend in another house, joined by room code | Where lag stops feeling fair, and whether drops make sense | Input delay, how corrections are hidden, whether rollback stays |

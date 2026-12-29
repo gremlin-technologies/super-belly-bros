@@ -56,6 +56,42 @@ owner can still change it.
   the body lets them. Close to the belly the hands lie flat on it.
 - **The arms of a model start away from the belly,** or the two would melt together.
 - **`Sumo.Arms` measures it** on the real models, and a build stops at 1.5 cm.
+## 2026-12-29: Inked screens (SUMO-87)
+
+### Settled
+
+- **Little bursts instead of "Perfect: 0 of 3".** They are the drawing behind WHAM, without words.
+- **The rest of the screen is as artful as that,** in the same ink and marker.
+
+### Defaults
+
+- **Three empty bursts under each score fill in as they are earned,** and the newest one jumps. For a
+  moment after a perfect one they show over the wrestler's head too. During a mega belly they turn pink and run
+  out one after the other, so there is no number for it.
+- **The score is a row of golden bellies,** one for each round it takes to win.
+- **The letters are a font of our own,** with the strokes of the hit words. Capitals and small letters are both
+  capitals, a little different from each other, so it looks written by hand.
+- **On the arena letters are cut out of paper,** with an ink edge and a paper edge, so they read on any
+  arena. Lists, hints and the menu are plain ink on paper cards.
+- **The clock is an alarm clock** that turns red for the last three seconds.
+- **`Art/screen/draw_screen.py` draws all of it,** and its files are in the repo. The build doesn't run it.
+  They are small, so they go straight into Git and not through LFS.
+- **They are loose files in a packaged game,** in `Sumo/Content/Screen`, like the tuning. Whoever swaps a
+  picture there sees it after a restart.
+
+## 2026-12-29: First to three (SUMO-86)
+
+### Settled
+
+- **A match of two is longer than best of three.** The owner asked for "best out of 3 instead of 2".
+
+### Defaults
+
+- **That reads as first to three round wins,** because a match was best of three already. Three and four
+  play to three as before, so one value, `wins_needed`, is for everyone.
+- **A match of two takes 39 seconds between equal bots,** 4.1 rounds, and was 24. With three it is 73 and with
+  four 110, as before.
+- **The first one who gets a mega belly wins 72% of the matches of two,** and it was 81% with first to two.
 
 ## 2026-12-29: Damage (SUMO-85)
 

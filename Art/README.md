@@ -1,13 +1,14 @@
 # Art
 
 Blender scripts. They are the source: change a number, and the next build has the new model.
-The exports go to `Art/out` and are never committed.
+The exports go to `Art/out` and are never committed. What `screen/` draws is, because no build makes it.
 
 | Where | What's in it |
 | --- | --- |
 | `make_models.py` | Builds and exports every model, and stops when one is inside out |
 | `wrestler/` | Heads, bodies and shoes. `model.py` has what they share: the joints and the belly |
 | `words/` | The words that pop up on a hit |
+| `screen/` | The letters, bursts and clock on the screen. It draws pictures, not models, and its files are in `Game/Content/Screen` |
 | `shared/` | What the model scripts have in common |
 | `import/` | Runs inside Unreal in every build and turns the exports into the game's own files |
 
@@ -27,6 +28,14 @@ python3 Art/make_models.py
   gets in `import/import_models.py`.
 - A new word needs a line in `WORDS` in `words/words.py`, and one in `SumoWords`. A new letter goes in
   `LETTERS`.
+
+## Rules for the screen
+
+- `screen/draw_screen.py` draws every picture and the font. Run it after a change and commit what it
+  writes. With `--check` it only says whether the files are up to date.
+- A new letter goes in `LETTERS` in `screen/letters.py`, or in `words/words.py` when a hit word needs it
+  too.
+- A new picture needs a name in `FSumoInk`.
 
 ## Rules for a wrestler
 

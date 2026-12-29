@@ -4,7 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "SumoHUD.generated.h"
 
-// Puts a name over each head, and says when something is wrong. The score and the menus are in
+// Says when something is wrong, and which preset is on. Everything a player looks at is in
 // SSumoScreens.
 UCLASS()
 class SUMOGAME_API ASumoHUD : public AHUD
@@ -13,7 +13,4 @@ class SUMOGAME_API ASumoHUD : public AHUD
 
 public:
 	virtual void DrawHUD() override;
-
-private:
-	void DrawCentered(const FString& Text, float Top, float Middle, const FLinearColor& Color = FLinearColor::White);
 };

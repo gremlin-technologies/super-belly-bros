@@ -304,8 +304,7 @@ sumo::SimTuning ASumoGameMode::GetRules() const
 	if (Session.GetStage() == sumo::Session::Stage::kJoin)
 	{
 		// Bumping around until the match starts. There's nothing to win and no hurry.
-		Rules.wins_for_two = sumo::Fixed();
-		Rules.wins_for_more = sumo::Fixed();
+		Rules.wins_needed = sumo::Fixed();
 		Rules.countdown_time = sumo::Fixed();
 		Rules.countdown_first = sumo::Fixed();
 		Rules.shrink_after = sumo::Fixed();
@@ -513,7 +512,12 @@ void ASumoGameMode::ShowMatch(double Seconds)
 	if (Screens)
 	{
 		// A linked match has no seats, so its screen only shows the score and the rounds.
-		Screens->Show(FSumoScreen::Describe(Session, GetMatchState(), Rules, &Wardrobe));
+		FSumoScreen Screen = FSumoScreen::Describe(Session, GetMatchState(), Rules, &Wardrobe);
+		for (int32 Player = 0; Player < Players && !Session.IsDressing(); ++Player)
+		{
+			Screen.AddTag(Player, GetMatchState(), Rules, GetFeet(Player), Camera, Aspect);
+		}
+		Screens->Show(Screen);
 	}
 	Arena->ShowCamera(Camera);
 	Words->Update(Seconds, Camera);

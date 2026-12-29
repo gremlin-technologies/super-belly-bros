@@ -1,7 +1,7 @@
 # Super Belly Bros (working title)
 
 An arcade sumo game: two round wrestlers bounce each other out of the ring with their
-bellies. Best of three on one screen, with online play to come.
+bellies. First to three rounds on one screen, with online play to come.
 
 It's early. The [spec](docs/spec.md) says what it will be, the
 [milestones](https://github.com/gremlin-technologies/super-belly-bros/milestones) say

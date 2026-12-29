@@ -1,7 +1,7 @@
 # Super Belly Bros (working title)
 
 An arcade sumo game. Two round wrestlers charge up and bounce each other out of the
-ring, belly first, best of three, two players on one screen. Online comes later.
+ring, belly first, first to three rounds, two to four players on one screen. Online comes later.
 
 ## Where context lives
 
