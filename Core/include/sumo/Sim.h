@@ -105,6 +105,11 @@ struct SimTuning {
     // past whoever is in one. With 0 seconds there is no step.
     Fixed step_time = Fixed::FromRatio(20, 100);
     Fixed step_speed = Fixed::FromInt(8);
+    // Meters around whoever steps in which a launch counts as gone past.
+    Fixed step_reach = Fixed::FromRatio(3, 10);
+    // A step at someone close enough to launch at them is a block instead, because people walk
+    // that way when it happens. 1 is dead on, 0.7 within 45 degrees, and over 1 never.
+    Fixed block_aim = Fixed::FromRatio(7, 10);
     // A tap at most this many seconds before the launch lands is perfect.
     Fixed perfect_time = Fixed::FromRatio(13, 100);
     // Seconds without control after a block or a step that no launch came for.
@@ -199,6 +204,8 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("block_time", tuning.block_time);
     visit("step_time", tuning.step_time);
     visit("step_speed", tuning.step_speed);
+    visit("step_reach", tuning.step_reach);
+    visit("block_aim", tuning.block_aim);
     visit("perfect_time", tuning.perfect_time);
     visit("open_time", tuning.open_time);
     visit("block_keep", tuning.block_keep);
@@ -246,6 +253,9 @@ struct Wrestler {
     std::uint32_t counter = 0;
     // 1 from a perfect dodge until the launcher has control again.
     std::uint32_t stumble = 0;
+    // One bit for each player their launch has gone past, the lowest for the first. It can't hit
+    // them any more, and neither can the skid after it.
+    std::uint32_t passed = 0;
     // Whether the guard button was down in the last tick, because only a new press counts.
     std::uint32_t guard_held = 0;
     // Ticks left without control, after a miss, a hit or a guard that met nothing.
@@ -278,7 +288,7 @@ struct Wrestler {
     static constexpr std::uint32_t kStep = 1;
     // A step out of the way of a launch.
     static constexpr std::uint32_t kStepAway = 2;
-    // A step that a launch has gone past.
+    // A step in which a launch has gone past.
     static constexpr std::uint32_t kStepPast = 3;
 
     constexpr bool Blocks() const { return guard > 0 && step == kBlock; }
@@ -328,6 +338,7 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.step);
         visit(wrestler.counter);
         visit(wrestler.stumble);
+        visit(wrestler.passed);
         visit(wrestler.guard_held);
         visit(wrestler.recover);
         visit(wrestler.wobble);

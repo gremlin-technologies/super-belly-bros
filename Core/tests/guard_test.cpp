@@ -147,6 +147,102 @@ TEST(Guard, ALaunchGoesPastAStep) {
     CHECK(rest.wrestlers[0].position.x > rest.wrestlers[1].position.x);
 }
 
+// The step can be over while the launcher is still on top of them.
+TEST(Guard, ALaunchThatWentPastCantHitThemAnyMore) {
+    Random random(5);
+    int dodges = 0;
+    int on_top = 0;
+    for (int i = 0; i < 3000; ++i) {
+        SimState state;
+        state.wrestlers[0].position.x = -(kReach + Fixed::FromRatio(static_cast<int>(random.Below(240)), 100));
+        state.wrestlers[0].position.y = Fixed::FromRatio(static_cast<int>(random.Below(100)) - 50, 100);
+        state.wrestlers[0].charge = 2 + random.Below(40);
+        const int waits = static_cast<int>(random.Below(20));
+        const int x = static_cast<int>(random.Below(255)) - 127;
+        const int y = static_cast<int>(random.Below(255)) - 127;
+        SimTuning tuning = OpenGround();
+        // Every direction is a step.
+        tuning.block_aim = Fixed::FromInt(2);
+        std::vector<SimEvent> seen;
+        bool dodged = false;
+        for (int tick = 0; tick < 110; ++tick) {
+            SimInputs inputs = {Stick(tick == 0 ? 127 : 0, 0), Stick(0, 0)};
+            if (tick == waits) {
+                inputs[1] = Guard(x, y);
+            }
+            seen.clear();
+            state = Run(state, inputs, 1, tuning, &seen);
+            dodged = dodged || Count(seen, Type::kDodged) + Count(seen, Type::kPerfectDodge) > 0;
+            if (dodged) {
+                CHECK_EQ(Count(seen, Type::kBellyHit), 0);
+                on_top += state.wrestlers[1].guard == 0 && state.wrestlers[0].launch > 0 &&
+                                  Length(state.wrestlers[0].position - state.wrestlers[1].position) < kReach
+                              ? 1
+                              : 0;
+            }
+        }
+        dodges += dodged ? 1 : 0;
+        CHECK_EQ(state.wrestlers[0].passed, 0U);
+    }
+    CHECK(dodges > 500);
+    CHECK(on_top > 50);
+}
+
+TEST(Guard, WhoeverDodgedCanHitTheLauncherRightAway) {
+    SimState state;
+    state.wrestlers[0].position.x = -kReach;
+    state.wrestlers[0].velocity.x = kFull;
+    state.wrestlers[0].launch = 9;
+    state.wrestlers[0].passed = 2;
+    state.wrestlers[1].velocity.x = -kFull;
+    state.wrestlers[1].launch = 1;
+    std::vector<SimEvent> seen;
+    const SimState after = Run(state, {}, 1, OpenGround(), &seen);
+    CHECK_EQ(Count(seen, Type::kBellyHit), 1);
+    CHECK_EQ(Count(seen, Type::kPerfectBump), 0);
+    // As hard as into someone who only stands there.
+    state.wrestlers[0].velocity = {};
+    state.wrestlers[0].launch = state.wrestlers[0].passed = 0;
+    const SimState standing = Run(state, {}, 1, OpenGround());
+    CHECK(Abs(after.wrestlers[0].velocity.x - standing.wrestlers[0].velocity.x) < kSmall);
+    CHECK(Abs(after.wrestlers[1].velocity.x - standing.wrestlers[1].velocity.x) < kSmall);
+}
+
+TEST(Guard, OneStepDodgesTwoLaunches) {
+    SimState state = StartState(3);
+    state.wrestlers[1].position = {};
+    state.wrestlers[1].guard = 1;
+    state.wrestlers[1].step = Wrestler::kStepAway;
+    for (const std::size_t i : {std::size_t{0}, std::size_t{2}}) {
+        const Fixed side = Fixed::FromInt(i == 0 ? -1 : 1);
+        state.wrestlers[i].position = {side * kReach, {}};
+        state.wrestlers[i].velocity = {-side * kFull, {}};
+        state.wrestlers[i].launch = 5;
+    }
+    std::vector<SimEvent> seen;
+    state = Run(state, {}, 1, OpenGround(), &seen);
+    CHECK_EQ(Count(seen, Type::kPerfectDodge), 2);
+    CHECK_EQ(state.wrestlers[0].passed, 2U);
+    CHECK_EQ(state.wrestlers[2].passed, 2U);
+}
+
+TEST(Guard, AStepRightAtSomeoneNearIsABlock) {
+    const auto blocks = [](int x, int y, Fixed apart, bool out = false) {
+        SimState state;
+        state.wrestlers[1].position.x = apart;
+        state.wrestlers[1].out = out ? 1 : 0;
+        return Run(state, {Guard(x, y)}, 1, OpenGround()).wrestlers[0].Blocks();
+    };
+    const Fixed near = Fixed::FromInt(3);
+    CHECK(blocks(127, 0, near));
+    CHECK(blocks(127, 100, near));
+    CHECK(!blocks(100, 127, near));
+    CHECK(!blocks(0, 127, near));
+    CHECK(!blocks(-127, 0, near));
+    CHECK(!blocks(127, 0, Fixed::FromInt(5)));
+    CHECK(!blocks(127, 0, near, true));
+}
+
 TEST(Guard, AfterAPerfectDodgeTheLauncherStumblesOn) {
     const auto run = [](bool perfect) {
         SimState state = Coming(3);

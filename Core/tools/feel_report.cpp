@@ -3,6 +3,7 @@
 //
 //   sumo_feel_report <Tuning folder> [rounds] [seed] [players]
 //   sumo_feel_report <Tuning folder> <matches> <seed> <players> matches
+//   sumo_feel_report <Tuning folder> <rounds> <seed> 2 styles
 //
 // Fails when a round lasts over a minute, or when a seat wins 5 percentage points more or less than its fair share of the rounds
 // between equal bots.
@@ -235,6 +236,48 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
     Row("Landed ones that send someone out", Share(ended * 100, landed) + "%");
 }
 
+// How styles of playing do against someone who only attacks, and against someone who does a bit
+// of everything.
+void ReportStyles(const SimTuning& tuning, int rounds, std::uint64_t seed) {
+    struct Style {
+        const char* name;
+        bots::Skill skill;
+    };
+    const bots::Skill usual = bots::kSkills[1];
+    const auto with = [&usual](std::uint32_t guard, std::uint32_t reads, std::uint32_t attack) {
+        bots::Skill skill = usual;
+        skill.guard = guard;
+        skill.reads = reads;
+        skill.attack = attack;
+        return skill;
+    };
+    const bots::Skill attacks = with(0, 0, 100);
+    const Style styles[] = {
+        {"Attacks, and blocks 10% of the time on a guess", with(10, 0, 100)},
+        {"The same, and feels 1 launch in 4 coming", with(10, 25, 100)},
+        {"The same with 1 in 2", with(10, 50, 100)},
+        {"The same with 3 in 4", with(10, 75, 100)},
+        {"Attacks, and blocks 60% of the time on a guess", with(60, 0, 100)},
+        {"Never attacks first, blocks 60% on a guess", with(60, 0, 0)},
+        {"The same, and feels 3 launches in 4 coming", with(60, 75, 0)},
+        {"The same, but only 10% on a guess", with(10, 75, 0)},
+    };
+    // Everyone plays half of the rounds from each side.
+    const auto share = [&](const bots::Skill& one, const bots::Skill& other) {
+        const Totals left = Play(tuning, {one, other}, rounds / 2, seed);
+        const Totals right = Play(tuning, {other, one}, rounds / 2, seed);
+        const int won = left.wins[0] + right.wins[1];
+        return Share(won * 100, won + left.wins[1] + right.wins[0]) + "%";
+    };
+    std::printf("| Rounds won, out of %d | Against only attacking | Against a bit of everything |\n", rounds / 2 * 2);
+    std::printf("| --- | --- | --- |\n");
+    std::printf("| Only attacks | | %s |\n", share(attacks, usual).c_str());
+    for (const Style& style : styles) {
+        std::printf("| %s | %s | %s |\n", style.name, share(style.skill, attacks).c_str(),
+                    share(style.skill, usual).c_str());
+    }
+}
+
 }  // namespace
 
 int main(int count, char** words) {
@@ -260,6 +303,11 @@ int main(int count, char** words) {
 
     if (count > 5 && std::string(words[5]) == "matches") {
         ReportMatches(tuning, players, rounds, seed);
+        return 0;
+    }
+
+    if (count > 5 && std::string(words[5]) == "styles") {
+        ReportStyles(tuning, rounds, seed);
         return 0;
     }
 

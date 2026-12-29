@@ -143,13 +143,16 @@ void Balance(Wrestler& wrestler, std::size_t player, const SimInput& input, cons
     wrestler.teeter -= 1;
 }
 
+// Whether this launch, or the skid after it, has already gone past that player.
+bool HasPassed(const Wrestler& wrestler, std::size_t player) { return (wrestler.passed >> player & 1U) != 0; }
+
 // Whether a launch would hit this wrestler if they stood still.
 bool IsInTheWay(const SimState& state, std::size_t player, const SimTuning& tuning) {
     const Fixed reach = tuning.belly_radius * Fixed::FromInt(2);
     const std::uint32_t lasts = ToTicks(tuning.launch_time);
     for (std::size_t i = 0; i < state.players; ++i) {
         const Wrestler& other = state.wrestlers[i];
-        if (i == player || other.launch == 0 || other.launch > lasts || other.out != 0) {
+        if (i == player || other.launch == 0 || other.launch > lasts || other.out != 0 || HasPassed(other, player)) {
             continue;
         }
         const Vec2 to_me = state.wrestlers[player].position - other.position;
@@ -158,6 +161,19 @@ bool IsInTheWay(const SimState& state, std::size_t player, const SimTuning& tuni
         const Fixed flies = Length(other.velocity) / kTicksPerSecondFixed *
                             Fixed::FromInt(static_cast<std::int32_t>(lasts - other.launch + 1));
         if (ahead > Fixed() && ahead < reach + flies && Abs(Dot({-way.y, way.x}, to_me)) < reach) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether the stick points at someone who is close enough to launch at them.
+bool FacesSomeone(const SimState& state, std::size_t player, Vec2 stick, const SimTuning& tuning) {
+    const Fixed near = tuning.belly_radius * Fixed::FromInt(2) + tuning.launch_full * tuning.launch_time;
+    for (std::size_t i = 0; i < state.players; ++i) {
+        const Vec2 to_other = state.wrestlers[i].position - state.wrestlers[player].position;
+        if (i != player && state.wrestlers[i].out == 0 && Length(to_other) < near &&
+            Dot(Normalized(stick), Normalized(to_other)) >= tuning.block_aim) {
             return true;
         }
     }
@@ -221,10 +237,11 @@ void Act(SimState& state, const SimState& before, std::size_t player, const SimI
         return;
     }
     wrestler.stumble = 0;
+    wrestler.passed = 0;
 
     const Vec2 stick = StickDirection(input);
     if (taps_guard) {
-        const bool steps = Length(stick) >= Fixed::FromRatio(1, 4);
+        const bool steps = Length(stick) >= Fixed::FromRatio(1, 4) && !FacesSomeone(before, player, stick, tuning);
         if (ToTicks(steps ? tuning.step_time : tuning.block_time) > 0) {
             wrestler.charge = 0;
             wrestler.guard = 1;
@@ -290,10 +307,12 @@ struct Pushes {
     bool hit = false;
     // How many perfect blocks, dodges and bumps.
     std::uint32_t perfects = 0;
-    // A launch went past them, and whether theirs went past someone at the last moment.
+    // A launch went past them.
     bool past = false;
     // They blocked or dodged at the last moment, so a full charge is one press away.
     bool counter = false;
+    // Their launch went past these, one bit for each, and past one of them at the last moment.
+    std::uint32_t passed = 0;
     bool stumble = false;
     // Who hit them hardest, and how hard.
     std::size_t by = 0;
@@ -314,18 +333,34 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
         }
     }
     const Fixed overlap = tuning.belly_radius * Fixed::FromInt(2) - Length(both[1].position - both[0].position);
-    if (overlap <= Fixed()) {
+    const bool steps = both[0].Steps() || both[1].Steps();
+    if (overlap + (steps ? tuning.step_reach : Fixed()) <= Fixed()) {
         return;
     }
     const Vec2 line = HitLine(both[0], both[1]);
     // The way to the other one, for each.
     const std::array<Vec2, 2> ahead = {line, -line};
+    // After a dodge only a new launch is a hit.
+    bool only_push = false;
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (!HasPassed(both[i], who[1 - i])) {
+            continue;
+        }
+        if (both[i].launch > 0 && both[1 - i].launch == 0) {
+            // They go on through each other.
+            return;
+        }
+        only_push = only_push || both[1 - i].launch == 0;
+        // All that is left of the dodged one is someone in the way.
+        both[i].velocity -= ahead[i] * Max(Dot(both[i].velocity, ahead[i]), Fixed());
+        both[i].launch = 0;
+        both[i].super = 0;
+    }
     const std::uint32_t perfect = ToTicks(tuning.perfect_time);
-    if (both[0].Steps() || both[1].Steps()) {
+    if (steps) {
         for (std::size_t i = 0; i < 2; ++i) {
             const Wrestler& other = both[1 - i];
-            if (!both[i].Steps() || both[i].step == Wrestler::kStepPast || other.launch == 0 ||
-                Dot(other.velocity, ahead[1 - i]) <= Fixed()) {
+            if (!both[i].Steps() || other.launch == 0 || Dot(other.velocity, ahead[1 - i]) <= Fixed()) {
                 continue;
             }
             const bool timed = both[i].guard <= perfect;
@@ -333,6 +368,7 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
             all[who[i]].counter = all[who[i]].counter || timed;
             all[who[i]].perfects += timed ? 1U : 0U;
             all[who[1 - i]].stumble = all[who[1 - i]].stumble || timed;
+            all[who[1 - i]].passed |= 1U << who[i];
             report(timed ? SimEvent::Type::kPerfectDodge : SimEvent::Type::kDodged, who[i], one, both[i].position,
                    ahead[i], who[1 - i]);
         }
@@ -347,7 +383,7 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
     if (closing <= Fixed()) {
         return;
     }
-    if (closing < tuning.hit_speed) {
+    if (closing < tuning.hit_speed || only_push) {
         // Belly to belly, they go on together at the speed between theirs.
         for (std::size_t i = 0; i < 2; ++i) {
             all[who[i]].push -= ahead[i] * (closing / Fixed::FromInt(2));
@@ -466,6 +502,7 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
         if (mine.past) {
             wrestler.step = Wrestler::kStepPast;
         }
+        wrestler.passed |= mine.passed;
         if (mine.stumble) {
             wrestler.stumble = 1;
         }
@@ -495,6 +532,7 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
         wrestler.guard = 0;
         wrestler.step = 0;
         wrestler.stumble = 0;
+        wrestler.passed = 0;
         wrestler.recover = std::max(frozen[i] ? wrestler.recover : 0U, mine.recover);
         wrestler.wobble = Min(wrestler.wobble + mine.wobble, tuning.wobble_most);
         wrestler.pause = std::max(wrestler.pause, mine.pause);
@@ -561,6 +599,7 @@ bool WatchRope(SimState& state, std::size_t player, bool frozen, bool dropped, c
             wrestler.step = 0;
             wrestler.counter = 0;
             wrestler.stumble = 0;
+            wrestler.passed = 0;
             wrestler.recover = 0;
             report(SimEvent::Type::kTeeterStarted, player, share, wrestler.position, outward);
         }
