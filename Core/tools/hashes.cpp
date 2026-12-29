@@ -35,7 +35,11 @@ public:
             held_.buttons = random_.Below(2) == 0 ? SimInput::kBelly : std::uint8_t{0};
         }
         --ticks_left_;
-        return held_;
+        SimInput input = held_;
+        if (random_.Below(30) == 0) {
+            input.buttons |= SimInput::kGuard;
+        }
+        return input;
     }
 
 private:

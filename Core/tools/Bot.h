@@ -18,13 +18,21 @@ struct Skill {
     std::uint32_t timing_error;
     // Out of 100, how often it answers a launch at all.
     std::uint32_t alert;
+    // Out of 100, how often it blocks or steps on a guess when someone near could launch. Whoever
+    // plays better guesses less.
+    std::uint32_t guard = 15;
+    // Out of 100, how often it has a feeling for when a launch comes. People get that from the
+    // rhythm of the other one, because most launches are too fast to see and answer.
+    std::uint32_t reads = 35;
+    // Out of 100, how often it attacks someone who isn't open.
+    std::uint32_t attack = 100;
 };
 
 // Levels 1 to 3, worst first.
 constexpr Skill kSkills[] = {
-    {20, 8, 30},
+    {20, 8, 30, 20, 10},
     {15, 5, 60},
-    {11, 3, 85},
+    {11, 3, 85, 10, 50},
 };
 
 class Bot {
@@ -35,7 +43,7 @@ public:
     sumo::SimInput Press(const sumo::SimState& now, const sumo::SimTuning& tuning);
 
 private:
-    enum class Plan { kWait, kCharge, kDodge, kBump };
+    enum class Plan { kWait, kCharge, kDodge, kBump, kGuard };
 
     // The one it goes for: whoever still stands and is nearest, but sometimes someone else.
     void PickTarget(const sumo::SimState& seen);
@@ -56,6 +64,10 @@ private:
     std::int32_t side_ = 1;
     // Whether it has already made its mind up about the launch it sees.
     bool answered_ = false;
+    // The same for the charge it sees.
+    bool guessed_ = false;
+    // Whether the next tap is a step or a block.
+    bool steps_ = false;
 };
 
 }  // namespace bots

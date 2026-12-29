@@ -27,10 +27,28 @@ constexpr SimInputs ScriptedInputs(std::uint32_t tick) {
     return inputs;
 }
 
-constexpr std::uint64_t kStartHash = 7863936290725924938ULL;
-constexpr std::uint64_t kHundredIdleTicksHash = 16612835126223187402ULL;
+// The same with taps on the guard button too, each of them for a few ticks.
+constexpr SimInputs GuardedInputs(std::uint32_t tick) {
+    SimInputs inputs = ScriptedInputs(tick);
+    for (std::uint32_t player = 0; player < kMostPlayers; ++player) {
+        const std::uint32_t since = tick + player * 17;
+        if (since % 47 < 4) {
+            inputs[player].buttons |= SimInput::kGuard;
+            if (since / 47 % 2 == 0) {
+                inputs[player].move_x = inputs[player].move_y = 0;
+            }
+        }
+    }
+    return inputs;
+}
+
+constexpr std::uint64_t kStartHash = 14863154384740633034ULL;
+constexpr std::uint64_t kHundredIdleTicksHash = 3316303133594797898ULL;
 // After 600 ticks of ScriptedInputs, with two and with four players.
-constexpr std::uint64_t kScriptedMatchHash = 14741774525742914971ULL;
-constexpr std::uint64_t kScriptedMatchOfFourHash = 14401168119754714664ULL;
+constexpr std::uint64_t kScriptedMatchHash = 8024357863576811563ULL;
+constexpr std::uint64_t kScriptedMatchOfFourHash = 6201473880422729672ULL;
+
+// After 600 ticks of GuardedInputs, with four players.
+constexpr std::uint64_t kGuardedMatchHash = 15566161636876359259ULL;
 
 }  // namespace sumo

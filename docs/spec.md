@@ -219,19 +219,19 @@ Nothing until a game has earned $1 million over its life, then [5% of revenue](h
 
 ## Milestones
 
-Each milestone ends with something you play, and the next one's tickets wait until you've said what to change. Art doesn't start until the gray capsules are fun.
+Each milestone ends with something you play, and the next one's tickets wait until you've said what to change. Art runs alongside the gameplay, as you decided on December 28 after playing the couch match.
 
 | Milestone | You play or look at | You judge | What may change |
 | --- | --- | --- | --- |
 | **0. It runs** (passed December 28) | A Linux build with two capsules on a disc, moving in step on two copies | Does it start on your machine? Is getting a build easy? | Build setup, engine version |
 | **1. First bounce** (passed December 28) | Two gray capsules on one screen, with charge, launch, hit pause, squash and one thud sound, and sliders for the feel | Do you laugh? Do you want another go? | Every bounce value, the one-button idea |
-| **2. Couch match** | A full match for two to four on one couch: title screen, joining with controllers, best of three, round clock, shrinking ring, and combos that earn one ridiculous launch | Round length, the shrinking ring, combos, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
+| **2. Couch match** (played December 28, one more round on the feel) | A full match for two to four on one couch: title screen, joining with controllers, best of three, round clock, shrinking ring, and combos that earn one ridiculous launch | Round length, the shrinking ring, combos, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
 | **3. The look** | One finished wrestler, a ring, camera work and real sound | Style, telling the players apart, and whether big hits read clearly | Art direction, belly motion, camera |
 | **4. Reasons to replay** | Four different wrestlers and more to do on one couch, with power-ups if combos aren't enough | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
 | **5. Online** | The finished match against a friend in another house, joined by room code | Where lag stops feeling fair, and whether drops make sense | Input delay, how corrections are hidden, whether rollback stays |
 | **6. Ready for strangers** | A Steam test build with settings, controller prompts and crash reports, and a try of Steam Remote Play Together, where a friend joins your couch match from another house | Would you hand this to someone you don't know? | Launch scope, price, platforms |
 
-**The gate after 2:** if the capsules aren't fun by then, keep tuning or change the idea. Better models won't fix it.
+**The gate after 2:** passed on December 28. Gameplay only needs adjustments now, so the art goes ahead while they happen.
 
 ## How the tickets flow
 

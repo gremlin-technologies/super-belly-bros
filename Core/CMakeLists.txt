@@ -74,6 +74,7 @@ if(SUMO_TESTS)
     tests/combo_test.cpp
     tests/fixed_test.cpp
     tests/group_test.cpp
+    tests/guard_test.cpp
     tests/hit_test.cpp
     tests/input_packet_test.cpp
     tests/launch_test.cpp
@@ -93,7 +94,7 @@ if(SUMO_TESTS)
   target_compile_definitions(sumo_core_tests PRIVATE
     SUMO_TUNING_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Tuning")
 
-  foreach(suite Fixed Vec2 Random Sim Launch Hit Ring Group Combo Match Shrink Session Seats LocalMatch InputPacket LockstepMatch TuningFile)
+  foreach(suite Fixed Vec2 Random Sim Launch Hit Ring Group Guard Combo Match Shrink Session Seats LocalMatch InputPacket LockstepMatch TuningFile)
     add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
   endforeach()
 

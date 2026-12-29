@@ -4,6 +4,14 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: Art starts now
+
+### Settled
+
+- **The art no longer waits for the feel.** After playing the couch match the owner decided
+  that gameplay only needs adjustments, so both go on side by side. This replaces "no art
+  before the gray capsules are fun".
+
 ## 2026-12-28: A bigger ring for three and four (SUMO-66)
 
 ### Settled
