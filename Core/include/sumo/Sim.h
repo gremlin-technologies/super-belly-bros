@@ -167,10 +167,8 @@ struct SimTuning {
     Fixed countdown_time = Fixed();
     // Seconds more before the first round of a match.
     Fixed countdown_first = Fixed();
-    // Rounds that win the match for two players, and for three or four. With 0 the rounds
-    // just go on.
-    Fixed wins_for_two = Fixed();
-    Fixed wins_for_more = Fixed();
+    // Rounds that win the match, however many play. With 0 the rounds just go on.
+    Fixed wins_needed = Fixed();
 };
 
 // Shows every tuning value with its name in the files. A new value goes in here and in
@@ -237,8 +235,7 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("shrink_least", tuning.shrink_least);
     visit("countdown_time", tuning.countdown_time);
     visit("countdown_first", tuning.countdown_first);
-    visit("wins_for_two", tuning.wins_for_two);
-    visit("wins_for_more", tuning.wins_for_more);
+    visit("wins_needed", tuning.wins_needed);
 }
 
 // Durations are counted in ticks. Every field is 4 bytes, so there is no padding to hash.
@@ -485,8 +482,8 @@ SUMO_API SimState StartState(std::uint32_t players = 2);
 // The same at the start of a match, with the countdown of the first round ahead.
 SUMO_API SimState StartMatch(std::uint32_t players, const SimTuning& tuning);
 
-// How many rounds win a match for this many players, or 0 when the rounds just go on.
-SUMO_API std::uint32_t WinsNeeded(std::uint32_t players, const SimTuning& tuning);
+// How many rounds win a match, or 0 when the rounds just go on.
+SUMO_API std::uint32_t WinsNeeded(const SimTuning& tuning);
 
 // Adds what happened to events, if there is a list. That never changes the result.
 SUMO_API SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& tuning,
