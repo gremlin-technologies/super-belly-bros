@@ -134,7 +134,8 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
     int hits = 0;
     int three_at_once = 0;
     int rounds = 0;
-    int super_hits = 0;
+    int mega_hits = 0;
+    int grown = 0;
     int perfect_guards = 0;
     SimTuning tuning;
     tuning.perfects_needed = Fixed::FromInt(2);
@@ -152,7 +153,7 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
             int hit = 0;
             for (const SimEvent& event : events) {
                 hit += event.type == SimEvent::Type::kBellyHit ? 1 : 0;
-                super_hits += event.type == SimEvent::Type::kSuperHit ? 1 : 0;
+                mega_hits += event.type == SimEvent::Type::kMegaHit ? 1 : 0;
                 perfect_guards += event.type == SimEvent::Type::kPerfectBlock ||
                                           event.type == SimEvent::Type::kPerfectDodge
                                       ? 1
@@ -167,6 +168,7 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
                 }
             }
             hits += hit;
+            grown += state.wrestlers[0].grown > 0 ? 1 : 0;
             three_at_once += hit > 1 ? 1 : 0;
             if (HashState(other) != HashState(Reordered(state, order))) {
                 CHECK_EQ(tick, -1);
@@ -176,7 +178,8 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
     }
     CHECK(hits > 500);
     CHECK(three_at_once > 20);
-    CHECK(super_hits > 5);
+    CHECK(mega_hits > 5);
+    CHECK(grown > 100);
     CHECK(perfect_guards > 20);
     CHECK(rounds > 20);
 }

@@ -17,7 +17,7 @@ struct SUMOGAME_API FSumoScreen
 		FString Name;
 		// The rounds they won, during a match.
 		FString Score;
-		// Their buttons, how far they are from ridiculous mode, or whether they want a rematch.
+		// Their buttons, how far they are from a mega belly, or whether they want a rematch.
 		FString Below;
 		FLinearColor Color = FLinearColor::White;
 	};

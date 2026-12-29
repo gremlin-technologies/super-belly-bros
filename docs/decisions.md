@@ -4,6 +4,36 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: Mega belly (SUMO-84)
+
+This replaces ridiculous mode, in name and in looks. How it is earned and how long it lasts stay the
+same, so SUMO-68 below still counts for that.
+
+### Settled
+
+- **It is called mega belly.** The fighter gets a bigger belly and grows by 30%. The funny face stays.
+
+### Defaults
+
+- **The huge launches stay:** 2.5 times as hard and 1.2 times as fast.
+- **Size is part of the rules,** so a hit lands where the drawing says it does. The belly of
+  someone 30% bigger reaches 30% further: 0.98 m instead of 0.75. `MegaSize` in the core gives the
+  size, and whoever draws a wrestler scales it by that.
+- **They grow in a quarter of a second,** softly, and shrink the same way. It stands still in a hit
+  pause. Growing next to someone pushes both away and never counts as a hit.
+- **The rope still goes by the middle of the body,** so being big doesn't make you fall sooner.
+- **The size hardly changes who wins.** In 400 bot matches each, with ridiculous mode before it:
+
+  | | Two | Three | Four |
+  | --- | --- | --- | --- |
+  | Matches won by the first one who gets it | 79%, was 77% | 54%, was 49% | 37%, was 37% |
+  | Launches in it that land | 67%, was 64% | 63%, was 62% | 64%, was 61% |
+  | Of those, that send someone out | 92%, was 97% | 81%, was 83% | 72%, was 73% |
+  | Match length | 26 s, was 26 | 78 s, was 80 | 122 s, was 116 |
+
+- **`mega_size`, `mega_grow`, `mega_power` and `mega_time` change it,** and the preset `no-mega` turns
+  it off. The preset `ridiculous` keeps its name, because it is only about how bouncy everything is.
+
 ## 2026-12-29: Dressing up (SUMO-80)
 
 ### Settled
@@ -35,8 +65,8 @@ owner can still change it.
 
 - **8 heads, 6 bodies and 6 pairs of shoes,** each a model of its own on the same joints, so all of
   them go together. Hair comes with the head.
-- **The player's color is on the clothes and on a ring on the floor,** whatever they wear. In
-  ridiculous mode the skin runs through the rainbow, and the clothes keep their color.
+- **The player's color is on the clothes and on a ring on the floor,** whatever they wear. With
+  a mega belly the skin runs through the rainbow, and the clothes keep their color.
 - **Eight skin colors, two of them silly ones,** and eight for hair. A face makes its own blush and
   lips from the skin, so every color works on every head.
 - **Four victory dances.** The winner turns to the camera for it.
