@@ -27,10 +27,10 @@ constexpr SimInputs ScriptedInputs(std::uint32_t tick) {
     return inputs;
 }
 
-constexpr std::uint64_t kStartHash = 11108376479836949722ULL;
-constexpr std::uint64_t kHundredIdleTicksHash = 357987044373245302ULL;
+constexpr std::uint64_t kStartHash = 2842690077768220490ULL;
+constexpr std::uint64_t kHundredIdleTicksHash = 8848582733069081802ULL;
 // After 600 ticks of ScriptedInputs, with two and with four players.
-constexpr std::uint64_t kScriptedMatchHash = 16929803036941134904ULL;
-constexpr std::uint64_t kScriptedMatchOfFourHash = 3615252093865118081ULL;
+constexpr std::uint64_t kScriptedMatchHash = 6482022152801469819ULL;
+constexpr std::uint64_t kScriptedMatchOfFourHash = 12661310941010017064ULL;
 
 }  // namespace sumo

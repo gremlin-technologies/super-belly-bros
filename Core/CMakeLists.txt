@@ -82,6 +82,7 @@ if(SUMO_TESTS)
     tests/random_test.cpp
     tests/ring_test.cpp
     tests/seats_test.cpp
+    tests/shrink_test.cpp
     tests/sim_test.cpp
     tests/tuning_file_test.cpp
     tests/vec2_test.cpp)
@@ -90,7 +91,7 @@ if(SUMO_TESTS)
   target_compile_definitions(sumo_core_tests PRIVATE
     SUMO_TUNING_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Tuning")
 
-  foreach(suite Fixed Vec2 Random Sim Launch Hit Ring Group Match Seats LocalMatch InputPacket LockstepMatch TuningFile)
+  foreach(suite Fixed Vec2 Random Sim Launch Hit Ring Group Match Shrink Seats LocalMatch InputPacket LockstepMatch TuningFile)
     add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
   endforeach()
 

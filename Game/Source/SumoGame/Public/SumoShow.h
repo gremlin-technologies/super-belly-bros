@@ -83,6 +83,8 @@ private:
 		double ClimbSpeed = 0.0;
 		double Steps = 0.0;
 		double Tumble = 0.0;
+		// How far someone who is out has slipped on past where the match left them.
+		double Slip = 0.0;
 		double Flash = 0.0;
 		// How flat to stay for as long as the hit pause lasts.
 		double PressedFlat = 0.0;
@@ -97,8 +99,8 @@ private:
 	// nobody's head goes back and forth.
 	static int32 PickRival(int32 Player, int32 Now, const sumo::SimState& State, TConstArrayView<FVector> Shown);
 
-	void UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& Shown,
-		const FVector& LookAt, double RingRadius) const;
+	void UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& InMatch,
+		const FVector& LookAt, double Edge) const;
 	void UpdateWatcher(FBody& Body, int32 Player, double Seconds, double RingRadius) const;
 
 	sumo::ShowTuning Tuning;

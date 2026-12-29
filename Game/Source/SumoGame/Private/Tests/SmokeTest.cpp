@@ -366,6 +366,21 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Not someone who plays"), Show.GetPose(0).Location.Z, 0.0);
 	}
 
+	// Someone who lost their balance has no speed left, and still goes over the edge.
+	{
+		FSumoShow Show;
+		Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
+		sumo::SimState State = sumo::StartState();
+		State.wrestlers[1].out = 1;
+		State.wrestlers[1].position.x = sumo::SimTuning().ring_radius;
+		const FVector Shown[] = {FVector::ZeroVector, SumoUnits::ToWorld(State.wrestlers[1].position)};
+		for (int32 Frame = 0; Frame < 60; ++Frame)
+		{
+			Show.Update(1.0 / 60.0, State, Shown);
+		}
+		TestTrue(TEXT("Topples over"), Show.GetPose(1).Location.Z < -100.0);
+	}
+
 	// Whoever won the match hops until the next one, whatever the match does.
 	{
 		FSumoShow Show;

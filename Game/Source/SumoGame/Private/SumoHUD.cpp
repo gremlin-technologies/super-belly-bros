@@ -88,6 +88,20 @@ void ASumoHUD::DrawHUD()
 			: FString::Printf(TEXT("P%d wins the round"), Winner + 1), 70.0f, Middle,
 			Winner == INDEX_NONE ? FLinearColor::White : TextColor(Winner));
 	}
+	else
+	{
+		const sumo::Ring Ring = sumo::RingNow(State, Game->GetRules());
+		if (Ring.warns)
+		{
+			DrawCentered(TEXT("The edge is falling!"), 70.0f, Middle, FLinearColor(1.0f, 0.45f, 0.2f));
+		}
+		else if (Ring.drop_in > 0)
+		{
+			// How long the ring stays as it is.
+			const uint32 Seconds = (Ring.drop_in + sumo::kTicksPerSecond - 1) / sumo::kTicksPerSecond;
+			DrawCentered(FString::Printf(TEXT("%u"), Seconds), 70.0f, Middle);
+		}
+	}
 
 	float Line = Canvas->ClipY - 130.0f;
 	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)

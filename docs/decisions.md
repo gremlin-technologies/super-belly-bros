@@ -4,6 +4,20 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: The shrinking ring (SUMO-26)
+
+### Defaults
+
+- **The outer 0.6 m of the ring drops after 15 seconds with two players,** 20 with three and
+  25 with four, and then every 3 seconds. The spec said 30 seconds, but rounds are short: with
+  bots, 5.5% of the rounds with two get that far, 7.1% with three and 3.2% with four.
+- **The part that is about to drop turns red and shakes for 1.5 seconds.** Whoever still
+  stands on it is out, even in the middle of a save or of the freeze after a hit.
+- **It never gets smaller than 0.6 m.** Two bellies can't both fit on that, so every round
+  ends, also when everyone only runs away.
+- **The top of the screen counts down to the first drop.** Nothing shrinks for one player
+  alone.
+
 ## 2026-12-28: Matches (SUMO-25)
 
 ### Defaults

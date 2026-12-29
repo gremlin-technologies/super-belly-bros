@@ -107,7 +107,9 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
     const Vec2 ahead = Normalized(to_other);
     const Vec2 aside = Vec2{-ahead.y, ahead.x} * Fixed::FromInt(side_);
     const Fixed from_middle = Length(me.position);
-    const Fixed ring = RingRadius(now.players, tuning);
+    // The edge that is about to drop is no place to be.
+    const Ring edge = RingNow(now, tuning);
+    const Fixed ring = edge.warns ? edge.next : edge.radius;
 
     // In trouble: get back in.
     if (seen.wrestlers[player_].teeter > 0 || from_middle > ring * Percent(90)) {
