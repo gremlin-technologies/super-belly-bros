@@ -247,6 +247,41 @@ TEST(Session, TheRestCanGoOnWithoutSomeoneWhoLeft) {
     CHECK_EQ(session.GetSeats().Count(), 1U);
 }
 
+TEST(Session, NobodyWaitsForSomeoneUnpluggedToDress) {
+    Session session = Playing(3);
+    session.Unplug(2);
+    session.PressMenu(1);
+    session.Move(3);
+    CHECK(session.GetChoice() == Choice::kDress);
+    CHECK(session.PressBelly(3, StartState()) == Action::kWarmUp);
+    CHECK(session.IsDressing());
+    CHECK(!session.IsHeld());
+    CHECK_EQ(session.GetSeats().Count(), 2U);
+    CHECK_EQ(session.GetSeats().DeviceOf(1), 3);
+    session.PressBelly(1, StartState());
+    session.PressBelly(3, StartState());
+    CHECK(!session.IsDressing());
+    CHECK_EQ(session.StartsIn(), Session::kTicksToStart);
+    // Once it's plugged in again, it joins like any other.
+    session.PlugIn(2);
+    CHECK_EQ(session.GetSeats().Count(), 2U);
+    GetIn(session, 2);
+    CHECK_EQ(session.GetSeats().DeviceOf(2), 2);
+    CHECK(Wait(session, Session::kTicksToStart) == Action::kStartMatch);
+
+    // The last one of two waits for others.
+    session = Playing(2);
+    session.Unplug(2);
+    session.PressMenu(1);
+    session.Move(3);
+    CHECK(session.PressBelly(1, StartState()) == Action::kWarmUp);
+    CHECK_EQ(session.GetSeats().Count(), 1U);
+    session.PressBelly(1, StartState());
+    CHECK(!session.IsDressing());
+    CHECK_EQ(session.StartsIn(), 0U);
+    CHECK(Wait(session, 2000) == Action::kNone);
+}
+
 TEST(Session, TheMarkStaysOnItsChoiceWhenAControllerGoesOrComesBack) {
     Session session = Playing(2);
     session.PressMenu(1);
