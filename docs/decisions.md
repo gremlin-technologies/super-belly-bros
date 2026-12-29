@@ -22,6 +22,23 @@ owner can still change it.
   own files are committed, so a model is reviewed as text.
 - **New looks stay behind `--new-look`** until the owner approves them.
 
+## 2026-12-28: A bigger ring for three and four (SUMO-66)
+
+### Settled
+
+- **The ring grows more above two players.** The owner played with two and expects the old
+  sizes to be cramped with three or more. Two keep the ring they have.
+
+### Defaults
+
+- **1.05 m for the third player, and again for the fourth.** That is a rope at 5.6 m and at
+  6.65 m, and it gives everyone at least as much floor as each of two has. Before it was 0.5 m,
+  which left each of four with 25% less.
+- **Bot rounds get a little longer:** 12.4 seconds with three instead of 11.6, and 16.8 with
+  four instead of 14.3. The ring shrinks as before, and 4 rounds out of 100 get that far.
+- **The camera backs off with the ring,** so everyone is about a third smaller on the screen
+  with four than with two.
+
 ## 2026-12-28: Combos (SUMO-57)
 
 ### Defaults
@@ -113,7 +130,7 @@ owner can still change it.
 - **The camera backs off as the ring grows,** and still shows everyone who plays.
 - **`roomy` is the lever for round length.** Bot rounds of two take 7.3 seconds, under the 10
   to 20 the spec aims for. This preset only moves the rope out to 5.6 m, which gives 9.2
-  seconds, and leaves the bounce alone. The owner picks at the next playtest (SUMO-32).
+  seconds, and leaves the bounce alone. The owner played two and didn't mention round length, so it stays a preset (SUMO-69 asks again).
 
 ## 2026-12-28: Up to four in the ring (SUMO-55)
 

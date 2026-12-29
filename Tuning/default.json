@@ -34,7 +34,7 @@
   },
   "Ring": {
     "ring_radius": { "value": 4.55, "min": 2, "max": 10, "unit": "m", "note": "From the middle to the rope, with two players" },
-    "ring_extra": { "value": 0.5, "min": 0, "max": 3, "unit": "m", "note": "Added for the third player, and again for the fourth" },
+    "ring_extra": { "value": 1.05, "min": 0, "max": 3, "unit": "m", "note": "Added for the third player, and again for the fourth" },
     "teeter_speed": { "value": 4.5, "min": 0, "max": 20, "unit": "m/s", "note": "Crossing the rope slower than this is a teeter. Faster is straight out" },
     "teeter_time": { "value": 0.6, "min": 0.05, "max": 3, "unit": "s", "note": "How long you can teeter before you fall" },
     "save_least": { "value": 0.1, "min": 0, "max": 3, "unit": "s", "note": "Steering back in this long saves the slowest teeter" },

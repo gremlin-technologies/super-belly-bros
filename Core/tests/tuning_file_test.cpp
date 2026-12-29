@@ -104,6 +104,20 @@ TEST(TuningFile, TheFilesHaveEveryValue) {
     CheckFile<ShowTuning>("show.json");
 }
 
+TEST(TuningFile, EveryoneGetsAtLeastTheRoomThatTwoHave) {
+    std::vector<TuningEntry> entries;
+    std::string error;
+    SimTuning tuning;
+    CHECK(ParseTuningFile(FileText("default.json"), entries, error));
+    CHECK(ApplyTuning(entries, tuning, error));
+    const auto floor = [&tuning](std::uint32_t players) {
+        const Fixed radius = RingRadius(players, tuning);
+        return radius * radius / Fixed::FromInt(static_cast<std::int32_t>(players));
+    };
+    CHECK(floor(3) >= floor(2));
+    CHECK(floor(4) >= floor(2));
+}
+
 // The game looks values up by name alone, whichever file they are in.
 TEST(TuningFile, NoNameIsInBothFiles) {
     std::vector<TuningEntry> rules;
