@@ -202,10 +202,10 @@ bool FSumoDevicesTest::RunTest(const FString& Parameters)
 	Controls.HandleKeyDownEvent(Slate, FKeyEvent(EKeys::Right, FModifierKeysState(), Device(0), false, 0, 0));
 	Controls.HandleKeyDownEvent(Slate, FKeyEvent(EKeys::W, FModifierKeysState(), Device(0), false, 0, 0));
 	Controls.HandleKeyDownEvent(Slate, FKeyEvent(EKeys::E, FModifierKeysState(), Device(0), false, 0, 0));
-	for (const float Push : {0.4f, 0.9f, 1.0f, 0.1f, -1.0f})
+	for (const float Far : {0.4f, 0.9f, 1.0f, 0.1f, -1.0f})
 	{
-		Controls.HandleAnalogInputEvent(Slate, FAnalogInputEvent(EKeys::Gamepad_LeftY, FModifierKeysState(), Device(1), false, 0, 0, 0.5f * Push));
-		Controls.HandleAnalogInputEvent(Slate, FAnalogInputEvent(EKeys::Gamepad_LeftX, FModifierKeysState(), Device(1), false, 0, 0, Push));
+		Push(1, EKeys::Gamepad_LeftY, 0.5f * Far);
+		Push(1, EKeys::Gamepad_LeftX, Far);
 	}
 	const TArray<FSumoControls::FSteps> Steps = Controls.TakeSteps();
 	if (TestEqual(TEXT("Steps"), Steps.Num(), 4))

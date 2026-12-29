@@ -223,8 +223,8 @@ TSharedRef<SWidget> SSumoScreens::MakePick(int32 Seat, int32 Index)
 {
 	const auto Line = [this, Seat, Index]() -> const FSumoScreen::FLine*
 	{
-		const TArray<FSumoScreen::FLine>& Lines = Screen.Columns[Seat].Lines;
-		return Lines.IsValidIndex(Index) ? &Lines[Index] : nullptr;
+		const FSumoScreen::FColumn& Column = Screen.Columns[Seat];
+		return Column.Lines.IsValidIndex(Index) ? &Column.Lines[Index] : nullptr;
 	};
 	const auto Color = [Line]()
 	{

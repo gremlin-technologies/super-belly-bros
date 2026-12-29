@@ -96,9 +96,9 @@ TArray<int32> FSumoControls::TakeMenuPresses()
 
 int32 FSumoControls::TakeMenuSteps()
 {
-	const int32 Steps = MenuSteps;
+	const int32 Taken = MenuSteps;
 	MenuSteps = 0;
-	return Steps;
+	return Taken;
 }
 
 TArray<FSumoControls::FSteps> FSumoControls::TakeSteps()
