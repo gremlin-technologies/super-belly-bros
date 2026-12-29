@@ -347,10 +347,10 @@ bool FSumoTuningTest::RunTest(const FString& Parameters)
 
 namespace
 {
-double WidthNeeded(const FSumoCameraPose& Camera, const FVector& Point)
+double WidthNeeded(const FSumoCameraPose& Camera, const FVector& Point, double Aspect = 16.0 / 9.0)
 {
 	const FVector Seen = Camera.Rotation.Quaternion().Inverse().RotateVector(Point - Camera.Location);
-	return FMath::Max(FMath::Abs(Seen.Y), FMath::Abs(Seen.Z) * 16.0 / 9.0) / Seen.X /
+	return FMath::Max(FMath::Abs(Seen.Y), FMath::Abs(Seen.Z) * Aspect) / Seen.X /
 		FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView));
 }
 }
@@ -437,6 +437,21 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		Show.Cheer(1);
 		Wait(5);
 		TestTrue(TEXT("Jumps"), Show.GetPose(1).Location.Z > Top + 10.0);
+
+		// The hat stays in the picture for the whole jump, on wide screens too.
+		for (const double Aspect : {4.0 / 3.0, 16.0 / 9.0, 21.0 / 9.0})
+		{
+			Wait(60);
+			Show.Cheer(1);
+			double Most = 0.0;
+			for (int32 Frame = 0; Frame < 40; ++Frame)
+			{
+				Wait(1);
+				const FVector Hat = Show.GetPose(1).Location + FVector(0.0, 0.0, 285.0);
+				Most = FMath::Max(Most, WidthNeeded(Show.GetCamera(Aspect), Hat, Aspect));
+			}
+			TestTrue(FString::Printf(TEXT("The hat goes up to %.2f of the picture"), Most), Most < 0.92);
+		}
 		Show.Cheer(0);
 		Wait(1);
 		TestEqual(TEXT("Not someone who plays"), Show.GetPose(0).Location.Z, 0.0);
