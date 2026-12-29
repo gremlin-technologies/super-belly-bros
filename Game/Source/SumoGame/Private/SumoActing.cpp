@@ -123,29 +123,47 @@ void FSumoActing::OnEvent(const sumo::SimEvent& Event, const sumo::SimState& Sta
 	switch (Event.type)
 	{
 	case EType::kLaunched:
-		Actor.bHurt = false;
-		break;
 	case EType::kMissed:
 	case EType::kGuardMissed:
-		Actor.bHurt = false;
-		break;
-	case EType::kBellyHit:
-		if (Event.other < sumo::kMostPlayers)
-		{
-			FActor& Other = Actors[Event.other];
-			Actor.bDrove = true;
-			Actor.bHurt = true;
-			Other.bDrove = false;
-			Other.bHurt = true;
-			Other.Sore = 0.25 + 0.5 * FMath::Min(ToNumber(Event.strength), 1.5);
-		}
+		Actor.Hit = EHit::None;
 		break;
 	case EType::kPerfectBump:
+	case EType::kBlocked:
 	case EType::kPerfectBlock:
+	{
+		// The hit that comes next calls the launcher the one who drove it, also when they bounce off.
+		FActor& Other = Actors[Event.other];
+		const bool bPerfect = Event.type != EType::kBlocked;
+		Actor.Hit = Event.type == EType::kPerfectBump ? EHit::Drove : EHit::Held;
+		Actor.DecidedBy = Event.player;
+		Actor.Proud = bPerfect ? 0.9 : Actor.Proud;
+		Actor.Sore = 0.0;
+		Other.Hit = bPerfect ? EHit::Thrown : EHit::Bounced;
+		Other.DecidedBy = Event.player;
+		break;
+	}
+	case EType::kBellyHit:
+	{
+		FActor& Other = Actors[Event.other];
+		if (Actor.DecidedBy == INDEX_NONE || Actor.DecidedBy != Other.DecidedBy)
+		{
+			Actor.Hit = EHit::Drove;
+			Other.Hit = EHit::Thrown;
+		}
+		for (FActor* Each : {&Actor, &Other})
+		{
+			Each->DecidedBy = INDEX_NONE;
+			if (Each->Hit == EHit::Thrown || Each->Hit == EHit::Bounced)
+			{
+				Each->Proud = 0.0;
+				Each->Sore = 0.25 + 0.5 * FMath::Min(ToNumber(Event.strength), 1.5);
+			}
+		}
+		break;
+	}
 	case EType::kPerfectDodge:
 		Actor.Proud = 0.9;
 		Actor.Sore = 0.0;
-		Actor.bHurt = false;
 		break;
 	case EType::kSaved:
 		Actor.Proud = 0.6;
@@ -207,7 +225,12 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Actor.Sore = FMath::Max(Actor.Sore - Seconds, 0.0);
 	}
 	Actor.OutFor = Wrestler.out != 0 ? Actor.OutFor + Seconds : 0.0;
-	Actor.bHurt = Actor.bHurt && (Wrestler.recover > 0 || Wrestler.pause > 0 || Wrestler.out != 0);
+	if (Wrestler.recover == 0 && Wrestler.pause == 0 && Wrestler.out == 0)
+	{
+		Actor.Hit = EHit::None;
+	}
+	const bool bBeaten = Actor.Hit == EHit::Thrown || Actor.Hit == EHit::Bounced;
+	const bool bPleased = Actor.Hit == EHit::Drove || Actor.Hit == EHit::Held;
 
 	// How they move, seen from the body. Everyone breathes and blinks in their own time.
 	const FVector Flat(ToNumber(Wrestler.velocity.x), ToNumber(Wrestler.velocity.y), 0.0);
@@ -224,6 +247,21 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	FSumoFigure Wanted;
 	// Shares of the way to the wanted figure in a second.
 	double Quickness = 16.0;
+
+	// Arms crossed on the belly, eyes nearly shut.
+	const auto Brace = [&Actor, &Wanted]
+	{
+		SetFace(Actor, EMouth::Pressed);
+		SetArms(Wanted, FVector(0.75, 0.75, -0.2), FVector(-0.75, 0.75, 0.05));
+		Wanted.Foot[0] = FVector(9.0, 6.0, 0.0);
+		Wanted.Foot[1] = FVector(-9.0, 6.0, 0.0);
+		Wanted.Rise = -7.0;
+		Wanted.Nod = 8.0;
+		Wanted.UpperLid = 0.55;
+		Wanted.LowerLid = 0.3;
+		Wanted.Angry = 14.0;
+		Wanted.Cheeks = 0.8;
+	};
 
 	if (Wrestler.out != 0 && (Actor.OutFor < FallTime || State.players == 2))
 	{
@@ -254,8 +292,8 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	}
 	else if (Wrestler.pause > 0)
 	{
-		// Belly against belly. Whoever drove it enjoys it more.
-		if (Actor.bDrove || Actor.Proud > 0.0)
+		// Belly against belly.
+		if (Actor.Hit == EHit::Drove)
 		{
 			SetFace(Actor, bRidiculous ? EMouth::Mad : EMouth::Grit);
 			Wanted.Cheeks = bRidiculous ? 0.0 : 1.0;
@@ -263,13 +301,21 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 			Wanted.UpperLid = 0.3;
 			SetArms(Wanted, FVector(0.6, -0.8, 0.1), FVector(0.5, -0.7, 0.3));
 		}
+		else if (Actor.Hit == EHit::Held)
+		{
+			Brace();
+		}
 		else
 		{
-			SetFace(Actor, EMouth::Shock, EEyes::Ouch);
+			// Bouncing off a block hurts less than it surprises.
+			SetFace(Actor, EMouth::Shock, Actor.Hit == EHit::Bounced ? EEyes::Open : EEyes::Ouch);
 			SetArms(Wanted, FVector(0.7, 0.7, 0.2), FVector(0.3, 0.9, 0.2));
 			Wanted.Foot[0] = FVector(4.0, 14.0, 4.0);
 			Wanted.Foot[1] = FVector(-4.0, 14.0, 4.0);
 			Wanted.FootPitch = FVector(-25.0, -25.0, 0.0);
+			Wanted.EyeSize = 1.2;
+			Wanted.SmallPupils = 1.0;
+			Wanted.UpperLid = 0.0;
 		}
 		Quickness = 45.0;
 	}
@@ -295,7 +341,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Wanted.UpperLid = 0.0;
 		Quickness = 28.0;
 	}
-	else if (bWon || (bRoundOver && !Actor.bHurt))
+	else if (bWon || (bRoundOver && !bBeaten))
 	{
 		// Arms up, and nothing they still press matters. Whoever won the match dances on.
 		bCelebrates = true;
@@ -326,7 +372,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Wanted.EyeSize = bRidiculous ? 1.15 : 1.0;
 		Quickness = 40.0;
 	}
-	else if (Wrestler.recover > 0 && Actor.bHurt && !Actor.bDrove)
+	else if (Wrestler.recover > 0 && Actor.Hit == EHit::Thrown)
 	{
 		// Sent flying, tongue out.
 		SetFace(Actor, EMouth::Shock);
@@ -343,9 +389,9 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Wanted.UpperLid = 0.0;
 		Quickness = 30.0;
 	}
-	else if (Wrestler.recover > 0 && !Actor.bHurt)
+	else if (Wrestler.recover > 0 && !bPleased)
 	{
-		// Nothing was there. Flails to a stop.
+		// Nothing was there, or a block that didn't give. Flails to a stop.
 		SetFace(Actor, EMouth::Worry);
 		const double Flap = Wave(Time, 5.0, Own);
 		Wanted.UpperArm[0] = FVector(0.95, 0.3, 0.3 + 0.5 * Flap);
@@ -361,17 +407,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	}
 	else if (Wrestler.Blocks())
 	{
-		// Braces: arms crossed on the belly, eyes nearly shut.
-		SetFace(Actor, EMouth::Pressed);
-		SetArms(Wanted, FVector(0.75, 0.75, -0.2), FVector(-0.75, 0.75, 0.05));
-		Wanted.Foot[0] = FVector(9.0, 6.0, 0.0);
-		Wanted.Foot[1] = FVector(-9.0, 6.0, 0.0);
-		Wanted.Rise = -7.0;
-		Wanted.Nod = 8.0;
-		Wanted.UpperLid = 0.55;
-		Wanted.LowerLid = 0.3;
-		Wanted.Angry = 14.0;
-		Wanted.Cheeks = 0.8;
+		Brace();
 		Quickness = 45.0;
 	}
 	else if (Wrestler.Steps())
@@ -434,6 +470,12 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 			SetFace(Actor, EMouth::Worry);
 			Wanted.UpperLid = 0.3;
 			Wanted.Angry = -16.0;
+		}
+		else if (bPleased)
+		{
+			// Slides back from a hit that went their way.
+			SetFace(Actor, EMouth::Smug);
+			SetArms(Wanted, FVector(0.95, 0.1, -0.05), FVector(0.6, 0.2, -0.3));
 		}
 		else if (bRidiculous)
 		{

@@ -103,6 +103,16 @@ private:
 		void Update(double Seconds, const FVector& Push, double Hertz, double Damping, double Most);
 	};
 
+	// How the last hit went for someone, until they have control again.
+	enum class EHit : uint8
+	{
+		None,
+		Drove,
+		Held,
+		Bounced,
+		Thrown,
+	};
+
 	struct FActor
 	{
 		FSumoFigure Figure;
@@ -117,9 +127,9 @@ private:
 		double Sore = 0.0;
 		double OutFor = 0.0;
 		double BlinkIn = 2.0;
-		// Whether they lost control to a hit, and not to a miss of their own.
-		bool bHurt = false;
-		bool bDrove = false;
+		EHit Hit = EHit::None;
+		// Whose block or bump already said how the hit went. The hit itself comes right after.
+		int32 DecidedBy = INDEX_NONE;
 
 		// How the body moves in the world, to make loose things swing.
 		FVector LastSpot = FVector::ZeroVector;

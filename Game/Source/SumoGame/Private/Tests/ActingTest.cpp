@@ -18,20 +18,25 @@ bool FSumoActingTest::RunTest(const FString& Parameters)
 	using EEyes = FSumoActing::EEyes;
 	using EType = sumo::SimEvent::Type;
 	const sumo::SimTuning Rules;
+	struct FHeard
+	{
+		EType Type;
+		int32 Player;
+	};
 
 	const auto Check = [&](const TCHAR* What, EMouth Mouth, EEyes Eyes, TFunctionRef<void(sumo::SimState&, sumo::Wrestler&)> Set,
-		TOptional<EType> Before = {}, int32 Player = 0)
+		std::initializer_list<FHeard> Before = {})
 	{
 		FSumoShow Show;
 		Show.SetTuning(sumo::ShowTuning(), Rules);
 		FSumoActing Acting;
 		sumo::SimState State = sumo::StartState();
-		if (Before)
+		for (const FHeard& Heard : Before)
 		{
 			sumo::SimEvent Event;
-			Event.type = *Before;
-			Event.player = static_cast<uint8>(Player);
-			Event.other = static_cast<uint8>(1 - Player);
+			Event.type = Heard.Type;
+			Event.player = static_cast<uint8>(Heard.Player);
+			Event.other = static_cast<uint8>(1 - Heard.Player);
 			Event.strength = sumo::Fixed::FromInt(1);
 			Acting.OnEvent(Event, State);
 		}
@@ -64,14 +69,33 @@ bool FSumoActingTest::RunTest(const FString& Parameters)
 	Check(TEXT("walks"), EMouth::Calm, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.velocity.x = sumo::Fixed::FromInt(3); });
 	Check(TEXT("winds up"), EMouth::Grit, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.charge = 30; });
 	Check(TEXT("flies belly first"), EMouth::Grit, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.launch = 5; });
-	Check(TEXT("hits"), EMouth::Grit, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, EType::kBellyHit, 0);
-	Check(TEXT("is hit"), EMouth::Shock, EEyes::Ouch, [](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, EType::kBellyHit, 1);
-	Check(TEXT("is sent flying"), EMouth::Shock, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, EType::kBellyHit, 1);
-	Check(TEXT("missed"), EMouth::Worry, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, EType::kMissed, 0);
+	Check(TEXT("hits"), EMouth::Grit, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, {{EType::kBellyHit, 0}});
+	Check(TEXT("is hit"), EMouth::Shock, EEyes::Ouch, [](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, {{EType::kBellyHit, 1}});
+	Check(TEXT("is sent flying"), EMouth::Shock, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, {{EType::kBellyHit, 1}});
+	Check(TEXT("hit someone and slides back"), EMouth::Smug, EEyes::Open,
+		[](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, {{EType::kBellyHit, 0}});
+
+	// The match sends the block first, and then a hit that names the launcher as the driver.
+	Check(TEXT("runs into a block"), EMouth::Shock, EEyes::Open,
+		[](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, {{EType::kBlocked, 1}, {EType::kBellyHit, 0}});
+	Check(TEXT("bounces off a block"), EMouth::Worry, EEyes::Open,
+		[](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, {{EType::kBlocked, 1}, {EType::kBellyHit, 0}});
+	Check(TEXT("runs into a perfect block"), EMouth::Shock, EEyes::Ouch,
+		[](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, {{EType::kPerfectBlock, 1}, {EType::kBellyHit, 0}});
+	Check(TEXT("is thrown back by a perfect block"), EMouth::Shock, EEyes::Open,
+		[](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, {{EType::kPerfectBlock, 1}, {EType::kBellyHit, 0}});
+	Check(TEXT("holds a hit"), EMouth::Pressed, EEyes::Open,
+		[](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, {{EType::kBlocked, 0}, {EType::kBellyHit, 1}});
+	Check(TEXT("held it perfectly"), EMouth::Smug, EEyes::Happy,
+		[](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, {{EType::kPerfectBlock, 0}, {EType::kBellyHit, 1}});
+	Check(TEXT("lost to a perfect bump"), EMouth::Shock, EEyes::Open,
+		[](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, {{EType::kPerfectBump, 1}, {EType::kBellyHit, 1}});
+
+	Check(TEXT("missed"), EMouth::Worry, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, {{EType::kMissed, 0}});
 	Check(TEXT("teeters"), EMouth::Worry, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.teeter = 20; });
 	Check(TEXT("blocks"), EMouth::Pressed, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.guard = 5; It.step = sumo::Wrestler::kBlock; });
 	Check(TEXT("steps aside"), EMouth::Smug, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.guard = 5; It.step = sumo::Wrestler::kStep; });
-	Check(TEXT("did it perfectly"), EMouth::Smug, EEyes::Happy, [](sumo::SimState&, sumo::Wrestler&) {}, EType::kPerfectBlock, 0);
+	Check(TEXT("did it perfectly"), EMouth::Smug, EEyes::Happy, [](sumo::SimState&, sumo::Wrestler&) {}, {{EType::kPerfectBlock, 0}});
 	Check(TEXT("is ridiculous"), EMouth::Mad, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.ridiculous = 200; });
 	Check(TEXT("falls"), EMouth::Shock, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.out = 1; });
 	const double Facing = Check(TEXT("wins"), EMouth::Laugh, EEyes::Happy,
