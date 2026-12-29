@@ -189,7 +189,7 @@ TSharedRef<SWidget> SSumoScreens::MakeColumn(int32 Seat)
 	const TSharedRef<SVerticalBox> Items = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 4.0f)
 		[
-			MakeLine(30, [this, Seat]() { return Screen.Columns[Seat].Name; }, [this, Seat]() { return Screen.Columns[Seat].Color; })
+			MakeLine(28, [this, Seat]() { return Screen.Columns[Seat].Name; }, [this, Seat]() { return Screen.Columns[Seat].Color; })
 		];
 	for (int32 Index = 0; Index < FSumoLook::PickCount; ++Index)
 	{
@@ -237,7 +237,7 @@ TSharedRef<SWidget> SSumoScreens::MakePick(int32 Seat, int32 Index)
 			SNew(SBox)
 			.WidthOverride(96.0f)
 			[
-				MakeLine(20, [Line]() { return Line() ? Line()->Title : FString(); }, Color)
+				MakeLine(18, [Line]() { return Line() ? Line()->Title : FString(); }, Color)
 			]
 		]
 		+ SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -256,7 +256,7 @@ TSharedRef<SWidget> SSumoScreens::MakePick(int32 Seat, int32 Index)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.0f, 0.0f, 0.0f, 0.0f)
 			[
 				// The arrows help anyone who can't see the color, and say which way to push.
-				MakeLine(24, [Line]()
+				MakeLine(22, [Line]()
 				{
 					return !Line() ? FString() : Line()->bChosen ? FString::Printf(TEXT("< %s >"), *Line()->Choice) : Line()->Choice;
 				}, Color)
