@@ -356,10 +356,7 @@ void ASumoGameMode::OnEvent(const sumo::SimEvent& Event)
 	Speaker->OnEvent(Event, Tuning->GetShow(), Tuning->GetRules());
 	if (Event.type == sumo::SimEvent::Type::kEdgeDropped)
 	{
-		// The event tells what is left. What was there is a step more.
-		const sumo::Fixed Before = sumo::Min(Event.strength + GetRules().shrink_step,
-			sumo::RingRadius(LocalMatch.Current().players, GetRules()));
-		Arena->DropEdge(SumoUnits::ToCentimeters(Before), SumoUnits::ToCentimeters(Event.strength));
+		Arena->DropEdge(SumoUnits::ToCentimeters(Event.strength));
 	}
 	const double Amount = Tuning->GetShow().dust.Raw() * 1.0 / sumo::Fixed::kOneRaw;
 	const bool bShow = Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2);

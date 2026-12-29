@@ -12,6 +12,7 @@ namespace
 {
 constexpr float Width = 1920.0f;
 constexpr float Height = 1080.0f;
+constexpr float Side = 40.0f;
 
 FSlateFontInfo Font(int32 Size)
 {
@@ -31,13 +32,6 @@ void SSumoScreens::Construct(const FArguments& Args)
 {
 	SetVisibility(EVisibility::HitTestInvisible);
 
-	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
-	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
-	{
-		Row->AddSlot().AutoWidth().Padding(14.0f, 0.0f)[MakeChip(Player)];
-	}
-	ChipRow = Row;
-
 	ChildSlot
 	[
 		SNew(SScaleBox)
@@ -48,15 +42,9 @@ void SSumoScreens::Construct(const FArguments& Args)
 			.HeightOverride(Height)
 			[
 				SNew(SOverlay)
-				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, 24.0f)
-				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Row]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-					[
-						MakeLine(44, [this]() { return Screen.Clock; })
-					]
-				]
+				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(Side, 24.0f)[MakeCorner(true)]
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(Side, 24.0f)[MakeCorner(false)]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, 24.0f)[MakeClock(false)]
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, 210.0f)
 				[
 					SNew(SVerticalBox)
@@ -99,12 +87,33 @@ TSharedRef<SWidget> SSumoScreens::MakeLine(int32 Size, TFunction<FString()> Text
 	return Line;
 }
 
-TSharedRef<SWidget> SSumoScreens::MakeChip(int32 Player)
+TSharedRef<SWidget> SSumoScreens::MakeCorner(bool bLeft)
+{
+	const TSharedRef<SHorizontalBox> Corner = SNew(SHorizontalBox);
+	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
+	{
+		Corner->AddSlot().AutoWidth()[MakeChip(Player, bLeft)];
+	}
+	if (bLeft)
+	{
+		Corner->AddSlot().AutoWidth().Padding(10.0f, 14.0f, 0.0f, 0.0f)[MakeClock(true)];
+	}
+	Corners.Add(Corner);
+	return Corner;
+}
+
+TSharedRef<SWidget> SSumoScreens::MakeClock(bool bBench)
+{
+	// In the middle for two. With more, the bench is there.
+	return MakeLine(44, [this, bBench]() { return (Screen.PlayersShown() > 2) == bBench ? Screen.Clock : FString(); });
+}
+
+TSharedRef<SWidget> SSumoScreens::MakeChip(int32 Player, bool bLeft)
 {
 	const auto Color = [this, Player]() { return Screen.Chips[Player].Color; };
 	return SNew(SBox)
 		.MinDesiredWidth(210.0f)
-		.Visibility_Lambda([this, Player]() { return VisibleIf(Screen.Chips[Player].bShow); })
+		.Visibility_Lambda([this, Player, bLeft]() { return VisibleIf(Screen.Chips[Player].bShow && Screen.IsOnTheLeft(Player) == bLeft); })
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -159,10 +168,15 @@ TSharedRef<SWidget> SSumoScreens::MakePauseMenu()
 		];
 }
 
-float SSumoScreens::MeasureWidest()
+float SSumoScreens::MeasureCorner()
 {
 	SlatePrepass(1.0f);
-	float Widest = ChipRow->GetDesiredSize().X;
+	return Side + FMath::Max(Corners[0]->GetDesiredSize().X, Corners[1]->GetDesiredSize().X);
+}
+
+float SSumoScreens::MeasureWidest()
+{
+	float Widest = 2.0f * MeasureCorner();
 	for (const TSharedRef<STextBlock>& Line : Lines)
 	{
 		if (Line->GetVisibility() != EVisibility::Collapsed)

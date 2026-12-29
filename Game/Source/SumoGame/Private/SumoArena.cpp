@@ -128,6 +128,7 @@ void ASumoArena::SetRadius(UStaticMeshComponent* Disc, double Radius)
 
 void ASumoArena::ShowRing(const sumo::Ring& Now, double Time)
 {
+	ShownRadius = SumoUnits::ToCentimeters(Now.radius);
 	SetRadius(Ring, SumoUnits::ToCentimeters(Now.warns ? Now.next : Now.radius));
 	Edge->SetVisibility(Now.warns);
 	if (Now.warns)
@@ -139,8 +140,10 @@ void ASumoArena::ShowRing(const sumo::Ring& Now, double Time)
 	}
 }
 
-void ASumoArena::DropEdge(double Outer, double Inner)
+void ASumoArena::DropEdge(double Inner)
 {
+	// Drops happen between two pictures, so this is still the ring from before.
+	const double Outer = FMath::Max(ShownRadius, Inner);
 	const double Wide = Outer - Inner;
 	const double Long = 2.0 * UE_DOUBLE_PI * 0.5 * (Outer + Inner) / PieceCount;
 	for (int32 Index = 0; Index < PieceCount; ++Index)

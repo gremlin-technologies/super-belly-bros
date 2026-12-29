@@ -143,14 +143,17 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	{
 		Screen.Banner = TEXT("Bump!");
 	}
-	else if (Ring.warns)
+	else if (Ring.warns && Ring.radius == sumo::RingRadius(State.players, Rules))
 	{
+		// Only before the first drop. After that everyone knows, and it would hide the bench.
 		Screen.Banner = TEXT("The edge is falling!");
 		Screen.BannerColor = FLinearColor(1.0f, 0.45f, 0.2f);
 	}
 	else if (Ring.drop_in > 0)
 	{
-		Screen.Clock = FString::FromInt(static_cast<int32>(ToSeconds(Ring.drop_in)));
+		// Not just a number, or it could be someone's score.
+		const uint32 Left = ToSeconds(Ring.drop_in);
+		Screen.Clock = FString::Printf(TEXT("%u:%02u"), Left / 60, Left % 60);
 	}
 }
 }
@@ -182,6 +185,21 @@ FSumoScreen FSumoScreen::Describe(const sumo::Session& Session, const sumo::SimS
 		Screen.Hint = TEXT("Up and down to choose, belly button to pick");
 	}
 	return Screen;
+}
+
+int32 FSumoScreen::PlayersShown() const
+{
+	int32 Shown = 0;
+	for (const FChip& Chip : Chips)
+	{
+		Shown += Chip.bShow ? 1 : 0;
+	}
+	return Shown;
+}
+
+bool FSumoScreen::IsOnTheLeft(int32 Player) const
+{
+	return Player < (PlayersShown() + 1) / 2;
 }
 
 FString FSumoScreen::ButtonName(int32 Device)

@@ -19,13 +19,17 @@ public:
 	void Show(const FSumoScreen& InScreen) { Screen = InScreen; }
 	// How wide the widest line is, out of 1920. For checking that everything fits.
 	float MeasureWidest();
+	// How far the wider corner at the top reaches in from the side, out of 1920.
+	float MeasureCorner();
 
 private:
 	TSharedRef<SWidget> MakeLine(int32 Size, TFunction<FString()> Text, TFunction<FLinearColor()> Color = nullptr);
-	TSharedRef<SWidget> MakeChip(int32 Player);
+	TSharedRef<SWidget> MakeChip(int32 Player, bool bLeft);
+	TSharedRef<SWidget> MakeCorner(bool bLeft);
+	TSharedRef<SWidget> MakeClock(bool bBench);
 	TSharedRef<SWidget> MakePauseMenu();
 
 	FSumoScreen Screen;
 	TArray<TSharedRef<STextBlock>> Lines;
-	TSharedPtr<SWidget> ChipRow;
+	TArray<TSharedRef<SWidget>> Corners;
 };

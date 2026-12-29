@@ -25,8 +25,8 @@ public:
 
 	// The ring as it is now. While the edge warns, the part that will drop turns red and shakes.
 	void ShowRing(const sumo::Ring& Now, double Time);
-	// The part of the ring between these two drops, in centimeters from the middle. Only for show.
-	void DropEdge(double Outer, double Inner);
+	// Breaks off what is outside of this, in centimeters from the middle. Only for show.
+	void DropEdge(double Inner);
 	// The bench for whoever is out, which only a match of more than two needs. The radius is the
 	// whole ring's, so the bench stays where it is when the ring shrinks.
 	void ShowBench(bool bShow, sumo::Fixed WholeRing);
@@ -39,6 +39,9 @@ private:
 	TObjectPtr<UStaticMeshComponent> Ring;
 
 	static void SetRadius(UStaticMeshComponent* Disc, double Radius);
+
+	// The ring as it was last shown, in centimeters.
+	double ShownRadius = 0.0;
 
 	// The outer part while it warns: a wider disc just under the top of the ring.
 	UPROPERTY(VisibleAnywhere, Category = "Sumo")

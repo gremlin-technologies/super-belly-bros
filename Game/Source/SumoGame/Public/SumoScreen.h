@@ -19,7 +19,7 @@ struct SUMOGAME_API FSumoScreen
 		FLinearColor Color = FLinearColor::White;
 	};
 
-	// At the top, one for each player.
+	// In the corners at the top, one for each player.
 	FChip Chips[sumo::kMostPlayers];
 	FString Title;
 	FString Subtitle;
@@ -27,13 +27,18 @@ struct SUMOGAME_API FSumoScreen
 	FString Banner;
 	FString BelowBanner;
 	FLinearColor BannerColor = FLinearColor::White;
-	// Seconds until the ring starts to shrink.
+	// The time until the next part of the ring drops.
 	FString Clock;
 	// At the bottom.
 	FString Hint;
 	// The pause menu, or nothing when the game isn't paused.
 	TArray<FString> Choices;
 	int32 Chosen = 0;
+
+	int32 PlayersShown() const;
+	// The first half of the players has the left corner and the rest the right one. The middle
+	// belongs to whoever is on the bench.
+	bool IsOnTheLeft(int32 Player) const;
 
 	static FSumoScreen Describe(const sumo::Session& Session, const sumo::SimState& State, const sumo::SimTuning& Rules);
 	// What the belly button is called on a device.

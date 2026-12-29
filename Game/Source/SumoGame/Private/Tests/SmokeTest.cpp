@@ -166,6 +166,16 @@ bool FSumoDevicesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+double WidthNeeded(const FSumoCameraPose& Camera, const FVector& Point, double Aspect = 16.0 / 9.0)
+{
+	const FVector Seen = Camera.Rotation.Quaternion().Inverse().RotateVector(Point - Camera.Location);
+	return FMath::Max(FMath::Abs(Seen.Y), FMath::Abs(Seen.Z) * Aspect) / Seen.X /
+		FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView));
+}
+}
+
 // What the screen says from the title to the rematch, and that all of it fits. The layout is
 // 1920 wide on every screen, so what fits there fits on 1280 by 720 and on 4K.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoScreensTest, "Sumo.Screens",
@@ -213,7 +223,47 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	State.countdown = 0;
 	State.clock = 600;
 	Screen = Look(TEXT("In a round"), Session, State);
-	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("15"));
+	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("0:15"));
+
+	// Whoever is out stands at the top in the middle, so the scores and the clock keep to the sides.
+	for (const uint32 Players : {3u, 4u})
+	{
+		State = sumo::StartMatch(Players, Rules);
+		State.countdown = 0;
+		State.clock = 600;
+		Screen = Look(TEXT("With a bench"), Session, State);
+		TestTrue(TEXT("Half on each side"), Screen.IsOnTheLeft(1) && !Screen.IsOnTheLeft(2));
+		const float Corner = Widget->MeasureCorner();
+		FSumoShow Show;
+		Show.SetTuning(Tuning.GetShow(), Rules);
+		TArray<FVector> Shown;
+		for (uint32 Player = 0; Player < Players; ++Player)
+		{
+			Shown.Add(SumoUnits::ToWorld(State.wrestlers[Player].position));
+		}
+		State.wrestlers[0].out = 1;
+		State.wrestlers[Players - 1].out = 1;
+		for (int32 Frame = 0; Frame < 240; ++Frame)
+		{
+			Show.Update(1.0 / 60.0, State, Shown);
+		}
+		for (const double Aspect : {4.0 / 3.0, 16.0 / 9.0, 21.0 / 9.0})
+		{
+			// The screens are 1920 by 1080 in the middle of the picture, as big as fits.
+			const double HalfPicture = 0.5 * FMath::Max(1920.0, 1080.0 * Aspect);
+			double Reach = 0.0;
+			for (const uint32 Player : {0u, Players - 1})
+			{
+				for (const double Aside : {-80.0, 80.0})
+				{
+					const FVector Head = Show.GetPose(Player).Location + FVector(Aside, 0.0, 250.0);
+					Reach = FMath::Max(Reach, HalfPicture * WidthNeeded(Show.GetCamera(Aspect), Head, 0.0));
+				}
+			}
+			TestTrue(FString::Printf(TEXT("%u players at %.2f: the bench reaches %.0f from the middle, the scores %.0f from the side"),
+				Players, Aspect, Reach, Corner), Reach + Corner < 940.0);
+		}
+	}
 
 	Session.PressMenu(FSumoControls::RightKeys);
 	Session.Move(1);
@@ -346,16 +396,6 @@ bool FSumoTuningTest::RunTest(const FString& Parameters)
 
 	IFileManager::Get().DeleteDirectory(*Folder, false, true);
 	return true;
-}
-
-namespace
-{
-double WidthNeeded(const FSumoCameraPose& Camera, const FVector& Point, double Aspect = 16.0 / 9.0)
-{
-	const FVector Seen = Camera.Rotation.Quaternion().Inverse().RotateVector(Point - Camera.Location);
-	return FMath::Max(FMath::Abs(Seen.Y), FMath::Abs(Seen.Z) * Aspect) / Seen.X /
-		FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView));
-}
 }
 
 // Whole scripted matches of two and of four with the show running: it never touches the match,
