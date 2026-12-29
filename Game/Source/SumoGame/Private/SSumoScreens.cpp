@@ -247,7 +247,7 @@ TSharedRef<SWidget> SSumoScreens::MakePick(int32 Seat, int32 Index)
 			[
 				SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
-				.BorderBackgroundColor_Lambda([Line]() { return Line() ? Line()->Swatch : FLinearColor::White; })
+				.BorderBackgroundColor_Lambda([Line]() { return FSlateColor(Line() ? Line()->Swatch : FLinearColor::White); })
 				.Visibility_Lambda([Line]() { return VisibleIf(Line() && Line()->bSwatch); })
 				[
 					SNew(SBox).WidthOverride(44.0f).HeightOverride(16.0f)
