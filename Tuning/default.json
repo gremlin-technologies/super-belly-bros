@@ -3,7 +3,7 @@
     "walk_speed": { "value": 4.2, "min": 1, "max": 12, "unit": "m/s", "note": "Top speed on foot" },
     "grip": { "value": 6, "min": 0.5, "max": 60, "unit": "per second", "note": "How fast feet catch up with the stick. Lower slides more" },
     "charge_walk": { "value": 0.35, "min": 0, "max": 1, "unit": "of walk speed", "note": "Speed left while charging" },
-    "skid_drag": { "value": 25, "min": 2, "max": 100, "unit": "m/s per second", "note": "How fast a skid without control stops. Lower slides further" }
+    "skid_drag": { "value": 23.5, "min": 2, "max": 100, "unit": "m/s per second", "note": "How fast a skid without control stops. Lower slides further" }
   },
   "Launch": {
     "charge_time": { "value": 0.7, "min": 0.05, "max": 3, "unit": "s", "note": "Holding the button this long gives a full charge" },
@@ -19,8 +19,8 @@
     "belly_radius": { "value": 0.75, "min": 0.5, "max": 2, "unit": "m", "note": "From the middle of a wrestler to the front of the belly" },
     "hit_speed": { "value": 1.5, "min": 0.9, "max": 10, "unit": "m/s", "note": "Bellies that meet slower than this only push" },
     "walk_power": { "value": 0.4, "min": 0, "max": 1, "unit": "share", "note": "How much a hit counts when you only walked into it. 1 is as much as a launch" },
-    "smallest_pop": { "value": 1.8, "min": 0, "max": 20, "unit": "m/s", "note": "Even the lightest hit bounces this much" },
-    "bounce": { "value": 0.55, "min": 0, "max": 4, "unit": "times closing speed", "note": "The big one. Higher sends everyone further" },
+    "smallest_pop": { "value": 2.1, "min": 0, "max": 20, "unit": "m/s", "note": "Even the lightest hit bounces this much" },
+    "bounce": { "value": 0.675, "min": 0, "max": 4, "unit": "times closing speed", "note": "The big one. Higher sends everyone further" },
     "recoil": { "value": 0.25, "min": 0, "max": 1, "unit": "share", "note": "How much of the bounce comes back at whoever drove the hit" },
     "stun": { "value": 0.04, "min": 0, "max": 0.3, "unit": "s per m/s of knock", "note": "Helpless skidding after a hit. Higher slides further" },
     "wobble_gain": { "value": 0.012, "min": 0, "max": 0.2, "unit": "per m/s of knock", "note": "How much each hit adds to the next one" },
