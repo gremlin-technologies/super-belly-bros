@@ -79,19 +79,22 @@ Fixed WorstOverlap(const SimState& state) {
 
 }  // namespace
 
-// The hash of every position in a match of two, from the version the owner played.
+// The hash of every position in a match of two without any damage, from the version before there was
+// damage and with its wobble turned off.
 TEST(Group, TwoPlayTheWayTheyDidBefore) {
+    SimTuning tuning;
+    tuning.damage_gain = Fixed();
     SimState state = StartState();
     std::uint64_t hash = 14695981039346656037ULL;
     for (std::uint32_t tick = 0; tick < 20000; ++tick) {
-        state = Step(state, ScriptedInputs(tick), {});
+        state = Step(state, ScriptedInputs(tick), tuning);
         for (std::size_t i = 0; i < 2; ++i) {
             for (const Fixed value : {state.wrestlers[i].position.x, state.wrestlers[i].position.y}) {
                 hash = (hash ^ static_cast<std::uint32_t>(value.Raw())) * 1099511628211ULL;
             }
         }
     }
-    CHECK_EQ(hash, 18175112483163633745ULL);
+    CHECK_EQ(hash, 16445821860970264665ULL);
 }
 
 TEST(Group, AMatchHasTwoToFourAndTheRestStayEmpty) {

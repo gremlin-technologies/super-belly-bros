@@ -85,10 +85,10 @@ struct SimTuning {
     Fixed recoil = Fixed::FromRatio(25, 100);
     // Seconds without control per meter per second of knock.
     Fixed stun = Fixed::FromRatio(4, 100);
-    // Every hit adds wobble, and wobble multiplies the next knock by 1 + wobble.
-    Fixed wobble_gain = Fixed::FromRatio(12, 1000);
-    Fixed wobble_fade = Fixed::FromRatio(3, 100);
-    Fixed wobble_most = Fixed::FromRatio(15, 10);
+    // Damage for each meter per second of a knock that isn't their own doing, before the damage
+    // they already have makes it bigger. Damage of 1 is 100%, and makes the next knock twice as fast.
+    Fixed damage_gain = Fixed::FromRatio(12, 1000);
+    Fixed damage_most = Fixed::FromRatio(15, 10);
     // Both freeze for this many ticks, from the lightest hit to a full launch.
     Fixed pause_least = Fixed::FromInt(3);
     Fixed pause_most = Fixed::FromInt(11);
@@ -196,9 +196,8 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("bounce", tuning.bounce);
     visit("recoil", tuning.recoil);
     visit("stun", tuning.stun);
-    visit("wobble_gain", tuning.wobble_gain);
-    visit("wobble_fade", tuning.wobble_fade);
-    visit("wobble_most", tuning.wobble_most);
+    visit("damage_gain", tuning.damage_gain);
+    visit("damage_most", tuning.damage_most);
     visit("pause_least", tuning.pause_least);
     visit("pause_most", tuning.pause_most);
     visit("bump_window", tuning.bump_window);
@@ -265,8 +264,8 @@ struct Wrestler {
     std::uint32_t guard_held = 0;
     // Ticks left without control, after a miss, a hit or a guard that met nothing.
     std::uint32_t recover = 0;
-    // How shaky they are from the hits so far. 0 is steady.
-    Fixed wobble;
+    // How beaten up they are from the hits of this round. 0 is fresh, and 1 is 100%.
+    Fixed damage;
     // Ticks left before a teeter on the rope ends in a fall. 0 is not teetering.
     std::uint32_t teeter = 0;
     // Ticks of steering back in that this teeter still needs.
@@ -348,7 +347,7 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.passed);
         visit(wrestler.guard_held);
         visit(wrestler.recover);
-        visit(wrestler.wobble);
+        visit(wrestler.damage);
         visit(wrestler.teeter);
         visit(wrestler.save);
         visit(wrestler.out);
@@ -453,6 +452,10 @@ SUMO_API std::uint32_t MegaTicks(const SimTuning& tuning);
 // and in between while they grow or shrink. Whoever draws them scales them by it, because their
 // belly reaches that much further too.
 SUMO_API Fixed MegaSize(const Wrestler& wrestler, const SimTuning& tuning);
+
+// How beaten up a wrestler is: 0 is fresh and 1 is 100%, up to damage_most. It starts over with
+// every round, and never goes down before that. A knock is 1 + this times as fast.
+SUMO_API Fixed Damage(const Wrestler& wrestler);
 
 // Meters from the middle of a wrestler to the front of the belly right now.
 SUMO_API Fixed BellyReach(const Wrestler& wrestler, const SimTuning& tuning);

@@ -178,7 +178,7 @@ TEST(Ring, TheSameTickReplaysTheRound) {
 
 TEST(Ring, TheNextRoundStartsOnTheMarksWithTheScoreKept) {
     SimState state = Leaving(Fixed::FromInt(8));
-    state.wrestlers[1].wobble = Fixed::FromInt(1);
+    state.wrestlers[1].damage = Fixed::FromInt(1);
     state.wrestlers[1].wins = 2;
     state = Run(state, {}, kReset);
     CHECK_EQ(state.reset, 1U);

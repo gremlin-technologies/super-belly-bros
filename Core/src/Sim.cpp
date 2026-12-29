@@ -210,7 +210,6 @@ void Act(SimState& state, const SimState& before, std::size_t player, const SimI
         Skid(wrestler, tuning.skid_drag);
         return;
     }
-    wrestler.wobble = Max(wrestler.wobble - tuning.wobble_fade / kTicksPerSecondFixed, Fixed());
     wrestler.counter -= wrestler.counter > 0 ? 1U : 0U;
     // A hit takes the balance away, so then they skid like anyone else.
     if (wrestler.teeter > 0 && wrestler.recover == 0) {
@@ -299,7 +298,7 @@ struct Pushes {
     Vec2 shift;
     Vec2 push;
     Vec2 knock;
-    Fixed wobble;
+    Fixed damage;
     std::uint32_t recover = 0;
     std::uint32_t pause = 0;
     bool hit = false;
@@ -465,8 +464,8 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
     report(SimEvent::Type::kBellyHit, who[driver], strength, middle, ahead[driver], who[1 - driver]);
 
     for (std::size_t i = 0; i < 2; ++i) {
-        const Fixed knock =
-            Max(pop * times[i] * (tuning.recoil + share[1 - i]), Fixed()) * (one + both[i].wobble);
+        const Fixed fresh_knock = Max(pop * times[i] * (tuning.recoil + share[1 - i]), Fixed());
+        const Fixed knock = fresh_knock * (one + Damage(both[i]));
         Pushes& mine = all[who[i]];
         const Vec2 from = both[1 - i].position;
         if (!mine.hit || knock > mine.hardest ||
@@ -476,7 +475,10 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
         }
         mine.hit = true;
         mine.knock -= ahead[i] * knock;
-        mine.wobble += knock * tuning.wobble_gain;
+        if (clean != i && !perfectly[i]) {
+            // Whoever hit cleanly or timed it perfectly only feels their own recoil.
+            mine.damage += fresh_knock * tuning.damage_gain;
+        }
         mine.recover = std::max(mine.recover, ToTicks(knock * tuning.stun) + 1);
         mine.pause = std::max(
             mine.pause, ToCount(tuning.pause_least + (tuning.pause_most - tuning.pause_least) * Min(strength, one)));
@@ -548,7 +550,7 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
         wrestler.stumble = 0;
         wrestler.passed = 0;
         wrestler.recover = std::max(frozen[i] ? wrestler.recover : 0U, mine.recover);
-        wrestler.wobble = Min(wrestler.wobble + mine.wobble, tuning.wobble_most);
+        wrestler.damage = Min(wrestler.damage + mine.damage, tuning.damage_most);
         wrestler.pause = std::max(wrestler.pause, mine.pause);
         wrestler.hit_by = static_cast<std::uint32_t>(mine.by) + 1;
     }
@@ -809,6 +811,8 @@ Fixed MegaSize(const Wrestler& wrestler, const SimTuning& tuning) {
     const Fixed eased = share * share * (Fixed::FromInt(3) - share * Fixed::FromInt(2));
     return one + (tuning.mega_size - one) * eased;
 }
+
+Fixed Damage(const Wrestler& wrestler) { return wrestler.damage; }
 
 Fixed BellyReach(const Wrestler& wrestler, const SimTuning& tuning) {
     return tuning.belly_radius * MegaSize(wrestler, tuning);
