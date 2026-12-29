@@ -69,11 +69,16 @@ void Bot::Decide(const SimState& seen, const SimTuning& tuning) {
     const Fixed apart = Length(seen.wrestlers[player_].position - seen.wrestlers[target_].position);
     const Fixed close = tuning.belly_radius * Percent(330);
     // Up close there's no time for a full charge, so they go for quick ones.
-    if (roll < (apart < close ? 75U : 60U)) {
+    // Someone who has earned a ridiculous launch wants to use it, and that takes a full one.
+    const bool super = HasSuper(seen.wrestlers[player_], tuning);
+    if (super || roll < (apart < close ? 75U : 60U)) {
         plan_ = Plan::kCharge;
         const std::uint32_t full =
             static_cast<std::uint32_t>((tuning.charge_time * Fixed::FromInt(kTicksPerSecond)).Raw() / Fixed::kOneRaw);
         wanted_charge_ = apart < close ? 2 + random_.Below(full / 2 + 1) : full / 2 + random_.Below(full + 1);
+        if (super) {
+            wanted_charge_ = full;
+        }
         ticks_left_ = wanted_charge_ + 60;
     } else {
         plan_ = Plan::kWait;

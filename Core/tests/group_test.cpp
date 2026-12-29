@@ -123,6 +123,10 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
     int hits = 0;
     int three_at_once = 0;
     int rounds = 0;
+    int super_hits = 0;
+    SimTuning tuning;
+    tuning.combo_needed = Fixed::FromInt(2);
+    tuning.shrink_after = Fixed::FromInt(15);
     for (std::uint32_t players = 3; players <= kMostPlayers; ++players) {
         Random random(players);
         Order order = {0, 1, 2, 3};
@@ -131,11 +135,12 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
         for (int tick = 0; tick < 20000; ++tick) {
             const SimInputs inputs = Crowd(state, random);
             EventList events;
-            state = Step(state, inputs, {}, &events);
-            other = Step(other, Reordered(inputs, order), {});
+            state = Step(state, inputs, tuning, &events);
+            other = Step(other, Reordered(inputs, order), tuning);
             int hit = 0;
             for (const SimEvent& event : events) {
                 hit += event.type == SimEvent::Type::kBellyHit ? 1 : 0;
+                super_hits += event.type == SimEvent::Type::kSuperHit ? 1 : 0;
                 if (event.type == SimEvent::Type::kRoundStarted) {
                     // Everyone went back to their own mark, so take a new order from there.
                     ++rounds;
@@ -155,6 +160,7 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
     }
     CHECK(hits > 500);
     CHECK(three_at_once > 20);
+    CHECK(super_hits > 5);
     CHECK(rounds > 20);
 }
 

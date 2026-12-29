@@ -33,7 +33,9 @@ void ASumoHUD::DrawHUD()
 		if (Feet.Z > -100.0)
 		{
 			const FVector Head = Project(Feet + FVector(0.0, 0.0, MarkerHeight), false);
-			DrawCentered(FString::Printf(TEXT("P%d"), Player + 1), Head.Y, Head.X, FSumoScreen::TextColor(Player));
+			const bool bSuper = sumo::HasSuper(State.wrestlers[Player], Game->GetRules());
+			const FString Name = FString::Printf(TEXT("P%d%s"), Player + 1, bSuper ? TEXT(" !!!") : TEXT(""));
+			DrawCentered(Name, Head.Y, Head.X, FSumoScreen::TextColor(Player));
 		}
 	}
 

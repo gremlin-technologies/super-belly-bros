@@ -97,6 +97,16 @@ struct SimTuning {
     Fixed bump_keep = Fixed::FromRatio(1, 10);
     Fixed bump_return = Fixed::FromRatio(15, 10);
 
+    // Clean hits in a row that earn one ridiculous launch. A perfect bump counts double. With 0
+    // there are no combos.
+    Fixed combo_needed = Fixed();
+    // How strong a hit has to be to count, and to end the other one's row. 1 is a full launch
+    // into someone who stands still.
+    Fixed combo_strength = Fixed::FromRatio(45, 100);
+    // How much further a ridiculous launch sends them, and how much faster it goes.
+    Fixed super_power = Fixed::FromRatio(25, 10);
+    Fixed super_speed = Fixed::FromRatio(12, 10);
+
     // Meters from the middle to the rope with two players.
     Fixed ring_radius = Fixed::FromRatio(455, 100);
     // Meters added for the third player, and again for the fourth.
@@ -162,6 +172,10 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("bump_window", tuning.bump_window);
     visit("bump_keep", tuning.bump_keep);
     visit("bump_return", tuning.bump_return);
+    visit("combo_needed", tuning.combo_needed);
+    visit("combo_strength", tuning.combo_strength);
+    visit("super_power", tuning.super_power);
+    visit("super_speed", tuning.super_speed);
     visit("ring_radius", tuning.ring_radius);
     visit("ring_extra", tuning.ring_extra);
     visit("teeter_speed", tuning.teeter_speed);
@@ -204,6 +218,11 @@ struct Wrestler {
     // Who hit them last this round, counting from 1. 0 is nobody. They get the credit for a
     // ring-out.
     std::uint32_t hit_by = 0;
+    // Clean hits in a row this round, up to combo_needed. Then the next full launch is
+    // ridiculous.
+    std::uint32_t combo = 0;
+    // 1 during a ridiculous launch.
+    std::uint32_t super = 0;
     // Rounds won.
     std::uint32_t wins = 0;
 };
@@ -254,6 +273,8 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.out);
         visit(wrestler.pause);
         visit(wrestler.hit_by);
+        visit(wrestler.combo);
+        visit(wrestler.super);
         visit(wrestler.wins);
     }
 }
@@ -272,6 +293,13 @@ struct SimEvent {
         kBellyHit,
         // Comes with kBellyHit. player is the one who timed it.
         kPerfectBump,
+        // player has earned a ridiculous launch.
+        kSuperEarned,
+        // Comes with kLaunched.
+        kSuperLaunched,
+        // Comes with kBellyHit. player sent other flying with all of it, by launching or by a
+        // perfect bump against it.
+        kSuperHit,
         // direction is out of the ring for these three.
         kTeeterStarted,
         kSaved,
@@ -306,7 +334,7 @@ struct SimEvent {
 class EventList {
 public:
     // Enough for everyone to hit everyone and fall in one tick.
-    static constexpr std::size_t kMost = 24;
+    static constexpr std::size_t kMost = 32;
 
     void Add(const SimEvent& event) {
         if (count_ < kMost) {
@@ -321,6 +349,9 @@ private:
     std::array<SimEvent, kMost> events_;
     std::size_t count_ = 0;
 };
+
+// Whether their next full launch is ridiculous.
+SUMO_API bool HasSuper(const Wrestler& wrestler, const SimTuning& tuning);
 
 // How full a charge is, from 0 to 1.
 SUMO_API Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning);

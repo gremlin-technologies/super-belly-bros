@@ -475,6 +475,24 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Topples over"), Show.GetPose(1).Location.Z < -100.0);
 	}
 
+	// Everyone sees who has a ridiculous launch: the belly is bigger and changes color.
+	{
+		sumo::SimTuning Rules;
+		Rules.combo_needed = sumo::Fixed::FromInt(2);
+		FSumoShow Show;
+		Show.SetTuning(Tuning.GetShow(), Rules);
+		sumo::SimState State = sumo::StartState();
+		State.wrestlers[0].combo = 2;
+		State.wrestlers[1].combo = 1;
+		const FVector Shown[] = {SumoUnits::ToWorld(State.wrestlers[0].position), SumoUnits::ToWorld(State.wrestlers[1].position)};
+		for (int32 Frame = 0; Frame < 60; ++Frame)
+		{
+			Show.Update(1.0 / 60.0, State, Shown);
+		}
+		TestTrue(TEXT("A bright belly"), Show.GetPose(0).Rainbow > 0.95 && Show.GetPose(1).Rainbow < 0.05);
+		TestTrue(TEXT("A bigger one"), Show.GetPose(0).BellySize > Show.GetPose(1).BellySize + 0.1);
+	}
+
 	// Whoever won the match hops until the next one, whatever the match does.
 	{
 		FSumoShow Show;
