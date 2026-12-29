@@ -11,10 +11,11 @@ owner can still change it.
 - **Two clean hits in a row earn one ridiculous launch,** and a perfect bump counts as two, so
   it earns one alone. The plan was three, but then only 2 out of 5 matches between two bots
   had one at all. With two there is about one per match, and 3 to 6 with three or four
-  players. `combo_needed` changes it, and 0 turns combos off.
+  players. `combo_needed` changes it. The preset `no-combos` turns them off.
 - **A clean hit is a launch that brings more speed than the other one and hits at least 0.45
   as hard as a full launch.** That same hit ends the other one's row, also when they had
-  already earned one.
+  already earned one. Bots lose about three out of four that way: with two they earn 3.6 a
+  match and launch 0.9. If that feels unfair, an earned one could survive a hit.
 - **The next full charge uses it up,** whether it lands or not. Shorter launches save it.
 - **It sends them 2.5 times as hard and flies 1.2 times as fast.** In bot matches 4 to 6 out
   of 10 land, and 84% to 100% of those end in a ring-out. A perfect bump sends all of it back.

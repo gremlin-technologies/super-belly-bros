@@ -57,9 +57,9 @@ without that player.
 
 All of this works while you play.
 
-- **F2, or View on a controller:** the next preset: `bouncy`, `ridiculous`, `roomy`
-  and `soft`, and then the values without a preset. `roomy` is the standard feel in a wider
-  ring, for longer rounds.
+- **F2, or View on a controller:** the next preset: `bouncy`, `no-combos`, `ridiculous`,
+  `roomy` and `soft`, and then the values without a preset. `roomy` is the standard feel in a
+  wider ring, for longer rounds. `no-combos` is the standard feel without ridiculous launches.
 - **F1 or Tab:** a slider for every value. Hover over one to see what it does. **Save** keeps
   your values as a preset of your own, and **Copy** gives you the changes as text for an issue.
 - **A text editor:** the files are in `Sumo/Tuning`. The game picks up a saved file right

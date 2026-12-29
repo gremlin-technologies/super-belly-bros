@@ -33,7 +33,7 @@ The risk is built in: a full charge that misses carries you toward the edge.
 - **Earning one:** two clean hits in a row, or one perfect bump, earn one ridiculous launch. Taking a hard hit ends your row.
 - **Seeing it coming:** the belly grows, trembles and runs through all colors, so everyone knows.
 - **Using it:** your next full charge goes 2.5 times as hard. If you miss, it's gone, and a perfect bump sends all of it back at you.
-- **Turning it off:** set `combo_needed` to 0 in the F1 panel.
+- **Turning it off:** press F2, or View on a controller, until it says `no-combos`.
 
 ### What stops a stalemate
 
