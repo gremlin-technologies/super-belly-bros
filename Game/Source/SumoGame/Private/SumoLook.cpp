@@ -94,7 +94,7 @@ FLinearColor FSumoLook::GetHair() const
 
 double FSumoLook::GetClothes() const
 {
-	constexpr double Thick[] = {2.5, 4.6, 2.5, 2.5, 7.5, 4.0};
+	constexpr double Thick[] = {2.5, 4.6, 2.5, 4.0, 7.5, 5.8};
 	static_assert(UE_ARRAY_COUNT(Thick) == UE_ARRAY_COUNT(Bodies), "One for each body");
 	return Thick[Get(ESumoPick::Body)];
 }
