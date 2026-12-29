@@ -5,13 +5,21 @@
 #include "Engine/Font.h"
 #include "Engine/World.h"
 #include "SumoGameMode.h"
+#include "SumoWrestler.h"
 
 #include "sumo/Sim.h"
 
 namespace
 {
 // In centimeters, over the top of a wrestler's head.
-constexpr double MarkerHeight = 260.0;
+constexpr double MarkerHeight = 340.0;
+constexpr float BetweenScores = 180.0f;
+
+// Lighter than on the body, so it reads on a dark background.
+FLinearColor TextColor(int32 Player)
+{
+	return FMath::Lerp(ASumoWrestler::GetPlayerColor(Player), FLinearColor::White, 0.35f);
+}
 }
 
 void ASumoHUD::DrawHUD()
@@ -37,26 +45,44 @@ void ASumoHUD::DrawHUD()
 		static_cast<unsigned long long>(sumo::HashState(State)));
 	DrawText(Text, FLinearColor::White, 24.0f, 20.0f, GEngine->GetMediumFont());
 
-	const sumo::Wrestler& Red = State.wrestlers[0];
-	const sumo::Wrestler& Blue = State.wrestlers[1];
-	DrawCentered(FString::Printf(TEXT("P1 %u : %u P2"), Red.wins, Blue.wins), 20.0f, 0.5f * Canvas->ClipX);
+	const int32 Players = static_cast<int32>(State.players);
+	const float Middle = 0.5f * Canvas->ClipX;
+	int32 Winner = INDEX_NONE;
+	for (int32 Player = 0; Player < Players; ++Player)
+	{
+		const FLinearColor Color = TextColor(Player);
+		DrawCentered(FString::Printf(TEXT("P%d  %u"), Player + 1, State.wrestlers[Player].wins), 20.0f,
+			Middle + BetweenScores * (Player - 0.5f * (Players - 1)), Color);
+		Winner = State.wrestlers[Player].out == 0 ? Player : Winner;
+
+		// A name over each head, for anyone who can't tell the colors apart.
+		const FVector Feet = Game->GetFeet(Player);
+		if (Feet.Z > -100.0)
+		{
+			const FVector Head = Project(Feet + FVector(0.0, 0.0, MarkerHeight), false);
+			DrawCentered(FString::Printf(TEXT("P%d"), Player + 1), Head.Y, Head.X, Color);
+		}
+	}
 	if (State.reset > 0)
 	{
-		const bool bBoth = Red.out != 0 && Blue.out != 0;
-		DrawCentered(bBoth ? TEXT("Same moment! Again") : (Red.out != 0 ? TEXT("P2 wins the round") : TEXT("P1 wins the round")),
-			70.0f, 0.5f * Canvas->ClipX);
+		DrawCentered(Winner == INDEX_NONE ? FString(TEXT("Same moment! Again"))
+			: FString::Printf(TEXT("P%d wins the round"), Winner + 1), 70.0f, Middle,
+			Winner == INDEX_NONE ? FLinearColor::White : TextColor(Winner));
 	}
 
-	const FLinearColor Colors[] = {FLinearColor(1.0f, 0.35f, 0.3f), FLinearColor(0.35f, 0.6f, 1.0f)};
-	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
+	float Line = Canvas->ClipY - 130.0f;
+	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
 	{
-		// A name over each head, for anyone who can't tell the colors apart.
-		const FVector Head = Project(Game->GetShownLocation(Player) + FVector(0.0, 0.0, MarkerHeight), false);
-		DrawCentered(FString::Printf(TEXT("P%d"), Player + 1), Head.Y, Head.X, Colors[Player]);
 		const FString Seat = Game->GetSeatMessage(Player);
-		if (!Seat.IsEmpty())
+		if (!Seat.IsEmpty() && Player == static_cast<int32>(State.players))
 		{
-			DrawCentered(Seat, Canvas->ClipY - 130.0f + 50.0f * Player, 0.5f * Canvas->ClipX, Colors[Player]);
+			// Two can play without this one, so it stays small.
+			DrawText(Seat, TextColor(Player), 24.0f, Canvas->ClipY - 70.0f, GEngine->GetMediumFont());
+		}
+		else if (!Seat.IsEmpty())
+		{
+			DrawCentered(Seat, Line, Middle, TextColor(Player));
+			Line += 45.0f;
 		}
 	}
 

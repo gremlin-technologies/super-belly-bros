@@ -7,24 +7,31 @@ TEST(Seats, TheFirstToJoinPlaysTheLeftWrestler) {
     Seats seats;
     CHECK_EQ(seats.DeviceOf(0), Seats::kNobody);
     CHECK(seats.Join(7));
-    CHECK(!seats.IsFull());
+    CHECK_EQ(seats.Count(), 1U);
     CHECK(seats.Join(3));
-    CHECK(seats.IsFull());
+    CHECK_EQ(seats.Count(), 2U);
+    CHECK(!seats.IsFull());
     CHECK_EQ(seats.DeviceOf(0), 7);
     CHECK_EQ(seats.DeviceOf(1), 3);
     CHECK_EQ(seats.SeatOf(3), std::size_t{1});
     CHECK_EQ(seats.SeatOf(4), Seats::kSeats);
 }
 
-TEST(Seats, ASeatIsKeptAndAThirdDeviceWaits) {
+TEST(Seats, ASeatIsKeptAndAFifthDeviceWaits) {
     Seats seats;
     seats.Join(7);
     CHECK(!seats.Join(7));
     CHECK_EQ(seats.DeviceOf(1), Seats::kNobody);
-    seats.Join(3);
-    CHECK(!seats.Join(5));
+    for (const std::int32_t device : {3, 5, 9}) {
+        CHECK(seats.Join(device));
+    }
+    CHECK(seats.IsFull());
+    CHECK(!seats.Join(4));
+    CHECK_EQ(seats.Count(), 4U);
     CHECK_EQ(seats.DeviceOf(0), 7);
     CHECK_EQ(seats.DeviceOf(1), 3);
+    CHECK_EQ(seats.DeviceOf(2), 5);
+    CHECK_EQ(seats.DeviceOf(3), 9);
 }
 
 TEST(Seats, AnUnpluggedDeviceComesBackToItsSeat) {

@@ -11,7 +11,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 struct FSumoPose;
 
-// Shows one wrestler as a plain capsule with a belly and two eyes. It only goes where it's
+// Shows one wrestler as a plain capsule with a belly, two eyes and a hat. It only goes where it's
 // told: the match in the core decides where that is, and the show how it looks.
 UCLASS()
 class SUMOGAME_API ASumoWrestler : public AActor
@@ -21,7 +21,12 @@ class SUMOGAME_API ASumoWrestler : public AActor
 public:
 	ASumoWrestler();
 
-	void SetColor(const FLinearColor& InColor);
+	// The color and the hat that go with a seat. The hats have different outlines, for anyone
+	// who can't tell the colors apart.
+	void SetPlayer(int32 Player);
+	static FLinearColor GetPlayerColor(int32 Player);
+	virtual void BeginPlay() override;
+
 	void ShowPose(const FSumoPose& Pose);
 
 private:
@@ -44,6 +49,10 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Sumo")
 	TArray<TObjectPtr<UStaticMeshComponent>> Pupils;
+
+	// Two parts for each player, in order. Only one pair shows.
+	UPROPERTY(VisibleAnywhere, Category = "Sumo")
+	TArray<TObjectPtr<UStaticMeshComponent>> Hats;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;

@@ -53,11 +53,18 @@ public:
 	void Update(double Seconds, const sumo::SimState& State, TConstArrayView<FVector> Shown);
 
 	const FSumoPose& GetPose(int32 Player) const { return Bodies[Player].Pose; }
+	// Someone who's out pressed the belly button. They jump on the bench, if they're there yet.
+	void Cheer(int32 Player);
 	// Aspect is the width of the picture over its height.
 	FSumoCameraPose GetCamera(double Aspect) const;
 
-	// The camera without any effects.
-	static FSumoCameraPose RestingCamera();
+	// The camera without any effects, for a ring this wide in centimeters. It stays put for
+	// rings up to the usual size and backs off for wider ones.
+	static FSumoCameraPose RestingCamera(double RingRadius = 0.0);
+
+	// Behind the ring is a bench for whoever is out while others play on. This is the middle
+	// of its top.
+	static FVector BenchMiddle(double RingRadius);
 	// The field of view that keeps all points well inside the picture, and at least Wanted.
 	static double FitFieldOfView(const FSumoCameraPose& Camera, double Wanted, double Aspect,
 		TConstArrayView<FVector> Points);
@@ -80,6 +87,8 @@ private:
 		// How flat to stay for as long as the hit pause lasts.
 		double PressedFlat = 0.0;
 		FVector LastVelocity = FVector::ZeroVector;
+		// Seconds since they went out.
+		double OutFor = 0.0;
 		// Who they look at.
 		int32 Rival = INDEX_NONE;
 	};
@@ -90,12 +99,14 @@ private:
 
 	void UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& Shown,
 		const FVector& LookAt, double RingRadius) const;
+	void UpdateWatcher(FBody& Body, int32 Player, double Seconds, double RingRadius) const;
 
 	sumo::ShowTuning Tuning;
 	sumo::SimTuning Rules;
 	FBody Bodies[sumo::kMostPlayers];
 
 	double Time = 0.0;
+	double WidestRing = 0.0;
 	double Zoom = 0.0;
 	double Shake = 0.0;
 	FVector HitSpot = FVector::ZeroVector;

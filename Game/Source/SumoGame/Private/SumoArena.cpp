@@ -16,6 +16,7 @@ namespace
 {
 // Unreal works in centimeters. Unreal's basic cylinder is 100 across and 100 tall.
 constexpr double RingHeight = 40.0;
+const FVector BenchSize(640.0, 130.0, 100.0);
 constexpr double BasicShapeSize = 100.0;
 }
 
@@ -24,6 +25,7 @@ ASumoArena::ASumoArena()
 	PrimaryActorTick.bCanEverTick = false;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
 		TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
@@ -32,9 +34,19 @@ ASumoArena::ASumoArena()
 	SetRootComponent(Ring);
 	Ring->SetStaticMesh(Cylinder.Object);
 	Ring->SetMaterial(0, Material.Object);
-	SetRingRadius(sumo::SimTuning().ring_radius);
 	Ring->SetRelativeLocation(FVector(0.0, 0.0, -0.5 * RingHeight));
 	Ring->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Bench = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Bench"));
+	Bench->SetupAttachment(Ring);
+	Bench->SetUsingAbsoluteLocation(true);
+	Bench->SetUsingAbsoluteScale(true);
+	Bench->SetStaticMesh(Cube.Object);
+	Bench->SetMaterial(0, Material.Object);
+	Bench->SetRelativeScale3D(BenchSize / BasicShapeSize);
+	Bench->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Bench->SetVisibility(false);
+	SetRingRadius(sumo::SimTuning().ring_radius);
 
 	KeyLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("KeyLight"));
 	KeyLight->SetupAttachment(Ring);
@@ -64,9 +76,12 @@ void ASumoArena::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	if (UMaterialInstanceDynamic* Color = Ring->CreateAndSetMaterialInstanceDynamic(0))
+	for (UStaticMeshComponent* Part : {Ring.Get(), Bench.Get()})
 	{
-		Color->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 0.35f, 0.37f));
+		if (UMaterialInstanceDynamic* Color = Part->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			Color->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 0.35f, 0.37f));
+		}
 	}
 }
 
@@ -74,6 +89,13 @@ void ASumoArena::SetRingRadius(sumo::Fixed Meters)
 {
 	const double Width = 2.0 * SumoUnits::ToCentimeters(Meters) / BasicShapeSize;
 	Ring->SetWorldScale3D(FVector(Width, Width, RingHeight / BasicShapeSize));
+	Bench->SetRelativeLocation(
+		FSumoShow::BenchMiddle(SumoUnits::ToCentimeters(Meters)) - FVector(0.0, 0.0, 0.5 * BenchSize.Z));
+}
+
+void ASumoArena::ShowBench(bool bShow)
+{
+	Bench->SetVisibility(bShow);
 }
 
 void ASumoArena::ShowCamera(const FSumoCameraPose& Pose)
