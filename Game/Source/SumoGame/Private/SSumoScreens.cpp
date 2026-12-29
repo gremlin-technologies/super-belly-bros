@@ -408,7 +408,7 @@ TSharedRef<SWidget> SSumoScreens::MakeColumn(int32 Seat)
 		];
 	for (int32 Index = 0; Index < FSumoLook::PickCount; ++Index)
 	{
-		Items->AddSlot().AutoHeight()[MakePick(Seat, Index)];
+		Items->AddSlot().AutoHeight().Padding(0.0f, 3.0f)[MakePick(Seat, Index)];
 	}
 	Items->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 4.0f, 0.0f, 0.0f)
 	[
@@ -448,7 +448,7 @@ TSharedRef<SWidget> SSumoScreens::MakePick(int32 Seat, int32 Index)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
 				SNew(SBox)
-				.WidthOverride(84.0f)
+				.WidthOverride(80.0f)
 				.HAlign(HAlign_Left)
 				[
 					MakeLine(15, [Line]() { return Line() ? Line()->Title : FString(); }, EStyle::Plain)
