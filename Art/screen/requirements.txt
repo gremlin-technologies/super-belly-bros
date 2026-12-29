@@ -1,0 +1,7 @@
+# What draw_screen.py installs, with exact versions, because a new release could draw a pixel
+# differently and then --check fails. For Python 3.13.
+fonttools==4.69.1
+numpy==2.5.3
+pillow==13.0.0
+scikit-image==0.26.0
+shapely==2.2.0

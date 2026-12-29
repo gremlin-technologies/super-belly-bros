@@ -33,7 +33,7 @@ The risk is built in. A full charge that misses carries you toward the edge, and
 
 ### Mega belly
 
-- **Earning it:** three perfect blocks, dodges or bumps, in any mix. The count stays from round to round and starts over with a new match. Plain hits don't count.
+- **Earning it:** three perfect blocks, dodges or bumps, in any mix. Each one fills in a little burst under your score. The count stays from round to round and starts over with a new match. Plain hits don't count.
 - **Seeing it coming:** the whole wrestler grows by 30% in a quarter of a second and gets a much bigger belly, with a silly face, so everyone knows. They reach that much further too.
 - **Using it:** the 6 seconds start with your first launch, and every launch until then goes 2.5 times as hard. A new round ends it, but one you haven't used yet stays.
 - **Living with it:** a sidestep dodges it, and a perfect block or bump sends all of it back.

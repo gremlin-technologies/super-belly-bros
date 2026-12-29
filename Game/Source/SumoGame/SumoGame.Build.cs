@@ -20,5 +20,12 @@ public class SumoGame : ModuleRules
 			RuntimeDependencies.Add("$(ProjectDir)/Tuning/" + Path.GetRelativePath(Tuning, Source).Replace('\\', '/'), Source,
 				StagedFileType.NonUFS);
 		}
+		// The drawings and the letters for the screen. They aren't Unreal's own files, so a packaged game
+		// only has them when it is told to.
+		string Screen = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../Content/Screen"));
+		foreach (string Source in Directory.GetFiles(Screen))
+		{
+			RuntimeDependencies.Add("$(ProjectDir)/Content/Screen/" + Path.GetFileName(Source), StagedFileType.NonUFS);
+		}
 	}
 }

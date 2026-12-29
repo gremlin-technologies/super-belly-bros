@@ -4,6 +4,29 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: Inked screens (SUMO-87)
+
+### Settled
+
+- **Little bursts instead of "Perfect: 0 of 3".** They are the drawing behind WHAM, without words.
+- **The rest of the screen is as artful as that,** in the same ink and marker.
+
+### Defaults
+
+- **Three empty bursts under each score fill in as they are earned,** and the newest one jumps. For a
+  moment after a perfect one they show over the wrestler's head too. During a mega belly they turn pink and run
+  out one after the other, so there is no number for it.
+- **The score is a row of golden bellies,** one for each round it takes to win.
+- **The letters are a font of our own,** with the strokes of the hit words. Capitals and small letters are both
+  capitals, a little different from each other, so it looks written by hand.
+- **On the arena letters are cut out of paper,** with an ink edge and a paper edge, so they read on any
+  arena. Lists, hints and the menu are plain ink on paper cards.
+- **The clock is an alarm clock** that turns red for the last three seconds.
+- **`Art/screen/draw_screen.py` draws all of it,** and its files are in the repo. The build doesn't run it.
+  They are small, so they go straight into Git and not through LFS.
+- **They are loose files in a packaged game,** in `Sumo/Content/Screen`, like the tuning. Whoever swaps a
+  picture there sees it after a restart.
+
 ## 2026-12-29: First to three (SUMO-86)
 
 ### Settled
