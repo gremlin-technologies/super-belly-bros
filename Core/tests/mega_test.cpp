@@ -224,7 +224,7 @@ TEST(Mega, WithNoneNeededNobodyGetsIt) {
 
 TEST(Mega, WhatIsNotUsedYetStaysFromRoundToRoundAndGoesWithTheMatch) {
     SimTuning tuning = Rules();
-    tuning.wins_for_two = Fixed::FromInt(2);
+    tuning.wins_needed = Fixed::FromInt(2);
     tuning.countdown_time = Fixed::FromInt(1);
     SimState state = StartState();
     state.wrestlers[0].perfects = 2;

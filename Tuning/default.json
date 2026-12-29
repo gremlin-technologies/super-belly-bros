@@ -76,7 +76,6 @@
   "Match": {
     "countdown_time": { "value": 1.2, "min": 0, "max": 5, "unit": "s", "note": "Everyone stands still on their marks before a round" },
     "countdown_first": { "value": 1.8, "min": 0, "max": 5, "unit": "s", "note": "Added before the first round, to find yourself and read the hint" },
-    "wins_for_two": { "value": 2, "min": 0, "max": 9, "unit": "rounds", "note": "Rounds that win a match of two. With 0 it never ends" },
-    "wins_for_more": { "value": 3, "min": 0, "max": 9, "unit": "rounds", "note": "The same for three and four players" }
+    "wins_needed": { "value": 3, "min": 0, "max": 9, "unit": "rounds", "note": "Rounds that win a match, however many play. With 0 it never ends" }
   }
 }
