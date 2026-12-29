@@ -7,12 +7,15 @@
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USceneComponent;
+class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+struct FSumoAct;
 struct FSumoPose;
 
-// Shows one wrestler as a plain capsule with a belly, two eyes and a hat. It only goes where it's
-// told: the match in the core decides where that is, and the show how it looks.
+// Shows one wrestler: the dumpling from Art/wrestler, or a plain capsule with a belly, two eyes and
+// a hat. It only goes where it's told: the match in the core decides where that is, the show how
+// it stands and the acting what it does.
 UCLASS()
 class SUMOGAME_API ASumoWrestler : public AActor
 {
@@ -27,7 +30,12 @@ public:
 	static FLinearColor GetPlayerColor(int32 Player);
 	virtual void BeginPlay() override;
 
-	void ShowPose(const FSumoPose& Pose);
+	// Trades the capsule for the model that was made in Blender. Without a model it stays a
+	// capsule and returns false. Call it after BeginPlay.
+	bool UseModel();
+	const USkeletalMeshComponent* GetModel() const { return Model; }
+
+	void ShowPose(const FSumoPose& Pose, const FSumoAct& Act);
 
 private:
 	UStaticMeshComponent* AddPart(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material,
@@ -56,6 +64,14 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> Model;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> ModelPaint;
+
+	void ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act);
 
 	FLinearColor Color = FLinearColor::Gray;
 };

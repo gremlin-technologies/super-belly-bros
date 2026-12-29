@@ -1,17 +1,25 @@
 #include "SumoWrestler.h"
 
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SumoActing.h"
+#include "SumoAnimInstance.h"
 #include "SumoShow.h"
 #include "UObject/ConstructorHelpers.h"
 
 #include "sumo/Sim.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogSumoWrestler, Log, All);
+
 namespace
 {
+// Art/import makes it from Art/wrestler.
+const TCHAR* const ModelPath = TEXT("/Game/Art/SK_Dumpling.SK_Dumpling");
 // In centimeters. The belly reaches 75 in front of the middle, which is belly_radius in
 // Tuning/default.json. X is the way a wrestler faces.
 constexpr double BodyRadius = 58.0;
@@ -132,9 +140,64 @@ void ASumoWrestler::BeginPlay()
 	}
 }
 
-void ASumoWrestler::ShowPose(const FSumoPose& Pose)
+bool ASumoWrestler::UseModel()
+{
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, ModelPath);
+	if (!Mesh)
+	{
+		UE_LOG(LogSumoWrestler, Error, TEXT("Sumo has no model at %s."), ModelPath);
+		return false;
+	}
+	Model = NewObject<USkeletalMeshComponent>(this, TEXT("Model"));
+	Model->SetupAttachment(Feet);
+	// Unreal's models face along Y, the game's wrestlers along X.
+	Model->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
+	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Model->SetSkeletalMesh(Mesh);
+	Model->SetAnimInstanceClass(USumoAnimInstance::StaticClass());
+	Model->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Model->RegisterComponent();
+	ModelPaint = Model->CreateAndSetMaterialInstanceDynamic(0);
+
+	TInlineComponentArray<UStaticMeshComponent*> Capsule(this);
+	for (UStaticMeshComponent* Part : Capsule)
+	{
+		Part->SetVisibility(false);
+	}
+	UE_LOG(LogSumoWrestler, Display, TEXT("Sumo model %s with %d bones and %d shapes"), *Mesh->GetName(),
+		Mesh->GetRefSkeleton().GetNum(), Mesh->GetMorphTargets().Num());
+	return true;
+}
+
+void ASumoWrestler::ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act)
+{
+	if (USumoAnimInstance* Animation = Cast<USumoAnimInstance>(Model->GetAnimInstance()))
+	{
+		Animation->Bones = Act.Bones;
+	}
+	for (const TPair<FName, float>& Shape : Act.Shapes)
+	{
+		Model->SetMorphTarget(Shape.Key, Shape.Value);
+	}
+	if (ModelPaint)
+	{
+		// The belt and the cord keep the player's color, also when the dough changes its own.
+		ModelPaint->SetVectorParameterValue(TEXT("Player"), Color);
+		ModelPaint->SetVectorParameterValue(TEXT("Dough"),
+			FLinearColor(static_cast<float>(Pose.Hue), 0.55f, 1.0f).HSVToLinearRGB());
+		ModelPaint->SetScalarParameterValue(TEXT("DoughAmount"), 0.75f * static_cast<float>(Pose.Rainbow));
+		ModelPaint->SetScalarParameterValue(TEXT("GlowAmount"), 0.7f * static_cast<float>(Pose.Flash));
+	}
+}
+
+void ASumoWrestler::ShowPose(const FSumoPose& Pose, const FSumoAct& Act)
 {
 	SetActorTransform(FTransform(Pose.Rotation, Pose.Location, Pose.Scale));
+	if (Model)
+	{
+		ShowModelPose(Pose, Act);
+		return;
+	}
 	Belly->SetRelativeLocation(BellyMiddle + Pose.BellyShift);
 	Belly->SetRelativeScale3D(FVector(2.0 * BellyRadius * Pose.BellySize / BasicShapeSize));
 	const float Flash = static_cast<float>(Pose.Flash);
