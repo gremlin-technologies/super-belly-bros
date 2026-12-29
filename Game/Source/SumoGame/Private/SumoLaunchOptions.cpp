@@ -36,9 +36,9 @@ FSumoLaunchOptions FSumoLaunchOptions::Parse(const TCHAR* CommandLine)
 		{
 			Options.bScripted = true;
 		}
-		else if (Words[Index] == TEXT("--new-look"))
+		else if (Words[Index] == TEXT("--capsules"))
 		{
-			Options.bNewLook = true;
+			Options.bCapsules = true;
 		}
 		else if (Words[Index] == TEXT("--hold-keys"))
 		{

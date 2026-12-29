@@ -1,0 +1,171 @@
+"""Soft shapes as formulas, and the meshes made from them.
+
+A shape is a function that takes points and gives their distance to its surface, negative
+inside. Joining two with `blend` melts them together like dough. Lengths are in centimeters.
+"""
+import numpy as np
+from skimage import measure
+
+
+def vec(*values):
+    return np.array(values, float)
+
+
+def smooth(value, low, high):
+    """0 up to `low`, 1 from `high`, and a soft S in between."""
+    share = np.clip((value - low) / (high - low), 0.0, 1.0)
+    return share * share * (3.0 - 2.0 * share)
+
+
+def linear(code):
+    """A color like #ffe9cc as the amounts of light Unreal works with."""
+    values = np.array([int(code[i : i + 2], 16) for i in (1, 3, 5)]) / 255.0
+    return np.where(values <= 0.04045, values / 12.92, ((values + 0.055) / 1.055) ** 2.4)
+
+
+# --- Shapes ---------------------------------------------------------------------------
+
+
+def egg(points, middle, radii):
+    offset = points - np.asarray(middle, float)
+    radii = np.asarray(radii, float)
+    near = np.sqrt(((offset / radii) ** 2).sum(-1))
+    slope = np.sqrt(((offset / radii**2) ** 2).sum(-1))
+    return np.where(slope < 1e-9, -radii.min(), near * (near - 1.0) / np.maximum(slope, 1e-9))
+
+
+def sausage(points, start, end, start_radius, end_radius):
+    start, end = np.asarray(start, float), np.asarray(end, float)
+    along = end - start
+    share = np.clip(((points - start) @ along) / max(along @ along, 1e-9), 0.0, 1.0)
+    share = 0.5 * share + 0.5 * share * share * (3.0 - 2.0 * share)
+    return np.linalg.norm(points - start - share[..., None] * along, axis=-1) - (
+        start_radius + (end_radius - start_radius) * share
+    )
+
+
+def blend(first, second, width):
+    near = np.maximum(width - np.abs(first - second), 0.0) / width
+    return np.minimum(first, second) - near**3 * width / 6.0
+
+
+def slope(shape, points, step=0.2):
+    sides = [shape(points + step * axis) - shape(points - step * axis) for axis in np.eye(3)]
+    result = np.stack(sides, -1)
+    return result / np.maximum(np.linalg.norm(result, axis=1, keepdims=True), 1e-9)
+
+
+def onto(shape, points, rounds=4):
+    """Moves points to the surface, the shortest way."""
+    points = points.copy()
+    for _ in range(rounds):
+        points -= slope(shape, points) * np.clip(shape(points), -4.0, 4.0)[:, None]
+    return points
+
+
+def cast(shape, start, way, rounds=90):
+    """Where rays first meet the surface."""
+    far = np.zeros(len(start))
+    for _ in range(rounds):
+        far += np.clip(0.8 * shape(start + way * far[:, None]), -5.0, 20.0)
+    return start + way * far[:, None]
+
+
+# --- Meshes ---------------------------------------------------------------------------
+
+
+def skin(shape, low, high, size):
+    """The surface of a shape as triangles about `size` across."""
+    axes = [np.arange(a, b + size, size) for a, b in zip(low, high)]
+    grid = np.stack(np.meshgrid(*axes, indexing="ij"), -1)
+    volume = np.stack([shape(layer.reshape(-1, 3)).reshape(layer.shape[:2]) for layer in grid])
+    points, faces, _, _ = measure.marching_cubes(volume, 0.0, spacing=(size,) * 3)
+    return onto(shape, points + vec(*low), 3), faces[:, ::-1]
+
+
+def sheet(rows, columns, around=False):
+    """The triangles of a grid of points, row by row. `around` joins the last column to the first."""
+    faces = []
+    for row in range(rows - 1):
+        for column in range(columns if around else columns - 1):
+            after = (column + 1) % columns
+            a, b = row * columns + column, row * columns + after
+            c, d = a + columns, b + columns
+            faces += [(a, c, d), (a, d, b)]
+    return np.array(faces)
+
+
+def outward(points, faces):
+    """Turns a closed mesh right side out."""
+    a, b, c = (points[faces[:, i]] for i in range(3))
+    return faces if np.einsum("ij,ij->i", a, np.cross(b, c)).sum() > 0 else faces[:, ::-1]
+
+
+def ball(middle, radii, around=24, turn=np.eye(3)):
+    down = np.linspace(0.0, np.pi, around // 2 + 1)
+    turns = np.linspace(0.0, 2.0 * np.pi, around, endpoint=False)
+    points = np.stack(
+        [
+            np.outer(np.sin(down), np.cos(turns)),
+            np.outer(np.sin(down), np.sin(turns)),
+            np.outer(np.cos(down), np.ones(around)),
+        ],
+        -1,
+    ).reshape(-1, 3)
+    points = points * np.broadcast_to(radii, 3) @ turn.T
+    return points + np.asarray(middle, float), outward(points, sheet(len(down), around, True))
+
+
+def tube(path, radius, around=10, closed=False):
+    """A rope along a path, with round ends."""
+    path = np.asarray(path, float)
+    count = len(path)
+    radius = np.broadcast_to(radius, count).astype(float)
+    ways = np.roll(path, -1, 0) - np.roll(path, 1, 0) if closed else np.gradient(path, axis=0)
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+    side = np.cross(ways[0], vec(0.31, 0.2, 0.9))
+    sides = []
+    for way in ways:
+        side = side - way * (side @ way)
+        side = side / np.linalg.norm(side)
+        sides.append(side)
+    sides = np.array(sides)
+    others = np.cross(ways, sides)
+    if closed:
+        path, radius, sides, others = (np.concatenate([a, a[:1]]) for a in (path, radius, sides, others))
+    else:
+        # The ends close in quarter circles.
+        bend = np.linspace(0.0, 0.5 * np.pi, 5)[1:]
+        front = [path[0] - ways[0] * radius[0] * np.sin(b) for b in bend[::-1]]
+        back = [path[-1] + ways[-1] * radius[-1] * np.sin(b) for b in bend]
+        small = np.maximum(np.cos(bend), 0.01)
+        path = np.concatenate([front, path, back])
+        radius = np.concatenate([radius[0] * small[::-1], radius, radius[-1] * small])
+        sides = np.concatenate([[sides[0]] * 4, sides, [sides[-1]] * 4])
+        others = np.concatenate([[others[0]] * 4, others, [others[-1]] * 4])
+    turns = np.linspace(0.0, 2.0 * np.pi, around, endpoint=False)
+    rings = path[:, None] + radius[:, None, None] * (
+        np.cos(turns)[None, :, None] * sides[:, None] + np.sin(turns)[None, :, None] * others[:, None]
+    )
+    return rings.reshape(-1, 3), sheet(len(path), around, True)[:, ::-1]
+
+
+def shell(middle, radius, upper, around=24):
+    """Half a hollow ball with a soft rim: an eyelid."""
+    down = np.linspace(0.0, 0.5 * np.pi, around // 2)
+    turns = np.linspace(0.0, 2.0 * np.pi, around, endpoint=False)
+    sign = 1.0 if upper else -1.0
+    points = radius * np.stack(
+        [
+            np.outer(np.sin(down), np.cos(turns)),
+            np.outer(np.sin(down), np.sin(turns)),
+            sign * np.outer(np.cos(down), np.ones(around)),
+        ],
+        -1,
+    ).reshape(-1, 3)
+    faces = sheet(len(down), around, True)
+    if not upper:
+        faces = faces[:, ::-1]
+    rim = 0.985 * radius * np.stack([np.cos(turns), np.sin(turns), 0.0 * turns], -1)
+    rim_points, rim_faces = tube(rim, 0.055 * radius, 8, closed=True)
+    return np.concatenate([points, rim_points]) + middle, np.concatenate([faces, rim_faces + len(points)])

@@ -93,8 +93,8 @@ when their hashes differ.
 
 ### The new wrestlers
 
-`./Sumo.sh --new-look` shows the models from Blender instead of the capsules. For now that is a
-plain test model.
+`./Sumo.sh` shows the dumplings. `./Sumo.sh --capsules` shows the plain capsules from before, to
+compare the two. Both play exactly the same.
 
 ### Taking a picture
 

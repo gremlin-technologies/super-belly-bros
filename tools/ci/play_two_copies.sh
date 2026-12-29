@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Starts two copies of the packaged game on this machine, without a screen, lets them play
 # a scripted match over the network and compares their hashes.
-# The host shows the Blender models, so this also checks that they got into the package and
-# that a different look doesn't change the match.
+# The host shows the finished wrestlers and the other copy plain capsules, so this also checks
+# that the model got into the package, and that a different look doesn't change the match.
 #   play_two_copies.sh <packaged game folder> <log folder> [ticks]
 set -euo pipefail
 
@@ -17,9 +17,9 @@ common=(-nullrhi -nosound -unattended -stdout -FullStdOutLogOutput "-ExecCmds=t.
   --scripted --stop-at "$ticks")
 
 chmod +x "$game"
-timeout "$limit" "$game" --host 47777 --new-look "${common[@]}" > "$logs/copy-host.log" 2>&1 &
+timeout "$limit" "$game" --host 47777 "${common[@]}" > "$logs/copy-host.log" 2>&1 &
 host=$!
-timeout "$limit" "$game" --join 127.0.0.1:47777 "${common[@]}" > "$logs/copy-join.log" 2>&1 &
+timeout "$limit" "$game" --join 127.0.0.1:47777 --capsules "${common[@]}" > "$logs/copy-join.log" 2>&1 &
 join=$!
 wait "$host" || echo "The hosting copy ended with code $?."
 wait "$join" || echo "The joining copy ended with code $?."

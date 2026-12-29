@@ -21,43 +21,62 @@ nodes = unreal.MaterialEditingLibrary
 
 
 def make_material():
-    """The model's own colors, times Tint, and toward Glow by GlowAmount for flashes."""
+    """The model's own colors plus the player's. make_dumpling.py says where they travel.
+
+    The game can change these while it runs: Player, Dough and DoughAmount for ridiculous mode,
+    and Glow and GlowAmount for a flash.
+    """
     path = f"{FOLDER}/M_Wrestler"
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
     material = tools.create_asset("M_Wrestler", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+    spot = [0]
 
-    def add(kind, x, y, **properties):
-        node = nodes.create_material_expression(material, kind, x, y)
+    def add(kind, inputs=(), **properties):
+        spot[0] += 1
+        node = nodes.create_material_expression(material, kind, -2400 + 150 * spot[0], 120 * (spot[0] % 5))
         for name, value in properties.items():
             node.set_editor_property(name, value)
+        for slot, source in inputs:
+            if not nodes.connect_material_expressions(source, "", node, slot):
+                raise RuntimeError(f"Couldn't connect {source.get_name()} to {slot} of {node.get_name()}")
         return node
 
-    paint = add(unreal.MaterialExpressionVertexColor, -900, 0)
-    tint = add(
-        unreal.MaterialExpressionVectorParameter, -900, 200,
-        parameter_name="Tint", default_value=unreal.LinearColor(1.0, 1.0, 1.0, 1.0),
+    def number(name, value):
+        return add(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value)
+
+    def color(name, red, green, blue):
+        value = unreal.LinearColor(red, green, blue, 1.0)
+        return add(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=value)
+
+    def one_of(pair, second):
+        return add(unreal.MaterialExpressionComponentMask, [("", pair)], r=not second, g=second, b=False, a=False)
+
+    def multiply(a, b):
+        return add(unreal.MaterialExpressionMultiply, [("A", a), ("B", b)])
+
+    def mix(a, b, share):
+        return add(unreal.MaterialExpressionLinearInterpolate, [("A", a), ("B", b), ("Alpha", share)])
+
+    look, red_green, blue = (
+        add(unreal.MaterialExpressionTextureCoordinate, coordinate_index=index) for index in range(3)
     )
-    glow = add(
-        unreal.MaterialExpressionVectorParameter, -900, 400,
-        parameter_name="Glow", default_value=unreal.LinearColor(1.0, 1.0, 1.0, 1.0),
-    )
-    amount = add(unreal.MaterialExpressionScalarParameter, -900, 600, parameter_name="GlowAmount", default_value=0.0)
-    shine = add(unreal.MaterialExpressionScalarParameter, -900, 700, parameter_name="Roughness", default_value=0.45)
-    painted = add(unreal.MaterialExpressionMultiply, -600, 100)
-    mixed = add(unreal.MaterialExpressionLinearInterpolate, -300, 200)
-    links = [
-        (paint, "", painted, "A"),
-        (tint, "", painted, "B"),
-        (painted, "", mixed, "A"),
-        (glow, "", mixed, "B"),
-        (amount, "", mixed, "Alpha"),
-    ]
-    for source, output, target, slot in links:
-        if not nodes.connect_material_expressions(source, output, target, slot):
-            raise RuntimeError(f"Couldn't connect {source.get_name()} to {slot} of {target.get_name()}")
-    nodes.connect_material_property(mixed, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    nodes.connect_material_property(shine, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    base = add(unreal.MaterialExpressionAppendVector, [("A", red_green), ("B", one_of(blue, False))])
+    players = multiply(color("Player", 0.8, 0.12, 0.08), one_of(look, True))
+    painted = add(unreal.MaterialExpressionAdd, [("A", base), ("B", players)])
+    dyed = mix(painted, color("Dough", 1.0, 0.5, 0.5), multiply(one_of(blue, True), number("DoughAmount", 0.0)))
+    final = mix(dyed, color("Glow", 1.0, 1.0, 1.0), number("GlowAmount", 0.0))
+    # A little light of its own, as if it came from all around. The game has no such light, and
+    # soft dough with black shadows looks like plaster.
+    around = multiply(final, number("Around", 0.16))
+    for node, kind in (
+        (final, unreal.MaterialProperty.MP_BASE_COLOR),
+        (one_of(look, False), unreal.MaterialProperty.MP_ROUGHNESS),
+        (around, unreal.MaterialProperty.MP_EMISSIVE_COLOR),
+    ):
+        if not nodes.connect_material_property(node, "", kind):
+            raise RuntimeError(f"Couldn't use {node.get_name()} for {kind}")
+
     # The packaged game can't add these later. Without them the wrestler would turn gray. They
     # come last, because a changed value also makes Unreal look at the new nodes. It can't
     # compile the material here, without a screen. Packaging does that.
@@ -84,7 +103,6 @@ def import_model(file, material):
         options.set_editor_property(name, value)
     for name, value in {
         "import_morph_targets": True,
-        "vertex_color_import_option": unreal.VertexColorImportOption.REPLACE,
         "normal_import_method": unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS,
     }.items():
         options.skeletal_mesh_import_data.set_editor_property(name, value)

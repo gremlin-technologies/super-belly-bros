@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SumoActing.h"
 #include "SumoAnimInstance.h"
 #include "SumoShow.h"
 #include "UObject/ConstructorHelpers.h"
@@ -17,8 +18,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogSumoWrestler, Log, All);
 
 namespace
 {
-// Art/import makes it from the export in Art/.
-const TCHAR* const ModelPath = TEXT("/Game/Art/SK_TestWrestler.SK_TestWrestler");
+// Art/import makes it from Art/wrestler.
+const TCHAR* const ModelPath = TEXT("/Game/Art/SK_Dumpling.SK_Dumpling");
 // In centimeters. The belly reaches 75 in front of the middle, which is belly_radius in
 // Tuning/default.json. X is the way a wrestler faces.
 constexpr double BodyRadius = 58.0;
@@ -168,32 +169,33 @@ bool ASumoWrestler::UseModel()
 	return true;
 }
 
-void ASumoWrestler::ShowModelPose(const FSumoPose& Pose)
+void ASumoWrestler::ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act)
 {
-	// Enough to see that the bones, the shapes and the colors arrive. The finished wrestler
-	// gets real animation.
-	const double Swollen = Pose.BellySize - 1.0;
-	Model->SetMorphTarget(TEXT("belly_bulge"), static_cast<float>(FMath::Clamp(2.0 * Swollen, 0.0, 1.0)));
-	Model->SetMorphTarget(TEXT("belly_squash"), static_cast<float>(FMath::Clamp(1.5 * (1.0 - Pose.Scale.X), 0.0, 1.0)));
 	if (USumoAnimInstance* Animation = Cast<USumoAnimInstance>(Model->GetAnimInstance()))
 	{
-		// The pose has the belly along the game's axes, the bones along the model's.
-		const FVector Shift(-Pose.BellyShift.Y, Pose.BellyShift.X, Pose.BellyShift.Z);
-		Animation->Bones.Add(TEXT("belly"), FTransform(FQuat::Identity, Shift, FVector(1.0 + 0.5 * Swollen)));
+		Animation->Bones = Act.Bones;
+	}
+	for (const TPair<FName, float>& Shape : Act.Shapes)
+	{
+		Model->SetMorphTarget(Shape.Key, Shape.Value);
 	}
 	if (ModelPaint)
 	{
-		ModelPaint->SetVectorParameterValue(TEXT("Tint"), FMath::Lerp(FLinearColor::White, Color, 0.6f));
-		ModelPaint->SetScalarParameterValue(TEXT("GlowAmount"), static_cast<float>(Pose.Flash));
+		// The belt and the cord keep the player's color, also when the dough changes its own.
+		ModelPaint->SetVectorParameterValue(TEXT("Player"), Color);
+		ModelPaint->SetVectorParameterValue(TEXT("Dough"),
+			FLinearColor(static_cast<float>(Pose.Hue), 0.55f, 1.0f).HSVToLinearRGB());
+		ModelPaint->SetScalarParameterValue(TEXT("DoughAmount"), 0.75f * static_cast<float>(Pose.Rainbow));
+		ModelPaint->SetScalarParameterValue(TEXT("GlowAmount"), 0.7f * static_cast<float>(Pose.Flash));
 	}
 }
 
-void ASumoWrestler::ShowPose(const FSumoPose& Pose)
+void ASumoWrestler::ShowPose(const FSumoPose& Pose, const FSumoAct& Act)
 {
 	SetActorTransform(FTransform(Pose.Rotation, Pose.Location, Pose.Scale));
 	if (Model)
 	{
-		ShowModelPose(Pose);
+		ShowModelPose(Pose, Act);
 		return;
 	}
 	Belly->SetRelativeLocation(BellyMiddle + Pose.BellyShift);

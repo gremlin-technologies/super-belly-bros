@@ -10,10 +10,12 @@ class USceneComponent;
 class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+struct FSumoAct;
 struct FSumoPose;
 
-// Shows one wrestler as a plain capsule with a belly, two eyes and a hat. It only goes where it's
-// told: the match in the core decides where that is, and the show how it looks.
+// Shows one wrestler: the dumpling from Art/wrestler, or a plain capsule with a belly, two eyes and
+// a hat. It only goes where it's told: the match in the core decides where that is, the show how
+// it stands and the acting what it does.
 UCLASS()
 class SUMOGAME_API ASumoWrestler : public AActor
 {
@@ -33,7 +35,7 @@ public:
 	bool UseModel();
 	const USkeletalMeshComponent* GetModel() const { return Model; }
 
-	void ShowPose(const FSumoPose& Pose);
+	void ShowPose(const FSumoPose& Pose, const FSumoAct& Act);
 
 private:
 	UStaticMeshComponent* AddPart(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material,
@@ -69,7 +71,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> ModelPaint;
 
-	void ShowModelPose(const FSumoPose& Pose);
+	void ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act);
 
 	FLinearColor Color = FLinearColor::Gray;
 };

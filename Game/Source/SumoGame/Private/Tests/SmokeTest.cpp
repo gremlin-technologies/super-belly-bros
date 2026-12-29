@@ -357,7 +357,7 @@ bool FSumoLaunchOptionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Address"), Join.JoinAddress, FString(TEXT("10.0.0.2:9000")));
 	TestEqual(TEXT("Tuning"), FSumoLaunchOptions::Parse(TEXT("--tuning /tmp/feel")).TuningFolder,
 		FString(TEXT("/tmp/feel")));
-	TestTrue(TEXT("New look"), FSumoLaunchOptions::Parse(TEXT("Sumo --new-look")).bNewLook && !None.bNewLook);
+	TestTrue(TEXT("Capsules"), FSumoLaunchOptions::Parse(TEXT("Sumo --capsules")).bCapsules && !None.bCapsules);
 	TestEqual(TEXT("Picture"), FSumoLaunchOptions::Parse(TEXT("--picture /tmp/a.png")).PictureFile,
 		FString(TEXT("/tmp/a.png")));
 	return true;

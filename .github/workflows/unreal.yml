@@ -62,7 +62,7 @@ jobs:
 
       - name: Build models
         run: |
-          python3 -m pip install --quiet bpy==5.3.1
+          python3 -m pip install --quiet --requirement Art/requirements.txt
           tools/ci/build_models.sh
 
       - name: Check access to Epic's image
@@ -125,7 +125,7 @@ jobs:
       - name: Test
         run: |
           docker exec unreal tools/ci/unreal.sh test || echo "The editor returned an error; the report decides."
-          python3 tools/ci/check_unreal_tests.py out/report/index.json --must-pass Sumo.Smoke --must-pass Sumo.Model
+          python3 tools/ci/check_unreal_tests.py out/report/index.json --must-pass Sumo.Smoke --must-pass Sumo.Model --must-pass Sumo.Acting
 
       - name: Controls
         run: docker exec unreal tools/ci/press_keys.sh out/logs

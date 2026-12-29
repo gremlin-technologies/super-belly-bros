@@ -1,0 +1,563 @@
+#include "SumoActing.h"
+
+#include "SumoShow.h"
+
+const FVector FSumoActing::PelvisStart(0.0, 0.0, 45.0);
+const FVector FSumoActing::HipStart(25.0, 0.0, 46.0);
+const FVector FSumoActing::AnkleStart(29.0, -1.0, 16.0);
+const FVector FSumoActing::ShoulderStart(42.0, 2.0, 110.0);
+const FVector FSumoActing::ElbowStart(63.0, 4.0, 101.0);
+const FVector FSumoActing::HandStart(80.0, 9.0, 87.0);
+
+namespace
+{
+constexpr double Tau = 2.0 * UE_DOUBLE_PI;
+// A bone this small can't be seen. Nothing at all would upset the lighting.
+constexpr double Gone = 0.001;
+// Long enough to see someone tumble off. After that they watch from the bench.
+constexpr double FallTime = 1.3;
+// How far a body and the face on it turn toward the camera, in degrees.
+constexpr double MostTurn = 24.0;
+constexpr double MostFace = 32.0;
+const FVector Left(1.0, 0.0, 0.0);
+const FVector Front(0.0, 1.0, 0.0);
+const FVector Up(0.0, 0.0, 1.0);
+
+double ToNumber(sumo::Fixed Value)
+{
+	return static_cast<double>(Value.Raw()) / sumo::Fixed::kOneRaw;
+}
+
+FQuat Turn(const FVector& Axis, double Degrees)
+{
+	return FQuat(Axis, FMath::DegreesToRadians(Degrees));
+}
+
+// Up and down, from -1 to 1, this many times a second.
+double Wave(double Time, double PerSecond, double Start = 0.0)
+{
+	return FMath::Sin(Tau * (Time * PerSecond + Start));
+}
+
+template <typename Visitor>
+void VisitFigures(FSumoFigure& A, const FSumoFigure& B, Visitor&& Visit)
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Visit(A.UpperArm[Side], B.UpperArm[Side]);
+		Visit(A.LowerArm[Side], B.LowerArm[Side]);
+		Visit(A.Foot[Side], B.Foot[Side]);
+	}
+	Visit(A.FootPitch, B.FootPitch);
+	Visit(A.Rise, B.Rise);
+	Visit(A.Bend, B.Bend);
+	Visit(A.Tip, B.Tip);
+	Visit(A.Turn, B.Turn);
+	Visit(A.Nod, B.Nod);
+	Visit(A.Face, B.Face);
+	Visit(A.Tilt, B.Tilt);
+	Visit(A.UpperLid, B.UpperLid);
+	Visit(A.LowerLid, B.LowerLid);
+	Visit(A.Angry, B.Angry);
+	Visit(A.LookLeft, B.LookLeft);
+	Visit(A.LookUp, B.LookUp);
+	Visit(A.EyeSize, B.EyeSize);
+	Visit(A.SmallPupils, B.SmallPupils);
+	Visit(A.Cheeks, B.Cheeks);
+}
+
+void SetArms(FSumoFigure& Figure, const FVector& Upper, const FVector& Lower)
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Figure.UpperArm[Side] = Upper;
+		Figure.LowerArm[Side] = Lower;
+	}
+}
+}
+
+void FSumoFigure::MoveToward(const FSumoFigure& Wanted, double Share)
+{
+	VisitFigures(*this, Wanted, [Share](auto& Now, const auto& Then) { Now += (Then - Now) * Share; });
+}
+
+FName FSumoActing::MouthBone(EMouth Mouth)
+{
+	static const FName Names[] = {TEXT("mouth_calm"), TEXT("mouth_smug"), TEXT("mouth_pressed"), TEXT("mouth_grit"),
+		TEXT("mouth_worry"), TEXT("mouth_shock"), TEXT("mouth_laugh"), TEXT("mouth_mad")};
+	return Names[static_cast<int32>(Mouth)];
+}
+
+void FSumoActing::FDangle::Update(double Seconds, const FVector& Push, double Hertz, double Damping, double Most)
+{
+	constexpr double LongestStep = 1.0 / 240.0;
+	const double Pull = Tau * Hertz;
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Seconds / LongestStep), 1, 60);
+	const double Step = FMath::Min(Seconds, 0.25) / Steps;
+	for (int32 Index = 0; Index < Steps; ++Index)
+	{
+		Speed += (Push - Value * (Pull * Pull) - Speed * (2.0 * Damping * Pull)) * Step;
+		Value += Speed * Step;
+	}
+	const double Size = Value.Size();
+	if (Size > Most)
+	{
+		Value *= Most / Size;
+		Speed *= 0.5;
+	}
+}
+
+void FSumoActing::Reset()
+{
+	for (FActor& Actor : Actors)
+	{
+		Actor = FActor();
+	}
+}
+
+void FSumoActing::OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State)
+{
+	using EType = sumo::SimEvent::Type;
+	FActor& Actor = Actors[Event.player];
+	switch (Event.type)
+	{
+	case EType::kLaunched:
+		Actor.bHurt = false;
+		break;
+	case EType::kMissed:
+	case EType::kGuardMissed:
+		Actor.bHurt = false;
+		break;
+	case EType::kBellyHit:
+		if (Event.other < sumo::kMostPlayers)
+		{
+			FActor& Other = Actors[Event.other];
+			Actor.bDrove = true;
+			Actor.bHurt = true;
+			Other.bDrove = false;
+			Other.bHurt = true;
+			Other.Sore = 0.25 + 0.5 * FMath::Min(ToNumber(Event.strength), 1.5);
+		}
+		break;
+	case EType::kPerfectBump:
+	case EType::kPerfectBlock:
+	case EType::kPerfectDodge:
+		Actor.Proud = 0.9;
+		Actor.Sore = 0.0;
+		Actor.bHurt = false;
+		break;
+	case EType::kSaved:
+		Actor.Proud = 0.6;
+		break;
+	case EType::kRoundStarted:
+		Reset();
+		break;
+	default:
+		break;
+	}
+}
+
+void FSumoActing::SetFace(FActor& Actor, EMouth Mouth, EEyes Eyes)
+{
+	if (Actor.Mouth != Mouth || Actor.Eyes != Eyes)
+	{
+		Actor.Mouth = Mouth;
+		Actor.Eyes = Eyes;
+		Actor.FaceFor = 0.0;
+	}
+}
+
+void FSumoActing::Update(double Seconds, const sumo::SimState& State, const sumo::SimTuning& Rules,
+	TConstArrayView<const FSumoPose*> Poses)
+{
+	Time += Seconds;
+	for (int32 Player = 0; Player < Poses.Num(); ++Player)
+	{
+		FActor& Actor = Actors[Player];
+		const FSumoPose& Pose = *Poses[Player];
+
+		// What the body does pushes everything loose the other way.
+		if (Seconds > 0.0)
+		{
+			const FVector Speed = Actor.bKnowsSpot ? (Pose.Location - Actor.LastSpot) / Seconds : FVector::ZeroVector;
+			const FVector Jolt = Actor.bKnowsSpot ? (Speed - Actor.LastSpeed) / Seconds : FVector::ZeroVector;
+			// The pose faces along X with its left at -Y, the model along Y with its left at X.
+			const FVector Felt = Pose.Rotation.Inverse().RotateVector(Jolt);
+			const FVector Push = FVector(Felt.Y, -Felt.X, -Felt.Z).GetClampedToMaxSize(40000.0);
+			Actor.TopKnot.Update(Seconds, Push * 0.9, 3.4, 0.16, 38.0);
+			Actor.Bow.Update(Seconds, Push * 1.1, 2.3, 0.14, 60.0);
+			Actor.LastSpot = Pose.Location;
+			Actor.LastSpeed = Speed;
+			Actor.bKnowsSpot = true;
+		}
+		Play(Actor, Seconds, State, Player, Rules, Pose);
+		Bend(Actor, Pose);
+	}
+}
+
+void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& State, int32 Player,
+	const sumo::SimTuning& Rules, const FSumoPose& Pose) const
+{
+	const sumo::Wrestler& Wrestler = State.wrestlers[Player];
+	Actor.FaceFor += Seconds;
+	Actor.Proud = FMath::Max(Actor.Proud - Seconds, 0.0);
+	if (Wrestler.pause == 0)
+	{
+		Actor.Sore = FMath::Max(Actor.Sore - Seconds, 0.0);
+	}
+	Actor.OutFor = Wrestler.out != 0 ? Actor.OutFor + Seconds : 0.0;
+	Actor.bHurt = Actor.bHurt && (Wrestler.recover > 0 || Wrestler.pause > 0 || Wrestler.out != 0);
+
+	// How they move, seen from the body. Everyone breathes and blinks in their own time.
+	const FVector Flat(ToNumber(Wrestler.velocity.x), ToNumber(Wrestler.velocity.y), 0.0);
+	const FVector Seen = Pose.Rotation.Inverse().RotateVector(Flat);
+	const FVector Way = FVector(-Seen.Y, Seen.X, 0.0);
+	const double Speed = Way.Size();
+	const double Own = 0.37 * Player;
+	const double Charge = ToNumber(sumo::ChargeShare(Wrestler, Rules));
+	const bool bWon = static_cast<int32>(State.won_by) == Player + 1;
+	const bool bRoundOver = State.reset > 0 && Wrestler.out == 0;
+	const bool bRidiculous = Wrestler.ridiculous > 0 || Wrestler.super != 0;
+
+	FSumoFigure Wanted;
+	// Shares of the way to the wanted figure in a second.
+	double Quickness = 16.0;
+
+	if (Wrestler.out != 0 && (Actor.OutFor < FallTime || State.players == 2))
+	{
+		// Over the edge, with arms and legs everywhere.
+		SetFace(Actor, EMouth::Shock);
+		const double Flap = Wave(Time, 5.0, Own);
+		Wanted.UpperArm[0] = FVector(0.7, 0.2, 0.5 + 0.7 * Flap);
+		Wanted.LowerArm[0] = FVector(0.6, 0.2, 0.6 + 0.8 * Flap);
+		Wanted.UpperArm[1] = FVector(0.7, 0.2, 0.5 - 0.7 * Flap);
+		Wanted.LowerArm[1] = FVector(0.6, 0.2, 0.6 - 0.8 * Flap);
+		Wanted.Foot[0] = FVector(8.0, 14.0 + 18.0 * Flap, 10.0);
+		Wanted.Foot[1] = FVector(-8.0, 14.0 - 18.0 * Flap, 10.0);
+		Wanted.EyeSize = 1.18;
+		Wanted.SmallPupils = 1.0;
+		Wanted.UpperLid = 0.0;
+		Quickness = 30.0;
+	}
+	else if (Wrestler.out != 0)
+	{
+		// On the bench. They cheer when they jump, and that shows as a pose in the air.
+		const bool bJumps = Actor.LastSpeed.Z > 40.0 || Actor.LastSpeed.Z < -40.0;
+		SetFace(Actor, bJumps ? EMouth::Laugh : EMouth::Calm, bJumps ? EEyes::Happy : EEyes::Open);
+		if (bJumps)
+		{
+			SetArms(Wanted, FVector(0.62, 0.0, 0.9), FVector(0.25, 0.1, 0.95));
+		}
+		Wanted.LookLeft = 0.7 * Wave(Time, 0.23, Own);
+	}
+	else if (Wrestler.pause > 0)
+	{
+		// Belly against belly. Whoever drove it enjoys it more.
+		if (Actor.bDrove || Actor.Proud > 0.0)
+		{
+			SetFace(Actor, bRidiculous ? EMouth::Mad : EMouth::Grit);
+			Wanted.Cheeks = bRidiculous ? 0.0 : 1.0;
+			Wanted.Angry = 18.0;
+			Wanted.UpperLid = 0.3;
+			SetArms(Wanted, FVector(0.6, -0.8, 0.1), FVector(0.5, -0.7, 0.3));
+		}
+		else
+		{
+			SetFace(Actor, EMouth::Shock, EEyes::Ouch);
+			SetArms(Wanted, FVector(0.7, 0.7, 0.2), FVector(0.3, 0.9, 0.2));
+			Wanted.Foot[0] = FVector(4.0, 14.0, 4.0);
+			Wanted.Foot[1] = FVector(-4.0, 14.0, 4.0);
+			Wanted.FootPitch = FVector(-25.0, -25.0, 0.0);
+		}
+		Quickness = 45.0;
+	}
+	else if (Wrestler.teeter > 0)
+	{
+		// Windmills on one leg.
+		SetFace(Actor, EMouth::Worry);
+		const double Round = Time * 2.6 + Own;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const double Spin = Wave(Round, 1.0, 0.5 * Side);
+			const double Lift = Wave(Round, 1.0, 0.5 * Side + 0.25);
+			Wanted.UpperArm[Side] = FVector(0.7, 0.7 * Spin, 0.9 * Lift);
+			Wanted.LowerArm[Side] = FVector(0.45, 0.8 * Spin, 0.9 * Lift);
+		}
+		const int32 Raised = Way.X > 0.0 ? 1 : 0;
+		Wanted.Foot[Raised] = FVector(Raised == 0 ? 26.0 : -26.0, 22.0, 24.0 + 7.0 * Wave(Time, 3.4));
+		Wanted.FootPitch[Raised] = -25.0;
+		Wanted.Tip = 6.0 * Wave(Time, 1.7, Own);
+		Wanted.LookUp = -0.8;
+		Wanted.EyeSize = 1.12;
+		Wanted.SmallPupils = 0.8;
+		Wanted.UpperLid = 0.0;
+		Quickness = 28.0;
+	}
+	else if (Wrestler.launch > 0)
+	{
+		// Belly first, and the rest comes after.
+		SetFace(Actor, bRidiculous ? EMouth::Mad : EMouth::Grit);
+		Wanted.Cheeks = bRidiculous ? 0.0 : 0.6;
+		SetArms(Wanted, FVector(0.75, -0.75, 0.25), FVector(0.45, -0.9, 0.35));
+		Wanted.Foot[0] = FVector(2.0, -26.0, 12.0);
+		Wanted.Foot[1] = FVector(-2.0, -26.0, 12.0);
+		Wanted.FootPitch = FVector(40.0, 40.0, 0.0);
+		Wanted.Bend = -8.0;
+		Wanted.Angry = 20.0;
+		Wanted.UpperLid = 0.28;
+		Wanted.EyeSize = bRidiculous ? 1.15 : 1.0;
+		Quickness = 40.0;
+	}
+	else if (Wrestler.recover > 0 && Actor.bHurt && !Actor.bDrove)
+	{
+		// Sent flying, tongue out.
+		SetFace(Actor, EMouth::Shock);
+		const double Flap = Wave(Time, 4.0, Own);
+		SetArms(Wanted, FVector(0.8, 0.65, 0.1 + 0.3 * Flap), FVector(0.3, 0.85, 0.2 + 0.3 * Flap));
+		const double Fly = FMath::Min(Speed / 5.0, 1.0);
+		Wanted.Foot[0] = Fly * FVector(8.0, 38.0, 16.0 + 6.0 * Flap);
+		Wanted.Foot[1] = Fly * FVector(-8.0, 38.0, 16.0 - 6.0 * Flap);
+		Wanted.FootPitch = Fly * FVector(-40.0, -40.0, 0.0);
+		Wanted.Rise = 4.0 * Fly;
+		Wanted.Nod = 12.0;
+		Wanted.EyeSize = 1.2;
+		Wanted.SmallPupils = 1.0;
+		Wanted.UpperLid = 0.0;
+		Quickness = 30.0;
+	}
+	else if (Wrestler.recover > 0 && !Actor.bHurt)
+	{
+		// Nothing was there. Flails to a stop.
+		SetFace(Actor, EMouth::Worry);
+		const double Flap = Wave(Time, 5.0, Own);
+		Wanted.UpperArm[0] = FVector(0.95, 0.3, 0.3 + 0.5 * Flap);
+		Wanted.UpperArm[1] = FVector(0.95, 0.3, 0.3 - 0.5 * Flap);
+		Wanted.LowerArm[0] = FVector(0.7, 0.4, 0.4 + 0.6 * Flap);
+		Wanted.LowerArm[1] = FVector(0.7, 0.4, 0.4 - 0.6 * Flap);
+		Wanted.Foot[0] = FVector(4.0, 16.0, 0.0);
+		Wanted.Foot[1] = FVector(-4.0, 6.0, 0.0);
+		Wanted.EyeSize = 1.08;
+		Wanted.SmallPupils = 0.5;
+		Wanted.LookLeft = 0.5 * Flap;
+		Quickness = 24.0;
+	}
+	else if (Wrestler.Blocks())
+	{
+		// Braces: arms crossed on the belly, eyes nearly shut.
+		SetFace(Actor, EMouth::Pressed);
+		SetArms(Wanted, FVector(0.75, 0.75, -0.2), FVector(-0.75, 0.75, 0.05));
+		Wanted.Foot[0] = FVector(9.0, 6.0, 0.0);
+		Wanted.Foot[1] = FVector(-9.0, 6.0, 0.0);
+		Wanted.Rise = -7.0;
+		Wanted.Nod = 8.0;
+		Wanted.UpperLid = 0.55;
+		Wanted.LowerLid = 0.3;
+		Wanted.Angry = 14.0;
+		Wanted.Cheeks = 0.8;
+		Quickness = 45.0;
+	}
+	else if (Wrestler.Steps())
+	{
+		// Slides aside with a look at whoever flies past.
+		SetFace(Actor, EMouth::Smug);
+		const double Side = Way.X >= 0.0 ? 1.0 : -1.0;
+		SetArms(Wanted, FVector(0.8, -0.2, 0.35), FVector(0.55, 0.1, 0.8));
+		Wanted.Foot[Side > 0.0 ? 0 : 1] = FVector(22.0 * Side, 0.0, 2.0);
+		Wanted.Foot[Side > 0.0 ? 1 : 0] = FVector(-4.0 * Side, 0.0, 9.0);
+		Wanted.Tip = -9.0 * Side;
+		Wanted.LookLeft = -0.9 * Side;
+		Wanted.UpperLid = 0.35;
+		Quickness = 40.0;
+	}
+	else if (Wrestler.charge > 0)
+	{
+		// Winds up: down, back, and shaking when there's no more room.
+		SetFace(Actor, bRidiculous ? EMouth::Mad : EMouth::Grit);
+		const double Shake = Charge >= 1.0 ? Wave(Time, 14.0) : 0.0;
+		SetArms(Wanted, FVector(0.75, -0.55 * Charge - 0.1, -0.1), FVector(0.4, 0.35 - 0.5 * Charge, -0.7 + 0.5 * Charge));
+		Wanted.Foot[0] = Charge * FVector(9.0, -3.0, 0.0);
+		Wanted.Foot[1] = Charge * FVector(-9.0, -3.0, 0.0);
+		Wanted.Rise = -13.0 * Charge + 0.7 * Shake;
+		Wanted.Bend = -7.0 * Charge;
+		Wanted.Tip = 1.2 * Shake;
+		Wanted.Nod = 14.0 * Charge;
+		Wanted.UpperLid = 0.2 + 0.16 * Charge;
+		Wanted.LowerLid = 0.22 * Charge;
+		Wanted.Angry = 20.0;
+		Wanted.SmallPupils = 0.35 * Charge;
+		Wanted.Cheeks = bRidiculous ? 0.0 : 0.4 + 0.6 * Charge;
+	}
+	else if (bWon || (bRoundOver && !Actor.bHurt))
+	{
+		// Arms up. Whoever won the match dances on.
+		SetFace(Actor, EMouth::Laugh, EEyes::Happy);
+		const double Pump = Wave(Time, 2.2, Own);
+		Wanted.UpperArm[0] = FVector(0.62, 0.05, 0.75 + 0.25 * Pump);
+		Wanted.UpperArm[1] = FVector(0.62, 0.05, 0.75 - 0.25 * Pump);
+		Wanted.LowerArm[0] = FVector(0.25, 0.1, 0.9);
+		Wanted.LowerArm[1] = FVector(0.25, 0.1, 0.9);
+		Wanted.Foot[0] = FVector(3.0, 4.0, 16.0 * FMath::Max(Pump, 0.0));
+		Wanted.Foot[1] = FVector(-3.0, 4.0, 16.0 * FMath::Max(-Pump, 0.0));
+		Wanted.Rise = 4.0 * FMath::Abs(Pump);
+		Wanted.Tip = 7.0 * Pump;
+		Wanted.Nod = -4.0;
+	}
+	else
+	{
+		// Stands or waddles. The feet follow the way they go, and the arms swing along.
+		Actor.Steps += Speed * Seconds * 1.3;
+		const double Stride = FMath::Min(Speed / 3.0, 1.0);
+		const FVector Ahead = Speed > 0.1 ? Way / Speed : FVector::ZeroVector;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const double Swing = Wave(Actor.Steps, 1.0, 0.5 * Side);
+			const double Lift = FMath::Max(Wave(Actor.Steps, 1.0, 0.5 * Side + 0.25), 0.0);
+			Wanted.Foot[Side] = Stride * (Ahead * (15.0 * Swing) + FVector(0.0, 0.0, 13.0 * Lift));
+			Wanted.UpperArm[Side] = FVector(0.9, 0.05 - 0.45 * Stride * Swing, -0.45 + 0.35 * Stride);
+			Wanted.LowerArm[Side] = FVector(0.5, 0.35 - 0.5 * Stride * Swing, -0.7 + 0.5 * Stride);
+		}
+		const double Breath = Wave(Time, 0.55, Own);
+		Wanted.Rise = 1.2 * Breath * (1.0 - Stride);
+		Wanted.Tilt = 3.0 * Wave(Actor.Steps, 1.0) * Stride;
+		// Looks around a little, in jumps like real eyes.
+		Wanted.LookLeft = 0.35 * FMath::RoundToDouble(1.4 * Wave(Time, 0.31, 2.0 * Own));
+		if (Actor.Proud > 0.0)
+		{
+			SetFace(Actor, EMouth::Smug, EEyes::Happy);
+			SetArms(Wanted, FVector(0.95, -0.1, -0.15), FVector(-0.35, 0.3, -0.75));
+		}
+		else if (Actor.Sore > 0.0)
+		{
+			SetFace(Actor, EMouth::Worry);
+			Wanted.UpperLid = 0.3;
+			Wanted.Angry = -16.0;
+		}
+		else if (bRidiculous)
+		{
+			// Can hardly hold it in.
+			SetFace(Actor, EMouth::Mad);
+			Wanted.EyeSize = 1.12;
+			Wanted.SmallPupils = 0.9;
+			Wanted.UpperLid = 0.0;
+			Wanted.LookLeft = 0.8 * Wave(Time, 2.7, Own);
+			Wanted.LookUp = 0.8 * Wave(Time, 2.7, Own + 0.25);
+			Wanted.Tip += 2.5 * Wave(Time, 7.0);
+		}
+		else
+		{
+			SetFace(Actor, EMouth::Calm);
+		}
+	}
+
+	// The camera sees most of a match from the side, so everyone turns toward it a little, as in
+	// a play. The face does more of it, but not all: the belly below it would twist.
+	const FVector Camera = Pose.Rotation.Inverse().RotateVector(FVector(0.0, 1.0, 0.0));
+	const double Aside = FMath::RadiansToDegrees(FMath::Atan2(-Camera.Y, Camera.X));
+	// Someone with their back to it keeps looking ahead.
+	const double Turned = FMath::Clamp((150.0 - FMath::Abs(Aside)) / 40.0, 0.0, 1.0);
+	// Belly to belly, they have to face each other.
+	const bool bTouches = Wrestler.pause > 0 || Wrestler.launch > 0;
+	Wanted.Turn = Turned * (bTouches ? 0.4 : 1.0) * FMath::Clamp(0.27 * Aside, -MostTurn, MostTurn);
+	Wanted.Face = Turned * FMath::Clamp(0.36 * Aside, -MostFace, MostFace);
+	Wanted.Nod -= 7.0 * Turned;
+
+	// A blink now and then, but not in the middle of something.
+	Actor.BlinkIn -= Seconds;
+	if (Actor.BlinkIn < -0.12)
+	{
+		Actor.BlinkIn = 2.3 + 1.1 * Wave(Time, 0.17, Own);
+	}
+	const bool bCalm = Actor.Mouth == EMouth::Calm || Actor.Mouth == EMouth::Smug;
+	if (Actor.BlinkIn < 0.0 && bCalm)
+	{
+		Actor.Figure.UpperLid = 0.62;
+		Actor.Figure.LowerLid = 0.45;
+	}
+	else
+	{
+		Actor.Figure.MoveToward(Wanted, 1.0 - FMath::Exp(-Quickness * Seconds));
+	}
+}
+
+void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
+{
+	const FSumoFigure& Figure = Actor.Figure;
+	TMap<FName, FTransform>& Bones = Actor.Act.Bones;
+	const auto Set = [&Bones](const TCHAR* Bone, const FQuat& Rotation, const FVector& Shift = FVector::ZeroVector,
+		double Size = 1.0) { Bones.Add(FName(Bone), FTransform(Rotation, Shift, FVector(Size))); };
+
+	const FQuat Body = Turn(Front, Figure.Tip) * Turn(Left, -Figure.Bend) * Turn(Up, -Figure.Turn);
+	const FVector Rise(0.0, 0.0, Figure.Rise);
+	Set(TEXT("pelvis"), Body, Rise);
+	Set(TEXT("head"), Turn(Up, -Figure.Face) * Turn(Front, Figure.Tilt) * Turn(Left, -Figure.Nod));
+
+	// What a hit or a stop does to the belly, on top of the squash of the whole body.
+	const double Swollen = FMath::Max(Pose.BellySize - 1.0, 0.0);
+	Set(TEXT("belly"), FQuat::Identity, FVector(-Pose.BellyShift.Y, Pose.BellyShift.X, Pose.BellyShift.Z),
+		1.0 + 0.12 * Swollen);
+
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const bool bLeft = Side == 0;
+		const FVector Mirror(bLeft ? 1.0 : -1.0, 1.0, 1.0);
+		const FQuat FromBody = Body.Inverse();
+
+		// Arms: each bone gets turned from where it points at rest to where it should.
+		const FQuat Upper = FQuat::FindBetweenVectors((ElbowStart - ShoulderStart) * Mirror, Figure.UpperArm[Side] * Mirror);
+		const FQuat Lower = FQuat::FindBetweenVectors((HandStart - ElbowStart) * Mirror, Figure.LowerArm[Side] * Mirror);
+		Set(bLeft ? TEXT("upperarm_l") : TEXT("upperarm_r"), Upper);
+		Set(bLeft ? TEXT("lowerarm_l") : TEXT("lowerarm_r"), Upper.Inverse() * Lower);
+
+		// Legs: they stretch to wherever the foot is, like the dough they're made of.
+		const FVector Hip = PelvisStart + Rise + Body.RotateVector(HipStart * Mirror - PelvisStart);
+		const FVector Ankle = AnkleStart * Mirror + Figure.Foot[Side];
+		const FVector Rest = (AnkleStart - HipStart) * Mirror;
+		const FQuat Leg = FQuat::FindBetweenVectors(Rest, Ankle - Hip);
+		Set(bLeft ? TEXT("thigh_l") : TEXT("thigh_r"), FromBody * Leg);
+		Set(bLeft ? TEXT("foot_l") : TEXT("foot_r"), Leg.Inverse() * Turn(Left, -Figure.FootPitch[Side]),
+			Leg.Inverse().RotateVector(Ankle - Hip) - Rest);
+	}
+
+	// Loose ends lean the way they swing.
+	const auto Swing = [](const FVector& Value, double Share)
+	{
+		return Turn(Front, FMath::Clamp(Value.X * Share, -70.0, 70.0)) * Turn(Left, -FMath::Clamp(Value.Y * Share, -70.0, 70.0));
+	};
+	Set(TEXT("tip"), Swing(Actor.TopKnot.Value, 1.3), FVector(0.0, 0.0, FMath::Clamp(0.25 * Actor.TopKnot.Value.Z, -9.0, 9.0)));
+	// The bow's tails hang down, so they turn the other way.
+	Set(TEXT("tail_l"), Swing(-Actor.Bow.Value, 1.0));
+	Set(TEXT("tail_r"), Swing(-Actor.Bow.Value, 0.8));
+	Set(TEXT("tongue"), Swing(-Actor.TopKnot.Value, 0.8));
+
+	// The face. A new one starts too big and settles.
+	const double Settle = FMath::Exp(-14.0 * Actor.FaceFor);
+	const double Pop = 1.0 + 0.35 * Settle * FMath::Cos(40.0 * Actor.FaceFor);
+	for (int32 Index = 0; Index <= static_cast<int32>(EMouth::Mad); ++Index)
+	{
+		const EMouth Mouth = static_cast<EMouth>(Index);
+		Bones.Add(MouthBone(Mouth), FTransform(FQuat::Identity, FVector::ZeroVector, FVector(Mouth == Actor.Mouth ? Pop : Gone)));
+	}
+	Set(TEXT("happy"), FQuat::Identity, FVector::ZeroVector, Actor.Eyes == EEyes::Happy ? 1.0 : Gone);
+	Set(TEXT("ouch"), FQuat::Identity, FVector::ZeroVector, Actor.Eyes == EEyes::Ouch ? 1.0 : Gone);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const bool bLeft = Side == 0;
+		const double Out = bLeft ? 1.0 : -1.0;
+		Set(bLeft ? TEXT("eye_l") : TEXT("eye_r"), FQuat::Identity, FVector::ZeroVector,
+			Actor.Eyes == EEyes::Open ? Figure.EyeSize * (1.0 + 0.5 * (Pop - 1.0)) : Gone);
+		// Both look a little inward, or they'd seem to stare past you.
+		Set(bLeft ? TEXT("gaze_l") : TEXT("gaze_r"),
+			Turn(Up, -40.0 * Figure.LookLeft + 8.0 * Out) * Turn(Left, 40.0 * Figure.LookUp));
+		// At rest the lids meet in the middle. Open, they are rolled up behind the eye.
+		Set(bLeft ? TEXT("lidup_l") : TEXT("lidup_r"),
+			Turn(Front, -Figure.Angry * Out) * Turn(Left, 75.0 - 150.0 * Figure.UpperLid));
+		Set(bLeft ? TEXT("liddown_l") : TEXT("liddown_r"),
+			Turn(Front, 0.3 * Figure.Angry * Out) * Turn(Left, -75.0 + 150.0 * Figure.LowerLid));
+	}
+
+	TMap<FName, float>& Shapes = Actor.Act.Shapes;
+	Shapes.Add(TEXT("belly_bulge"), static_cast<float>(FMath::Min(Swollen / 0.33, 2.0)));
+	Shapes.Add(TEXT("belly_squash"), static_cast<float>(FMath::Clamp(0.8 * (1.0 - Pose.Scale.X), 0.0, 0.5)));
+	Shapes.Add(TEXT("cheeks"), static_cast<float>(Figure.Cheeks));
+	Shapes.Add(TEXT("small_pupils"), static_cast<float>(Figure.SmallPupils));
+}

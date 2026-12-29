@@ -63,7 +63,7 @@ void ASumoGameMode::StartPlay()
 		if (ASumoWrestler* Wrestler = World->SpawnActor<ASumoWrestler>())
 		{
 			Wrestler->SetPlayer(Player);
-			if (Options.bNewLook)
+			if (!Options.bCapsules)
 			{
 				Wrestler->UseModel();
 			}
@@ -257,6 +257,7 @@ void ASumoGameMode::StartMatch()
 	UseTuning();
 	LocalMatch.Restart(Session.GetSeats().Count());
 	Show.Reset();
+	Acting.Reset();
 }
 
 void ASumoGameMode::TogglePanel()
@@ -357,6 +358,7 @@ void ASumoGameMode::Advance(int64 Nanoseconds)
 void ASumoGameMode::OnEvent(const sumo::SimEvent& Event)
 {
 	Show.OnEvent(Event, LocalMatch.Current());
+	Acting.OnEvent(Event, LocalMatch.Current());
 	Speaker->OnEvent(Event, Tuning->GetShow(), Tuning->GetRules());
 	if (Event.type == sumo::SimEvent::Type::kEdgeDropped)
 	{
@@ -418,12 +420,18 @@ void ASumoGameMode::ShowMatch(double Seconds)
 		Shown.Add(GetShownLocation(Player));
 	}
 	Show.Update(Seconds, GetMatchState(), Shown);
+	TArray<const FSumoPose*, TInlineAllocator<sumo::kMostPlayers>> Poses;
+	for (int32 Player = 0; Player < Players; ++Player)
+	{
+		Poses.Add(&Show.GetPose(Player));
+	}
+	Acting.Update(Seconds, GetMatchState(), GetRules(), Poses);
 	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
 	{
 		Wrestlers[Index]->SetActorHiddenInGame(Index >= Players);
 		if (Index < Players)
 		{
-			Wrestlers[Index]->ShowPose(Show.GetPose(Index));
+			Wrestlers[Index]->ShowPose(Show.GetPose(Index), Acting.GetAct(Index));
 		}
 	}
 	Dust->Update(static_cast<float>(Seconds));

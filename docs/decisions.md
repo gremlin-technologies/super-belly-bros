@@ -4,6 +4,23 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: The dumpling (SUMO-75)
+
+### Settled
+
+- **The owner picked the dumpling** from three looks: soft cream dough, a knotted top and a sash
+  with a big bow.
+
+### Defaults
+
+- **The player's color is on the sash and the cord around the knot.** The dough is the same cream
+  for all four. In ridiculous mode the dough runs through the rainbow, and the sash keeps its color.
+- **Everyone turns their face toward the camera,** up to 56 degrees, as in a play. From above and
+  behind the ring you'd mostly see the backs of heads otherwise. The match doesn't know about it.
+- **Faces switch, they don't blend:** eight mouths and three kinds of eyes, each a piece of its own
+  that pops in. It reads faster from far away, and it's sillier.
+- **The capsules stay behind `--capsules`,** to compare. This replaces `--new-look`.
+
 ## 2026-12-29: Art alongside the feel round (SUMO-71)
 
 ### Settled
@@ -20,7 +37,8 @@ owner can still change it.
 - **Blender works in centimeters** and faces -Y, so nothing is scaled on the way to Unreal.
 - **Every build makes the models from their Blender scripts.** Neither the exports nor Unreal's
   own files are committed, so a model is reviewed as text.
-- **New looks stay behind `--new-look`** until the owner approves them.
+- **New looks stay behind `--new-look`** until the owner approves them. SUMO-75 replaced this.
+
 ## 2026-12-28: Art starts now
 
 ### Settled

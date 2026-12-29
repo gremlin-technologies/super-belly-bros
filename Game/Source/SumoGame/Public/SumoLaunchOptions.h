@@ -11,8 +11,8 @@
 //   --stop-at tick          write the match's hash at this tick to the log, then quit
 // For the automatic check of the controls, with --stop-at:
 //   --hold-keys D,Left      hold these keys down, as if someone pressed them
-// For trying the wrestlers that are in the making:
-//   --new-look              models from Blender instead of capsules
+// For a look back:
+//   --capsules              the plain capsules instead of the finished wrestlers
 // For pictures, on a machine with a graphics card:
 //   --picture /path/file.png   save what's on the screen after one second, then quit
 struct SUMOGAME_API FSumoLaunchOptions
@@ -31,7 +31,7 @@ struct SUMOGAME_API FSumoLaunchOptions
 	bool bScripted = false;
 	uint32 StopAtTick = 0;
 	FString PictureFile;
-	bool bNewLook = false;
+	bool bCapsules = false;
 	TArray<FString> HeldKeys;
 
 	static FSumoLaunchOptions Parse(const TCHAR* CommandLine);
