@@ -115,9 +115,9 @@ def add_overalls(body):
         up, aside = p[..., 2], np.abs(p[..., 0])
         both = blend(torso(p) - 4.4, legs(p, 2.8), 5)
         # In front it goes up to a bib.
-        top = 90 + 22 * smooth(30 - aside, -5, 6) * smooth(-p[..., 1], 0, 20)
+        bib = np.maximum(np.maximum(aside - 26, up - 112), p[..., 1] + 8)
         straps = np.maximum(np.maximum(blend(torso(p), arms(p, 1.8, 0.3), 5) - 4.6, np.abs(aside - 17) - 3.6), 102 - up)
-        return np.minimum(overlap(both, up - top, 2), straps)
+        return np.minimum(overlap(both, np.minimum(up - 90, bib), 2), straps)
 
     body.add(lambda p: shirt(p, 1.8, 80, 80, 0.62), vec(0.9, 0.9, 0.9), pattern=band, second=(vec(0, 0, 0), 1.0))
     body.add(denim, 0.0, 1.0, 12000, size=1.5, sleeves=False)
