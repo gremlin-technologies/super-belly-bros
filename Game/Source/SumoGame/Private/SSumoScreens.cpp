@@ -133,23 +133,23 @@ TSharedRef<SWidget> SSumoScreens::MakePauseMenu()
 		[
 			MakeLine(72, []() { return FString(TEXT("Paused")); })
 		];
-	for (int32 Choice = 0; Choice < sumo::Session::kChoices; ++Choice)
+	for (int32 Choice = 0; Choice < sumo::Session::kMostChoices; ++Choice)
 	{
 		Items->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 8.0f)
 		[
 			MakeLine(44, [this, Choice]()
 			{
 				// The arrows help anyone who can't see the color.
-				const FString Name = FSumoScreen::ChoiceName(Choice);
-				return Choice == Screen.Choice ? FString::Printf(TEXT("> %s <"), *Name) : Name;
+				const FString Name = Screen.Choices.IsValidIndex(Choice) ? Screen.Choices[Choice] : FString();
+				return Choice == Screen.Chosen ? FString::Printf(TEXT("> %s <"), *Name) : Name;
 			}, [this, Choice]()
 			{
-				return Choice == Screen.Choice ? FLinearColor(1.0f, 0.80f, 0.25f) : FLinearColor(0.7f, 0.7f, 0.7f);
+				return Choice == Screen.Chosen ? FLinearColor(1.0f, 0.80f, 0.25f) : FLinearColor(0.7f, 0.7f, 0.7f);
 			})
 		];
 	}
 	return SNew(SBorder)
-		.Visibility_Lambda([this]() { return VisibleIf(Screen.bPaused); })
+		.Visibility_Lambda([this]() { return VisibleIf(!Screen.Choices.IsEmpty()); })
 		.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
 		.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.65f))
 		.HAlign(HAlign_Center)

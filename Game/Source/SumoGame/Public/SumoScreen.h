@@ -31,11 +31,11 @@ struct SUMOGAME_API FSumoScreen
 	FString Clock;
 	// At the bottom.
 	FString Hint;
-	bool bPaused = false;
-	int32 Choice = 0;
+	// The pause menu, or nothing when the game isn't paused.
+	TArray<FString> Choices;
+	int32 Chosen = 0;
 
 	static FSumoScreen Describe(const sumo::Session& Session, const sumo::SimState& State, const sumo::SimTuning& Rules);
-	static FString ChoiceName(int32 Choice);
 	// What the belly button is called on a device.
 	static FString ButtonName(int32 Device);
 	static FLinearColor TextColor(int32 Player);

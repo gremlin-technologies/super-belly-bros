@@ -26,25 +26,34 @@ public:
         kStartMatch,
         kQuit,
     };
-    enum class Choice : std::uint8_t { kResume, kRestart, kTitle, kQuit };
-    static constexpr int kChoices = 4;
+    enum class Choice : std::uint8_t {
+        kResume,
+        // Only there while someone is unplugged: they went home, and the rest go on.
+        kWithout,
+        kRestart,
+        kTitle,
+        kQuit,
+    };
+    static constexpr int kMostChoices = 5;
 
     // From the last one joining to the first countdown. Once four are in, nobody else can come.
     static constexpr std::uint32_t kTicksToStart = 4 * kTicksPerSecond;
     static constexpr std::uint32_t kTicksToStartFull = 3 * kTicksPerSecond / 2;
 
-    // The belly button went down on a device.
-    Action PressBelly(std::int32_t device) {
+    // The belly button went down on a device. match is how the match stands now.
+    Action PressBelly(std::int32_t device, const SimState& match) {
         if (stage_ == Stage::kPaused) {
             return Choose();
         }
-        const std::uint32_t before = seats_.Count();
-        seats_.Join(device);
-        if (stage_ == Stage::kMatch || seats_.Count() == before) {
-            // Someone who joins during a match waits for the next one.
+        const bool over = match.won_by > 0 && match.reset == 0;
+        if (stage_ == Stage::kMatch && !over && !seats_.AnyoneUnplugged()) {
+            // Nobody gets into the middle of a match, least of all by leaning on the keyboard.
             return Action::kNone;
         }
-        return GatherAgain();
+        const std::uint32_t before = seats_.Count();
+        seats_.Join(device);
+        // Someone new before a match or after one: everyone gathers in the ring again.
+        return seats_.Count() > before ? GatherAgain() : Action::kNone;
     }
 
     // The menu button went down: leaves the seat before a match, and pauses during one.
@@ -70,7 +79,7 @@ public:
     // Down the pause menu for 1, up for -1.
     void Move(int by) {
         if (stage_ == Stage::kPaused) {
-            choice_ = ((choice_ + by) % kChoices + kChoices) % kChoices;
+            choice_ = ((choice_ + by) % Choices() + Choices()) % Choices();
         }
     }
 
@@ -83,19 +92,20 @@ public:
             seats_.Leave(device);
             return GatherAgain();
         }
-        if (seat >= playing_) {
-            // They were only waiting for the next match.
-            seats_.Leave(device);
-            return Action::kNone;
-        }
         // During a match the seat stays theirs, and everyone waits.
+        const Choice before = GetChoice();
         seats_.Unplug(device);
+        KeepChoice(before);
         return Action::kNone;
     }
-    void PlugIn(std::int32_t device) { seats_.PlugIn(device); }
+    void PlugIn(std::int32_t device) {
+        const Choice before = GetChoice();
+        seats_.PlugIn(device);
+        KeepChoice(before);
+    }
 
-    // Time passes. match is how the match stands now.
-    Action Advance(std::int64_t nanoseconds, const SimState& match) {
+    // Time passes.
+    Action Advance(std::int64_t nanoseconds) {
         clock_.Add(nanoseconds);
         Action action = Action::kNone;
         while (clock_.HasTick()) {
@@ -103,11 +113,6 @@ public:
             if (starts_in_ > 0 && --starts_in_ == 0) {
                 action = StartMatch();
             }
-        }
-        const bool over = match.won_by > 0 && match.reset == 0;
-        if (action == Action::kNone && stage_ == Stage::kMatch && over && seats_.Count() > playing_) {
-            // Someone new is waiting, so everyone gathers again instead of a rematch.
-            action = GatherAgain();
         }
         return action;
     }
@@ -119,20 +124,40 @@ public:
     }
 
     Stage GetStage() const { return stage_; }
-    Choice GetChoice() const { return static_cast<Choice>(choice_); }
+    // The pause menu, from the top.
+    int Choices() const { return seats_.AnyoneUnplugged() ? kMostChoices : kMostChoices - 1; }
+    Choice ChoiceAt(int line) const {
+        return static_cast<Choice>(line > 0 && !seats_.AnyoneUnplugged() ? line + 1 : line);
+    }
+    int ChosenLine() const { return choice_; }
+    Choice GetChoice() const { return ChoiceAt(choice_); }
     const Seats& GetSeats() const { return seats_; }
-    std::uint32_t Playing() const { return playing_; }
     // Ticks until the match starts by itself, or 0 while it needs more people.
     std::uint32_t StartsIn() const { return starts_in_; }
     // Nothing moves during a pause, or while someone's controller is unplugged.
     bool IsHeld() const { return stage_ == Stage::kPaused || seats_.AnyoneUnplugged(); }
 
 private:
+    // The menu has one line more or less now. The mark stays on what it was on, or goes to the top.
+    void KeepChoice(Choice before) {
+        choice_ = 0;
+        for (int i = 0; i < Choices(); ++i) {
+            choice_ = ChoiceAt(i) == before ? i : choice_;
+        }
+    }
+
     Action Choose() {
         switch (GetChoice()) {
         case Choice::kResume:
             stage_ = Stage::kMatch;
             return Action::kNone;
+        case Choice::kWithout:
+            for (std::size_t i = Seats::kSeats; i-- > 0;) {
+                if (seats_.IsUnplugged(i)) {
+                    seats_.Leave(seats_.DeviceOf(i));
+                }
+            }
+            return seats_.Count() < 2 ? GatherAgain() : StartMatch();
         case Choice::kRestart:
             return StartMatch();
         case Choice::kTitle:
@@ -146,7 +171,6 @@ private:
 
     Action StartMatch() {
         stage_ = Stage::kMatch;
-        playing_ = seats_.Count();
         return Action::kStartMatch;
     }
 
@@ -162,8 +186,6 @@ private:
     Stage stage_ = Stage::kJoin;
     TickClock clock_;
     std::uint32_t starts_in_ = 0;
-    // How many are in the match that is on. Whoever joined later has a higher seat.
-    std::uint32_t playing_ = 0;
     int choice_ = 0;
 };
 

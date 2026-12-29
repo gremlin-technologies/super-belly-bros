@@ -13,6 +13,24 @@ uint32 ToSeconds(uint32 Ticks)
 	return (Ticks + sumo::kTicksPerSecond - 1) / sumo::kTicksPerSecond;
 }
 
+FString ChoiceName(sumo::Session::Choice Choice)
+{
+	switch (Choice)
+	{
+	case sumo::Session::Choice::kResume:
+		return TEXT("Keep playing");
+	case sumo::Session::Choice::kWithout:
+		return TEXT("Go on without whoever left");
+	case sumo::Session::Choice::kRestart:
+		return TEXT("Start the match over");
+	case sumo::Session::Choice::kTitle:
+		return TEXT("Back to the title");
+	case sumo::Session::Choice::kQuit:
+		return TEXT("Quit the game");
+	}
+	return FString();
+}
+
 void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 {
 	const sumo::Seats& Seats = Session.GetSeats();
@@ -51,11 +69,11 @@ void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 			Buttons += FSumoScreen::ButtonName(Keys) + TEXT(", ");
 		}
 	}
-	Screen.Hint = Buttons.IsEmpty() ? FString(TEXT("Join with a face button on a controller"))
-		: FString::Printf(TEXT("Join with %sor a face button on a controller"), *Buttons);
+	Screen.Hint = Buttons.IsEmpty() ? FString(TEXT("Join: a face button on a controller"))
+		: FString::Printf(TEXT("Join: %sor a face button on a controller"), *Buttons);
 	if (Here > 0)
 	{
-		Screen.Hint += TEXT(".  Leave with Esc, Backspace or Menu");
+		Screen.Hint += TEXT(".   Leave: Esc, Backspace or Menu");
 	}
 }
 
@@ -82,10 +100,6 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 		}
 		Screen.BelowBanner = TEXT("Hold to charge, let go to launch");
 	}
-	if (Seats.Count() > State.players && State.won_by == 0)
-	{
-		Screen.Hint = FString::Printf(TEXT("P%u joins after this match"), Seats.Count());
-	}
 
 	const sumo::Ring Ring = sumo::RingNow(State, Rules);
 	if (Seats.AnyoneUnplugged())
@@ -96,7 +110,7 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 			++Missing;
 		}
 		Screen.Banner = FString::Printf(TEXT("P%d's controller is unplugged"), Missing + 1);
-		Screen.BelowBanner = TEXT("Plug it in, or press the belly button on another one");
+		Screen.BelowBanner = TEXT("Plug it in, press belly on another one, or use the menu");
 	}
 	else if (State.won_by > 0)
 	{
@@ -106,7 +120,8 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 		if (State.reset == 0)
 		{
 			Screen.BelowBanner = TEXT("Belly button for a rematch");
-			Screen.Hint = TEXT("Esc or Menu for the title");
+			Screen.Hint = Seats.IsFull() ? TEXT("Esc or Menu to stop")
+				: TEXT("Someone new? Press your belly button to join.  Esc or Menu to stop");
 			for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 			{
 				const bool bReady = (State.ready >> Player & 1u) != 0;
@@ -156,30 +171,17 @@ FSumoScreen FSumoScreen::Describe(const sumo::Session& Session, const sumo::SimS
 	DescribeMatch(Screen, Session, State, Rules);
 	if (Session.GetStage() == sumo::Session::Stage::kPaused)
 	{
-		Screen.bPaused = true;
-		Screen.Choice = static_cast<int32>(Session.GetChoice());
+		for (int32 Line = 0; Line < Session.Choices(); ++Line)
+		{
+			Screen.Choices.Add(ChoiceName(Session.ChoiceAt(Line)));
+		}
+		Screen.Chosen = Session.ChosenLine();
 		Screen.Banner.Reset();
 		Screen.BelowBanner.Reset();
 		Screen.Clock.Reset();
 		Screen.Hint = TEXT("Up and down to choose, belly button to pick");
 	}
 	return Screen;
-}
-
-FString FSumoScreen::ChoiceName(int32 Choice)
-{
-	switch (static_cast<sumo::Session::Choice>(Choice))
-	{
-	case sumo::Session::Choice::kResume:
-		return TEXT("Keep playing");
-	case sumo::Session::Choice::kRestart:
-		return TEXT("Start the match over");
-	case sumo::Session::Choice::kTitle:
-		return TEXT("Back to the title");
-	case sumo::Session::Choice::kQuit:
-		return TEXT("Quit the game");
-	}
-	return FString();
 }
 
 FString FSumoScreen::ButtonName(int32 Device)

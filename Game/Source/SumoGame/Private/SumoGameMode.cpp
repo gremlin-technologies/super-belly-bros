@@ -131,8 +131,8 @@ void ASumoGameMode::StartControls()
 	if (!Options.HeldKeys.IsEmpty())
 	{
 		// The check of the controls uses the keyboard for both.
-		Session.PressBelly(FSumoControls::LeftKeys);
-		Session.PressBelly(FSumoControls::RightKeys);
+		Session.PressBelly(FSumoControls::LeftKeys, LocalMatch.Current());
+		Session.PressBelly(FSumoControls::RightKeys, LocalMatch.Current());
 	}
 	if (!Options.HeldKeys.IsEmpty() || Options.bScripted || LinkedMatch)
 	{
@@ -175,7 +175,7 @@ void ASumoGameMode::HearButtons()
 	for (const int32 Device : Bellies)
 	{
 		const bool bInMenu = Session.GetStage() == sumo::Session::Stage::kPaused;
-		Do(Session.PressBelly(Device));
+		Do(Session.PressBelly(Device, LocalMatch.Current()));
 		if (bInMenu)
 		{
 			Controls->LetGoOfButtons();
@@ -330,7 +330,7 @@ void ASumoGameMode::Advance(int64 Nanoseconds)
 		});
 		return;
 	}
-	Do(Session.Advance(Nanoseconds, LocalMatch.Current()));
+	Do(Session.Advance(Nanoseconds));
 	if (Session.IsHeld())
 	{
 		return;

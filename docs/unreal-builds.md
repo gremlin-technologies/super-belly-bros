@@ -39,7 +39,8 @@ whoever is out can jump on the bench with the belly button.
 
 **Menu on a controller, Esc, or Backspace for the right half of the keyboard** leaves before a
 match starts. During a match it pauses, with a menu to go on, start over, go back to the title
-or quit. Someone who presses the belly button during a match joins the next one.
+or quit. Nobody can join in the middle of a match. When it is over, someone new can press their
+belly button, and everyone gathers in the ring again.
 
 | Device | Move | Belly |
 | --- | --- | --- |
@@ -49,7 +50,8 @@ or quit. Someone who presses the belly button during a match joins the next one.
 
 Any of these work together. A keyboard has room for two, so a third and a fourth player need
 controllers. If a controller comes unplugged, the match waits until it's
-back or until someone presses the belly button on another device.
+back or until someone presses the belly button on another device. The menu can also go on
+without that player.
 
 ### Changing the feel
 

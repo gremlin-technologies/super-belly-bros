@@ -191,15 +191,15 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("There's a title"), Screen.Title.IsEmpty());
 	TestTrue(TEXT("It says how to join"), Screen.Hint.Contains(TEXT("Space")) && Screen.Hint.Contains(TEXT("Right Ctrl")));
 
-	Session.PressBelly(FSumoControls::LeftKeys);
+	Session.PressBelly(FSumoControls::LeftKeys, State);
 	Screen = Look(TEXT("One here"), Session, State);
 	TestTrue(TEXT("P1 has Space"), Screen.Chips[0].bShow && Screen.Chips[0].Below == TEXT("Space"));
 	TestFalse(TEXT("Nobody else yet"), Screen.Chips[1].bShow);
-	TestFalse(TEXT("Space is taken"), Screen.Hint.Contains(TEXT("with Space")));
+	TestFalse(TEXT("Space is taken"), Screen.Hint.Contains(TEXT("Join: Space")));
 
 	for (const int32 Device : {FSumoControls::RightKeys, FSumoControls::FirstController, FSumoControls::FirstController + 1})
 	{
-		Session.PressBelly(Device);
+		Session.PressBelly(Device, State);
 		Look(TEXT("More here"), Session, State);
 	}
 	TestTrue(TEXT("Nobody else can join"), FSumoScreen::Describe(Session, State, Rules).Hint.IsEmpty());
@@ -218,7 +218,7 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	Session.PressMenu(FSumoControls::RightKeys);
 	Session.Move(1);
 	Screen = Look(TEXT("Paused"), Session, State);
-	TestTrue(TEXT("The second choice"), Screen.bPaused && Screen.Choice == 1);
+	TestTrue(TEXT("The second choice"), Screen.Choices.Num() == 4 && Screen.Chosen == 1);
 	Session.PressMenu(FSumoControls::RightKeys);
 
 	State.won_by = 3;
@@ -230,6 +230,9 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	Session.Unplug(FSumoControls::FirstController + 1);
 	Screen = Look(TEXT("Unplugged"), Session, State);
 	TestTrue(TEXT("Whose controller"), Screen.Banner.Contains(TEXT("P4")));
+	Session.PressMenu(FSumoControls::LeftKeys);
+	Screen = Look(TEXT("Paused without P4"), Session, State);
+	TestEqual(TEXT("One choice more"), Screen.Choices.Num(), 5);
 	return true;
 }
 

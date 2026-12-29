@@ -13,8 +13,10 @@ owner can still change it.
   button, before anything counts.
 - **The match starts 4 seconds after the last one joins,** so two people press once each and
   play. Four players start after 1.5 seconds.
-- **Joining during a match means joining the next one.** After the result everyone gathers in
-  the ring again.
+- **Nobody joins in the middle of a match,** so a stray key can't spoil it. Once the result is
+  up, someone new can press in, and everyone gathers in the ring again.
+- **The match waits for an unplugged controller.** The menu then has one more line, to go on
+  without that player.
 - **The menu button leaves before a match and pauses during one.** The belly button picks,
   because every device has it.
 - **The hint "hold to charge, let go to launch" shows while joining and in the first seconds
