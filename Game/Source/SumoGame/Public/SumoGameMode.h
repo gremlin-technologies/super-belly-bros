@@ -48,6 +48,8 @@ public:
 	// What's wrong with the tuning files, or nothing.
 	FString GetTuningProblem() const;
 	FString GetPresetName() const;
+	// The numbers this match is played with.
+	sumo::SimTuning GetRules() const;
 
 private:
 	void StartLink();
@@ -58,7 +60,6 @@ private:
 	void UseTuning();
 	// A new match for everyone who has joined.
 	void StartMatch();
-	void ShowRing();
 	void TogglePanel();
 	void Advance(int64 Nanoseconds);
 	void OnEvent(const sumo::SimEvent& Event);

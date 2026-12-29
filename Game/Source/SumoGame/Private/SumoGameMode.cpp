@@ -196,22 +196,24 @@ void ASumoGameMode::StartTuning()
 
 void ASumoGameMode::UseTuning()
 {
-	Show.SetTuning(Tuning->GetShow(), Tuning->GetRules());
+	const sumo::SimTuning Rules = GetRules();
+	Show.SetTuning(Tuning->GetShow(), Rules);
+	LocalMatch.SetTuning(Rules);
+}
+
+sumo::SimTuning ASumoGameMode::GetRules() const
+{
 	// Linked copies keep the numbers built into the core, so they can't differ. Online
 	// play gets its own check of the files later.
-	if (LinkedMatch)
+	sumo::SimTuning Rules = LinkedMatch ? sumo::SimTuning() : Tuning->GetRules();
+	if (!LinkedMatch && Seats.Count() < 2)
 	{
-		return;
-	}
-	sumo::SimTuning Rules = Tuning->GetRules();
-	if (Seats.Count() < 2)
-	{
-		// Alone, there's nothing to win and nobody to wait for.
+		// Alone, there's nothing to win, nobody to wait for and no hurry.
 		Rules.wins_for_two = sumo::Fixed();
 		Rules.countdown_time = sumo::Fixed();
+		Rules.shrink_after = sumo::Fixed();
 	}
-	LocalMatch.SetTuning(Rules);
-	ShowRing();
+	return Rules;
 }
 
 void ASumoGameMode::StartMatch()
@@ -220,17 +222,6 @@ void ASumoGameMode::StartMatch()
 	UseTuning();
 	LocalMatch.Restart(Seats.Count());
 	Show.Reset();
-	ShowRing();
-}
-
-void ASumoGameMode::ShowRing()
-{
-	if (Arena)
-	{
-		const uint32 Players = LocalMatch.Current().players;
-		Arena->SetRingRadius(sumo::RingRadius(Players, Tuning->GetRules()));
-		Arena->ShowBench(Players > 2);
-	}
 }
 
 void ASumoGameMode::TogglePanel()
@@ -331,6 +322,13 @@ void ASumoGameMode::OnEvent(const sumo::SimEvent& Event)
 {
 	Show.OnEvent(Event, LocalMatch.Current());
 	Speaker->OnEvent(Event, Tuning->GetShow(), Tuning->GetRules());
+	if (Event.type == sumo::SimEvent::Type::kEdgeDropped)
+	{
+		// The event tells what is left. What was there is a step more.
+		const sumo::Fixed Before = sumo::Min(Event.strength + GetRules().shrink_step,
+			sumo::RingRadius(LocalMatch.Current().players, GetRules()));
+		Arena->DropEdge(SumoUnits::ToCentimeters(Before), SumoUnits::ToCentimeters(Event.strength));
+	}
 	const double Amount = Tuning->GetShow().dust.Raw() * 1.0 / sumo::Fixed::kOneRaw;
 	const bool bShow = Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2);
 	if (bShow && Event.type == sumo::SimEvent::Type::kBellyHit)
@@ -396,6 +394,11 @@ void ASumoGameMode::ShowMatch(double Seconds)
 		}
 	}
 	Dust->Update(static_cast<float>(Seconds));
+
+	const sumo::SimTuning Rules = GetRules();
+	Arena->ShowRing(sumo::RingNow(GetMatchState(), Rules), GetWorld()->GetTimeSeconds());
+	Arena->ShowBench(Players > 2, sumo::RingRadius(GetMatchState().players, Rules));
+	Arena->Update(Seconds);
 
 	int32 Width = 0;
 	int32 Height = 0;

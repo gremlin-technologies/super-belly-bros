@@ -4,7 +4,7 @@
 //   sumo_feel_report <Tuning folder> [rounds] [seed] [players]
 //   sumo_feel_report <Tuning folder> <matches> <seed> <players> matches
 //
-// Fails when a seat wins 5 percentage points more or less than its fair share of the rounds
+// Fails when a round lasts over a minute, or when a seat wins 5 percentage points more or less than its fair share of the rounds
 // between equal bots.
 #include <algorithm>
 #include <cstdio>
@@ -29,6 +29,7 @@ struct Totals {
     std::array<int, kMostPlayers> wins{};
     int replays = 0;
     int stuck = 0;
+    int shrunk = 0;
     int hits = 0;
     int perfect = 0;
     int launches = 0;
@@ -109,6 +110,7 @@ void PlayRound(const SimTuning& tuning, const std::vector<bots::Skill>& skills, 
         winner = state.wrestlers[i].out == 0 ? i : winner;
     }
     totals.wobble += wobble.Raw();
+    totals.shrunk += RingNow(state, tuning).radius < RingRadius(state.players, tuning) ? 1 : 0;
     if (state.reset == 0) {
         ++totals.stuck;
     } else if (winner == kMostPlayers) {
@@ -242,7 +244,7 @@ int main(int count, char** words) {
         Row("Ring-outs someone gets the credit for", Share(even.credits * 100, even.outs) + "%");
     }
     Row("Rounds replayed", Share(even.replays * 100, rounds) + "%");
-    Row("Rounds still going after a minute", Share(even.stuck * 100, rounds) + "%");
+    Row("Rounds that reach the shrinking ring", Share(even.shrunk * 100, rounds) + "%");
     for (const std::size_t better : {1U, 2U}) {
         if (players > 2) {
             break;
@@ -251,6 +253,10 @@ int main(int count, char** words) {
         const std::string what = std::string("Rounds a bot of level ") + std::to_string(better + 1) +
                                  " wins against level " + std::to_string(better);
         Row(what.c_str(), Share(uneven.wins[0] * 100, uneven.wins[0] + uneven.wins[1]) + "%");
+    }
+    if (even.stuck > 0) {
+        std::fprintf(stderr, "%d rounds don't end.\n", even.stuck);
+        return 1;
     }
     for (std::size_t i = 0; i < players; ++i) {
         const int away = std::abs(even.wins[i] * static_cast<int>(players) - decided);

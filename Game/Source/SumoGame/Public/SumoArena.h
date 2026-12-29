@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
-#include "sumo/Fixed.h"
+#include "sumo/Sim.h"
 
 #include "SumoArena.generated.h"
 
@@ -23,14 +23,38 @@ public:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 
-	void SetRingRadius(sumo::Fixed Meters);
-	// The bench for whoever is out, which only a match of more than two needs.
-	void ShowBench(bool bShow);
+	// The ring as it is now. While the edge warns, the part that will drop turns red and shakes.
+	void ShowRing(const sumo::Ring& Now, double Time);
+	// The part of the ring between these two drops, in centimeters from the middle. Only for show.
+	void DropEdge(double Outer, double Inner);
+	// The bench for whoever is out, which only a match of more than two needs. The radius is the
+	// whole ring's, so the bench stays where it is when the ring shrinks.
+	void ShowBench(bool bShow, sumo::Fixed WholeRing);
+	// Moves the falling pieces.
+	void Update(double Seconds);
 	void ShowCamera(const FSumoCameraPose& Pose);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Sumo")
 	TObjectPtr<UStaticMeshComponent> Ring;
+
+	static void SetRadius(UStaticMeshComponent* Disc, double Radius);
+
+	// The outer part while it warns: a wider disc just under the top of the ring.
+	UPROPERTY(VisibleAnywhere, Category = "Sumo")
+	TObjectPtr<UStaticMeshComponent> Edge;
+
+	UPROPERTY(VisibleAnywhere, Category = "Sumo")
+	TArray<TObjectPtr<UStaticMeshComponent>> Pieces;
+
+	struct FPiece
+	{
+		FVector Speed = FVector::ZeroVector;
+		FRotator Spin = FRotator::ZeroRotator;
+		double Left = 0.0;
+	};
+	static constexpr int32 PieceCount = 28;
+	FPiece Falling[PieceCount];
 
 	UPROPERTY(VisibleAnywhere, Category = "Sumo")
 	TObjectPtr<UStaticMeshComponent> Bench;

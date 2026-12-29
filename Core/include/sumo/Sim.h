@@ -110,6 +110,17 @@ struct SimTuning {
     Fixed save_most = Fixed::FromRatio(45, 100);
     // Seconds from a ring-out to the next round.
     Fixed reset_time = Fixed::FromRatio(15, 10);
+    // Seconds until the outer edge of the ring first drops, with two players. 0 is never.
+    Fixed shrink_after = Fixed();
+    // Seconds added for the third player, and again for the fourth.
+    Fixed shrink_extra = Fixed::FromInt(5);
+    // Seconds between drops, and how many of those the edge gives a warning.
+    Fixed shrink_every = Fixed::FromInt(3);
+    Fixed shrink_warning = Fixed::FromRatio(15, 10);
+    // Meters that go in one drop, and the radius that always stays. Two middles can't both
+    // fit when that is less than a belly, so every round ends.
+    Fixed shrink_step = Fixed::FromRatio(6, 10);
+    Fixed shrink_least = Fixed::FromRatio(6, 10);
     // Seconds everyone stands still on their marks before a round.
     Fixed countdown_time = Fixed();
     // Rounds that win the match for two players, and for three or four. With 0 the rounds
@@ -156,6 +167,12 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("save_least", tuning.save_least);
     visit("save_most", tuning.save_most);
     visit("reset_time", tuning.reset_time);
+    visit("shrink_after", tuning.shrink_after);
+    visit("shrink_extra", tuning.shrink_extra);
+    visit("shrink_every", tuning.shrink_every);
+    visit("shrink_warning", tuning.shrink_warning);
+    visit("shrink_step", tuning.shrink_step);
+    visit("shrink_least", tuning.shrink_least);
     visit("countdown_time", tuning.countdown_time);
     visit("wins_for_two", tuning.wins_for_two);
     visit("wins_for_more", tuning.wins_for_more);
@@ -194,6 +211,8 @@ struct SimState {
     std::uint32_t players = 2;
     // Ticks left before the round is on. Until then everyone stands on their mark.
     std::uint32_t countdown = 0;
+    // Ticks this round has been on. The size of the ring follows from it.
+    std::uint32_t clock = 0;
     // Ticks left until the next round, or until a won match asks for a rematch. 0 while a
     // round is on.
     std::uint32_t reset = 0;
@@ -213,6 +232,7 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
     visit(state.tick);
     visit(state.players);
     visit(state.countdown);
+    visit(state.clock);
     visit(state.reset);
     visit(state.won_by);
     visit(state.ready);
@@ -257,6 +277,10 @@ struct SimEvent {
         kRingOut,
         // Everyone is back on their mark.
         kRoundStarted,
+        // The outer edge is about to drop. strength is the radius that will be left, in meters.
+        kEdgeWarning,
+        // It dropped, and whoever stood on it is out.
+        kEdgeDropped,
         // The countdown is over. Only comes when there was one.
         kGo,
         // Comes with the last kRingOut of a match. player won it.
@@ -298,8 +322,20 @@ private:
 // How full a charge is, from 0 to 1.
 SUMO_API Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning);
 
-// Meters from the middle to the rope for this many players.
+// Meters from the middle to the rope at the start of a round for this many players.
 SUMO_API Fixed RingRadius(std::uint32_t players, const SimTuning& tuning);
+
+// How the ring is now.
+struct Ring {
+    Fixed radius;
+    // What will be left after the next drop. The same as radius when there is none left.
+    Fixed next;
+    // Ticks until that drop, or 0 when there is none.
+    std::uint32_t drop_in = 0;
+    // Whether the edge is giving its warning.
+    bool warns = false;
+};
+SUMO_API Ring RingNow(const SimState& state, const SimTuning& tuning);
 
 // Everyone on their marks. Two face each other along x. Three and four stand evenly around
 // the middle, about as far from their neighbors as two are from each other.

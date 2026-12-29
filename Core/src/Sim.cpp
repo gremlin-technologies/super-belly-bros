@@ -347,19 +347,22 @@ void StayInRing(Wrestler& wrestler, Fixed ring_radius) {
 
 // Decides at the end of a tick whether this wrestler is out or starts to teeter. Returns true
 // when they fell.
-bool WatchRope(SimState& state, std::size_t player, bool frozen, const SimTuning& tuning, const Report& report) {
+bool WatchRope(SimState& state, std::size_t player, bool frozen, bool dropped, const SimTuning& tuning, const Report& report) {
     Wrestler& wrestler = state.wrestlers[player];
-    if (frozen || wrestler.pause > 0 || wrestler.out != 0) {
-        // Let the hit be seen first. They cross when the freeze is over.
+    const Fixed ring_radius = RingNow(state, tuning).radius;
+    const Fixed distance = Length(wrestler.position);
+    // The floor went from under them.
+    bool falls = dropped && distance > ring_radius;
+    if (wrestler.out != 0 || (!falls && (frozen || wrestler.pause > 0))) {
+        // Let a hit be seen first. They cross when the freeze is over.
         return false;
     }
-    const Fixed ring_radius = RingRadius(state.players, tuning);
-    const Fixed distance = Length(wrestler.position);
     const Vec2 outward = Normalized(wrestler.position);
     const Fixed speed = Dot(wrestler.velocity, outward);
     const bool teetering = wrestler.save > 0;
-    bool falls = false;
-    if (teetering) {
+    if (falls) {
+        // Nothing left to save.
+    } else if (teetering) {
         // Out of time, hit outward at any speed, or leaned on until they are 5 cm over.
         const bool hit = wrestler.recover > 0;
         falls = wrestler.teeter == 0 || (hit && speed > Fixed()) ||
@@ -394,6 +397,21 @@ bool WatchRope(SimState& state, std::size_t player, bool frozen, const SimTuning
     report(SimEvent::Type::kRingOut, player, speed, wrestler.position, outward,
            wrestler.hit_by > 0 ? wrestler.hit_by - 1 : SimEvent::kNobody);
     return true;
+}
+
+// Moves the clock of the round on by a tick. Returns true when the edge drops in it.
+bool MoveEdge(SimState& state, const SimTuning& tuning, const Report& report) {
+    const Ring before = RingNow(state, tuning);
+    state.clock += 1;
+    const Ring now = RingNow(state, tuning);
+    if (now.warns && !before.warns) {
+        report(SimEvent::Type::kEdgeWarning, 0, now.next, {}, {});
+    }
+    if (now.radius < before.radius) {
+        report(SimEvent::Type::kEdgeDropped, 0, now.radius, {}, {});
+        return true;
+    }
+    return false;
 }
 
 // The round is over when one is left standing, or none.
@@ -463,6 +481,30 @@ Fixed RingRadius(std::uint32_t players, const SimTuning& tuning) {
     return tuning.ring_radius + tuning.ring_extra * Fixed::FromInt(static_cast<std::int32_t>(more));
 }
 
+Ring RingNow(const SimState& state, const SimTuning& tuning) {
+    const Fixed full = RingRadius(state.players, tuning);
+    Ring ring{full, full, 0, false};
+    const std::uint32_t after = ToTicks(tuning.shrink_after);
+    if (after == 0 || tuning.shrink_step <= Fixed()) {
+        return ring;
+    }
+    const std::uint32_t first = after + ToTicks(tuning.shrink_extra) * (state.players - 2);
+    const std::uint32_t every = std::max(ToTicks(tuning.shrink_every), 1U);
+    const std::uint32_t drops = state.clock < first ? 0 : 1 + (state.clock - first) / every;
+    const auto after_drops = [&](std::uint32_t count) {
+        // No ring takes this many, and the product stays in range.
+        const Fixed gone = tuning.shrink_step * Fixed::FromInt(static_cast<std::int32_t>(std::min(count, 1000U)));
+        return Max(full - gone, Min(tuning.shrink_least, full));
+    };
+    ring.radius = after_drops(drops);
+    ring.next = after_drops(drops + 1);
+    if (ring.next < ring.radius) {
+        ring.drop_in = first + drops * every - state.clock;
+        ring.warns = ring.drop_in <= ToTicks(tuning.shrink_warning);
+    }
+    return ring;
+}
+
 SimState StartState(std::uint32_t players) {
     const auto at = [](std::int32_t x, std::int32_t y) {
         return Vec2{Fixed::FromRatio(x, 100), Fixed::FromRatio(y, 100)};
@@ -529,10 +571,11 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
         }
     }
     if (next.reset == 0 && next.won_by == 0) {
+        const bool dropped = MoveEdge(next, tuning, report);
         BumpAll(next, frozen, tuning, report);
         bool fell = false;
         for (std::size_t i = 0; i < next.players; ++i) {
-            fell = WatchRope(next, i, frozen[i], tuning, report) || fell;
+            fell = WatchRope(next, i, frozen[i], dropped, tuning, report) || fell;
         }
         if (fell) {
             EndRound(next, tuning, report);
@@ -541,9 +584,10 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
     }
 
     // The round is over. Whoever won it may walk around until the next one.
+    const Fixed ring_radius = RingNow(next, tuning).radius;
     for (std::size_t i = 0; i < next.players; ++i) {
         if (next.wrestlers[i].out == 0) {
-            StayInRing(next.wrestlers[i], RingRadius(next.players, tuning));
+            StayInRing(next.wrestlers[i], ring_radius);
         }
     }
     if (next.reset > 0) {

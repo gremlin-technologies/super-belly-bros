@@ -126,6 +126,7 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 	InPicture.Reset();
 	const double RingRadius = SumoUnits::ToCentimeters(sumo::RingRadius(State.players, Rules));
 	WidestRing = RingRadius;
+	const double Edge = SumoUnits::ToCentimeters(sumo::RingNow(State, Rules).radius);
 	for (int32 Player = 0; Player < Players; ++Player)
 	{
 		const sumo::Wrestler& Wrestler = State.wrestlers[Player];
@@ -148,7 +149,7 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 			UpdateWatcher(Body, Player, Seconds, RingRadius);
 			continue;
 		}
-		UpdateBody(Body, Seconds, Wrestler, Shown[Player], LookAt, RingRadius);
+		UpdateBody(Body, Seconds, Wrestler, Shown[Player], LookAt, Edge);
 		if (Wrestler.out == 0)
 		{
 			InPicture.Add(Shown[Player]);
@@ -180,10 +181,16 @@ int32 FSumoShow::PickRival(int32 Player, int32 Now, const sumo::SimState& State,
 	return Best;
 }
 
-void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& Shown,
-	const FVector& LookAt, double RingRadius) const
+void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& InMatch,
+	const FVector& LookAt, double Edge) const
 {
 	const bool bPaused = Wrestler.pause > 0;
+	if (Wrestler.out != 0 && !bPaused && InMatch.Size2D() + Body.Slip < Edge + 40.0)
+	{
+		// Out without any speed, as at the end of a teeter. They still have to go over.
+		Body.Slip += 220.0 * Seconds;
+	}
+	const FVector Shown = InMatch + InMatch.GetSafeNormal2D() * Body.Slip;
 	const FVector Velocity = Flat(Wrestler.velocity);
 	const double Speed = Velocity.Size();
 	const FVector Way = Speed > 0.1 ? Velocity / Speed : FVector::ZeroVector;
@@ -222,7 +229,7 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 
 		// Up in the air after a hit, or down past the edge of the ring.
 		const bool bOverEdge = Wrestler.out != 0 &&
-			Shown.Size2D() > RingRadius + 30.0;
+			Shown.Size2D() > Edge + 30.0;
 		if (Body.Height != 0.0 || Body.ClimbSpeed != 0.0 || bOverEdge)
 		{
 			Body.ClimbSpeed -= Gravity * Seconds;

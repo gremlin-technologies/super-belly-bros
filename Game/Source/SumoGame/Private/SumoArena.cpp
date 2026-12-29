@@ -46,7 +46,33 @@ ASumoArena::ASumoArena()
 	Bench->SetRelativeScale3D(BenchSize / BasicShapeSize);
 	Bench->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Bench->SetVisibility(false);
-	SetRingRadius(sumo::SimTuning().ring_radius);
+
+	Edge = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Edge"));
+	Edge->SetupAttachment(Ring);
+	Edge->SetUsingAbsoluteLocation(true);
+	Edge->SetUsingAbsoluteScale(true);
+	Edge->SetStaticMesh(Cylinder.Object);
+	Edge->SetMaterial(0, Material.Object);
+	Edge->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Edge->SetVisibility(false);
+
+	for (int32 Index = 0; Index < PieceCount; ++Index)
+	{
+		UStaticMeshComponent* Piece = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Piece%d"), Index));
+		Piece->SetupAttachment(Ring);
+		Piece->SetUsingAbsoluteLocation(true);
+		Piece->SetUsingAbsoluteRotation(true);
+		Piece->SetUsingAbsoluteScale(true);
+		Piece->SetStaticMesh(Cube.Object);
+		Piece->SetMaterial(0, Material.Object);
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->SetVisibility(false);
+		Pieces.Add(Piece);
+	}
+
+	const sumo::Fixed Whole = sumo::SimTuning().ring_radius;
+	SetRadius(Ring, SumoUnits::ToCentimeters(Whole));
+	ShowBench(false, Whole);
 
 	KeyLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("KeyLight"));
 	KeyLight->SetupAttachment(Ring);
@@ -76,26 +102,85 @@ void ASumoArena::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	for (UStaticMeshComponent* Part : {Ring.Get(), Bench.Get()})
+	const auto Paint = [](UStaticMeshComponent* Part, const FLinearColor& Color)
 	{
-		if (UMaterialInstanceDynamic* Color = Part->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* Coat = Part->CreateAndSetMaterialInstanceDynamic(0))
 		{
-			Color->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 0.35f, 0.37f));
+			Coat->SetVectorParameterValue(TEXT("Color"), Color);
 		}
+	};
+	const FLinearColor Clay(0.35f, 0.35f, 0.37f);
+	const FLinearColor Danger(0.75f, 0.16f, 0.04f);
+	Paint(Ring, Clay);
+	Paint(Bench, Clay);
+	Paint(Edge, Danger);
+	for (UStaticMeshComponent* Piece : Pieces)
+	{
+		Paint(Piece, Danger);
 	}
 }
 
-void ASumoArena::SetRingRadius(sumo::Fixed Meters)
+void ASumoArena::SetRadius(UStaticMeshComponent* Disc, double Radius)
 {
-	const double Width = 2.0 * SumoUnits::ToCentimeters(Meters) / BasicShapeSize;
-	Ring->SetWorldScale3D(FVector(Width, Width, RingHeight / BasicShapeSize));
-	Bench->SetRelativeLocation(
-		FSumoShow::BenchMiddle(SumoUnits::ToCentimeters(Meters)) - FVector(0.0, 0.0, 0.5 * BenchSize.Z));
+	const double Width = 2.0 * Radius / BasicShapeSize;
+	Disc->SetWorldScale3D(FVector(Width, Width, RingHeight / BasicShapeSize));
 }
 
-void ASumoArena::ShowBench(bool bShow)
+void ASumoArena::ShowRing(const sumo::Ring& Now, double Time)
+{
+	SetRadius(Ring, SumoUnits::ToCentimeters(Now.warns ? Now.next : Now.radius));
+	Edge->SetVisibility(Now.warns);
+	if (Now.warns)
+	{
+		SetRadius(Edge, SumoUnits::ToCentimeters(Now.radius));
+		// Never higher than the ring, or it would hide the part that stays.
+		Edge->SetRelativeLocation(FVector(1.5 * FMath::Sin(Time * 70.0), 1.5 * FMath::Sin(Time * 91.0),
+			-0.5 * RingHeight - 2.0 + 1.0 * FMath::Sin(Time * 57.0)));
+	}
+}
+
+void ASumoArena::DropEdge(double Outer, double Inner)
+{
+	const double Wide = Outer - Inner;
+	const double Long = 2.0 * UE_DOUBLE_PI * 0.5 * (Outer + Inner) / PieceCount;
+	for (int32 Index = 0; Index < PieceCount; ++Index)
+	{
+		const FRotator Turn(0.0, 360.0 * Index / PieceCount, 0.0);
+		UStaticMeshComponent* Piece = Pieces[Index];
+		Piece->SetRelativeLocation(Turn.Vector() * 0.5 * (Outer + Inner) + FVector(0.0, 0.0, -0.5 * RingHeight - 4.0));
+		Piece->SetRelativeRotation(Turn);
+		Piece->SetRelativeScale3D(FVector(Wide, 0.94 * Long, RingHeight) / BasicShapeSize);
+		Piece->SetVisibility(true);
+		Falling[Index].Speed = Turn.Vector() * FMath::FRandRange(20.0, 90.0);
+		Falling[Index].Spin = FRotator(FMath::FRandRange(-160.0, -30.0), 0.0, FMath::FRandRange(-60.0, 60.0));
+		Falling[Index].Left = 1.5;
+	}
+}
+
+void ASumoArena::Update(double Seconds)
+{
+	constexpr double Gravity = 1600.0;
+	for (int32 Index = 0; Index < PieceCount; ++Index)
+	{
+		FPiece& Piece = Falling[Index];
+		if (Piece.Left <= 0.0)
+		{
+			continue;
+		}
+		Piece.Left -= Seconds;
+		Piece.Speed.Z -= Gravity * Seconds;
+		UStaticMeshComponent* Mesh = Pieces[Index];
+		Mesh->SetVisibility(Piece.Left > 0.0);
+		Mesh->AddWorldOffset(Piece.Speed * Seconds);
+		Mesh->AddLocalRotation(Piece.Spin * Seconds);
+	}
+}
+
+void ASumoArena::ShowBench(bool bShow, sumo::Fixed WholeRing)
 {
 	Bench->SetVisibility(bShow);
+	Bench->SetRelativeLocation(
+		FSumoShow::BenchMiddle(SumoUnits::ToCentimeters(WholeRing)) - FVector(0.0, 0.0, 0.5 * BenchSize.Z));
 }
 
 void ASumoArena::ShowCamera(const FSumoCameraPose& Pose)
