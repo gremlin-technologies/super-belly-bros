@@ -137,7 +137,7 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
     int super_hits = 0;
     int perfect_guards = 0;
     SimTuning tuning;
-    tuning.combo_needed = Fixed::FromInt(2);
+    tuning.perfects_needed = Fixed::FromInt(2);
     tuning.shrink_after = Fixed::FromInt(15);
     for (std::uint32_t players = 3; players <= kMostPlayers; ++players) {
         Random random(players);

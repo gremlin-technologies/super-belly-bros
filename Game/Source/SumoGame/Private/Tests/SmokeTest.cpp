@@ -260,9 +260,16 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	Screen = Look(TEXT("In a round"), Session, State);
 	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("0:21"));
 
-	TestEqual(TEXT("A name"), FSumoScreen::OverTheHead(1, State.wrestlers[1], Rules), FString(TEXT("P2")));
+	TestEqual(TEXT("A name"), FSumoScreen::OverTheHead(1, State.wrestlers[1]), FString(TEXT("P2")));
 	State.wrestlers[1].counter = 10;
-	TestEqual(TEXT("A perfect block shows"), FSumoScreen::OverTheHead(1, State.wrestlers[1], Rules), FString(TEXT("Perfect!")));
+	TestEqual(TEXT("A perfect block shows"), FSumoScreen::OverTheHead(1, State.wrestlers[1]), FString(TEXT("Perfect!")));
+	State.wrestlers[1].perfects = 2;
+	State.wrestlers[2].ridiculous = 330;
+	Screen = Look(TEXT("Ridiculous"), Session, State);
+	TestEqual(TEXT("How far they are"), Screen.Chips[1].Below, FString(TEXT("Perfect: 2 of 3")));
+	TestEqual(TEXT("How long it lasts"), Screen.Chips[2].Below, FString(TEXT("Ridiculous! 6")));
+	TestTrue(TEXT("Everyone can read who"), Screen.Banner.Contains(TEXT("P3")));
+	TestEqual(TEXT("Over the head"), FSumoScreen::OverTheHead(2, State.wrestlers[2]), FString(TEXT("P3 !!!")));
 
 	// Whoever is out stands at the top in the middle, so the scores and the clock keep to the sides.
 	for (const uint32 Players : {3u, 4u})
@@ -270,6 +277,11 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 		State = sumo::StartMatch(Players, Rules);
 		State.countdown = 0;
 		State.clock = 600;
+		for (sumo::Wrestler& Wrestler : State.wrestlers)
+		{
+			// The widest thing that can stand under the scores.
+			Wrestler.ridiculous = 360;
+		}
 		Screen = Look(TEXT("With a bench"), Session, State);
 		TestTrue(TEXT("Half on each side"), Screen.IsOnTheLeft(1) && !Screen.IsOnTheLeft(2));
 		const float Corner = Widget->MeasureCorner();
@@ -554,15 +566,13 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Topples over"), Show.GetPose(1).Location.Z < -100.0);
 	}
 
-	// Everyone sees who has a ridiculous launch: the belly is bigger and changes color.
+	// Everyone sees who is in ridiculous mode: the belly is bigger and changes color.
 	{
-		sumo::SimTuning Rules;
-		Rules.combo_needed = sumo::Fixed::FromInt(2);
 		FSumoShow Show;
-		Show.SetTuning(Tuning.GetShow(), Rules);
+		Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
 		sumo::SimState State = sumo::StartState();
-		State.wrestlers[0].combo = 2;
-		State.wrestlers[1].combo = 1;
+		State.wrestlers[0].ridiculous = 100;
+		State.wrestlers[1].perfects = 2;
 		const FVector Shown[] = {SumoUnits::ToWorld(State.wrestlers[0].position), SumoUnits::ToWorld(State.wrestlers[1].position)};
 		for (int32 Frame = 0; Frame < 60; ++Frame)
 		{

@@ -69,8 +69,8 @@ void Bot::Decide(const SimState& seen, const SimTuning& tuning) {
     const Fixed apart = Length(seen.wrestlers[player_].position - seen.wrestlers[target_].position);
     const Fixed close = tuning.belly_radius * Percent(330);
     // Up close there's no time for a full charge, so they go for quick ones.
-    // Someone who has earned a ridiculous launch wants to use it, and that takes a full one.
-    const bool super = HasSuper(seen.wrestlers[player_], tuning);
+    // In ridiculous mode every launch counts, so they only attack.
+    const bool super = seen.wrestlers[player_].ridiculous > 0;
     const bool open = seen.wrestlers[target_].recover > 0;
     if (!open && !super && apart < close && random_.Below(100) < skill_.guard) {
         // This close a quick launch is likely, and it comes too fast to see.
@@ -85,9 +85,6 @@ void Bot::Decide(const SimState& seen, const SimTuning& tuning) {
         const std::uint32_t full =
             static_cast<std::uint32_t>((tuning.charge_time * Fixed::FromInt(kTicksPerSecond)).Raw() / Fixed::kOneRaw);
         wanted_charge_ = apart < close ? 2 + random_.Below(full / 2 + 1) : full / 2 + random_.Below(full + 1);
-        if (super) {
-            wanted_charge_ = full;
-        }
         ticks_left_ = wanted_charge_ + 60;
     } else {
         plan_ = Plan::kWait;

@@ -12,6 +12,44 @@ owner can still change it.
   that gameplay only needs adjustments, so both go on side by side. This replaces "no art
   before the gray capsules are fun".
 
+## 2026-12-28: Ridiculous mode (SUMO-68)
+
+This replaces the combos of SUMO-57.
+
+### Settled
+
+- **Three perfect ones earn it.** The owner found the combo a bit easy to earn, and suggested
+  three perfect blocks or dodges for a ridiculous mode.
+
+### Defaults
+
+- **A perfect bump counts too,** because it is timed the same way. Plain hits don't count.
+- **It is a mode, not one launch.** For 6 seconds every launch is ridiculous, short ones too: 2.5
+  times as hard and 1.2 times as fast, as before. The time starts with the first launch in it.
+- **The count stays from round to round,** because rounds are short. So does a mode that nobody
+  has seen in use yet. One in use ends with the round, or the next one would be decided too.
+- **A hit doesn't take anything away.** Before, two players lost most of what they earned that
+  way.
+- **Your count stands under your score,** and the seconds that are left while it lasts.
+- **How often, in 400 bot matches each:**
+
+  | | Two | Three | Four |
+  | --- | --- | --- | --- |
+  | Earned in a match | 0.9 | 3.5 | 5.3 |
+  | Of those, used | 93% | 99% | 99% |
+  | Launches in it, in a match | 1.3 | 8.4 | 17.2 |
+  | That land | 64% | 62% | 61% |
+  | Of those, that send someone out | 97% | 83% | 73% |
+  | Matches won by the first one who gets it | 77% | 49% | 37% |
+
+- **With two, it nearly always wins the round it is used in.** The first of two to time three
+  perfectly wins 63% of the matches even when the launches are plain ones, so about 14 points of
+  the 77% are the mode. `super_power` and `perfects_needed` change that.
+- **Bot rounds take 8.8 seconds** with two, 15.7 with three and 21.1 with four. The ring starts to
+  shrink in 10, 10 and 5 out of 100 of them.
+- **The preset `no-ridiculous` turns it off.** It was `no-combos`.
+- **The feel report no longer counts launches after a round is over,** when nobody can be hit.
+
 ## 2026-12-28: Blocks and sidesteps (SUMO-67)
 
 ### Settled
@@ -83,19 +121,23 @@ owner can still change it.
 
 ## 2026-12-28: Combos (SUMO-57)
 
+SUMO-68 replaces all of this. The counts of launches below were too high, because the feel report
+took in the ones made after a round was over. They are corrected here. The share of them that
+land was too low for the same reason, and wasn't counted again.
+
 ### Defaults
 
 - **Two clean hits in a row earn one ridiculous launch,** and a perfect bump counts as two, so
   it earns one alone. The plan was three, but then only 2 out of 5 matches between two bots
-  had one at all. With two there is about one per match, and 3 to 6 with three or four
-  players. `combo_needed` changes it. The preset `no-combos` turns them off.
+  had one at all. With two bots there is one launch in every three matches, 1.4 a match with
+  three and 3.3 with four. `combo_needed` changes it. The preset `no-combos` turns them off.
 - **A clean hit is a launch that brings more speed than the other one and hits at least 0.45
   as hard as a full launch.** That same hit ends the other one's row, also when they had
-  already earned one. Bots lose about three out of four that way: with two they earn 3.6 a
-  match and launch 0.9. If that feels unfair, an earned one could survive a hit.
+  already earned one. Two bots earn 3.6 a match: 1.3 go that way, 1.9 are left over when the
+  round ends, and 0.4 get launched.
 - **The next full charge uses it up,** whether it lands or not. Shorter launches save it.
-- **It sends them 2.5 times as hard and flies 1.2 times as fast.** In bot matches 4 to 6 out
-  of 10 land, and 84% to 100% of those end in a ring-out. A perfect bump sends all of it back.
+- **It sends them 2.5 times as hard and flies 1.2 times as fast.** In bot matches 84% to 100%
+  of those that land end in a ring-out. A perfect bump sends all of it back.
 - **Everyone can see it:** the belly grows, trembles and runs through all colors, and the name
   over the head gets three exclamation marks. The rest of the body keeps its color.
 - **A row starts from nothing every round.**

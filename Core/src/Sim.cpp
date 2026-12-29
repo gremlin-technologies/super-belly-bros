@@ -223,10 +223,6 @@ void Act(SimState& state, const SimState& before, std::size_t player, const SimI
         }
         wrestler.launch = 0;
         wrestler.super = 0;
-        if (!HasSuper(wrestler, tuning)) {
-            // A miss ends the row, but it can't take back what is earned already.
-            wrestler.combo = 0;
-        }
         wrestler.recover = ToTicks(tuning.miss_time + (wrestler.stumble != 0 ? tuning.stumble_time : Fixed())) + 1;
         report(SimEvent::Type::kMissed, player, Fixed(), wrestler.position, Normalized(wrestler.velocity));
     }
@@ -275,9 +271,7 @@ void Act(SimState& state, const SimState& before, std::size_t player, const SimI
         wrestler.charge = 0;
         wrestler.launch = 1;
         report(SimEvent::Type::kLaunched, player, share, wrestler.position, direction);
-        if (share >= Fixed::FromInt(1) && HasSuper(wrestler, tuning)) {
-            // Used up, whether it lands or not.
-            wrestler.combo = 0;
+        if (wrestler.ridiculous > 0) {
             wrestler.super = 1;
             wrestler.velocity = wrestler.velocity * tuning.super_speed;
             report(SimEvent::Type::kSuperLaunched, player, share, wrestler.position, direction);
@@ -308,12 +302,12 @@ struct Pushes {
     std::uint32_t recover = 0;
     std::uint32_t pause = 0;
     bool hit = false;
-    std::uint32_t combo = 0;
-    bool combo_over = false;
+    // How many perfect blocks, dodges and bumps.
+    std::uint32_t perfects = 0;
     // A launch went past them.
     bool past = false;
-    // They blocked or dodged at the last moment.
-    bool perfect = false;
+    // They blocked or dodged at the last moment, so a full charge is one press away.
+    bool counter = false;
     // Their launch went past these, one bit for each, and past one of them at the last moment.
     std::uint32_t passed = 0;
     bool stumble = false;
@@ -368,7 +362,8 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
             }
             const bool timed = both[i].guard <= perfect;
             all[who[i]].past = true;
-            all[who[i]].perfect = all[who[i]].perfect || timed;
+            all[who[i]].counter = all[who[i]].counter || timed;
+            all[who[i]].perfects += timed ? 1U : 0U;
             all[who[1 - i]].stumble = all[who[1 - i]].stumble || timed;
             all[who[1 - i]].passed |= 1U << who[i];
             report(timed ? SimEvent::Type::kPerfectDodge : SimEvent::Type::kDodged, who[i], one, both[i].position,
@@ -411,12 +406,13 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
     std::size_t driver = brought[1] > brought[0] ? 1 : 0;
     // Who hit cleanly, or 2 for nobody. Two who bring exactly the same are even.
     std::size_t clean = brought[0] == brought[1] || both[driver].launch == 0 ? 2 : driver;
-    std::uint32_t counted = 1;
+    bool bumped = false;
     for (std::size_t i = 0; i < 2; ++i) {
         if (fresh[i] && both[1 - i].launch > 0 && !fresh[1 - i]) {
             driver = i;
             clean = i;
-            counted = 2;
+            bumped = true;
+            all[who[i]].perfects += 1;
             share[i] = tuning.bump_return - tuning.recoil;
             share[1 - i] = tuning.bump_keep - tuning.recoil;
             report(SimEvent::Type::kPerfectBump, who[i], one, both[i].position, ahead[i], who[1 - i]);
@@ -431,7 +427,8 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
         }
         clean = 2;
         perfectly[i] = both[1 - i].launch > 0 && both[i].guard <= perfect;
-        all[who[i]].perfect = all[who[i]].perfect || perfectly[i];
+        all[who[i]].counter = all[who[i]].counter || perfectly[i];
+        all[who[i]].perfects += perfectly[i] ? 1U : 0U;
         share[1 - i] = (perfectly[i] ? Fixed() : tuning.block_keep) - tuning.recoil;
         if (!both[1 - i].Blocks()) {
             share[i] = (perfectly[i] ? tuning.perfect_return : tuning.block_return) - tuning.recoil;
@@ -442,10 +439,6 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
         }
     }
     Fixed strength = tuning.launch_full > Fixed() ? power / tuning.launch_full : one;
-    if (tuning.combo_needed > Fixed() && strength >= tuning.combo_strength && clean < 2) {
-        all[who[clean]].combo += counted;
-        all[who[1 - clean]].combo_over = true;
-    }
     // A ridiculous launch hits that much harder. Whoever launched it only feels that when it
     // comes back at them.
     std::array<Fixed, 2> times = {one, one};
@@ -459,7 +452,7 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
             continue;
         }
         const std::size_t flies = 1 - clean;
-        if (clean == i || counted == 2) {
+        if (clean == i || bumped) {
             times[flies] = tuning.super_power;
             strength = strength * Max(tuning.super_power, one);
             report(SimEvent::Type::kSuperHit, who[clean], strength, middle, ahead[clean], who[flies]);
@@ -510,13 +503,17 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
         if (mine.stumble) {
             wrestler.stumble = 1;
         }
-        if (mine.perfect) {
+        if (mine.counter) {
             wrestler.counter = ToTicks(tuning.counter_time);
         }
-        const bool had = HasSuper(wrestler, tuning);
-        wrestler.combo = mine.combo_over ? 0 : std::min(wrestler.combo + mine.combo, ToCount(tuning.combo_needed));
-        if (HasSuper(wrestler, tuning) && !had) {
-            report(SimEvent::Type::kSuperEarned, i, Fixed::FromInt(1), wrestler.position, {});
+        const std::uint32_t needed = PerfectsNeeded(tuning);
+        if (needed > 0 && wrestler.ridiculous == 0) {
+            wrestler.perfects += mine.perfects;
+            if (wrestler.perfects >= needed) {
+                wrestler.perfects = 0;
+                wrestler.ridiculous = RidiculousTicks(tuning);
+                report(SimEvent::Type::kSuperStarted, i, Fixed::FromInt(1), wrestler.position, {});
+            }
         }
         if (!mine.hit) {
             if (!frozen[i]) {
@@ -681,8 +678,8 @@ void EndRound(SimState& state, const SimTuning& tuning, const Report& report) {
     }
 }
 
-// Back to the marks, with only the clock, the players and the score kept. After a won match
-// the score goes too.
+// Back to the marks, with only the clock, the players, the score and what they have of
+// ridiculous mode kept. After a won match those last two go as well.
 void StartRound(SimState& state, const SimTuning& tuning, const Report& report) {
     SimState fresh = StartMatch(state.players, tuning);
     fresh.tick = state.tick;
@@ -690,6 +687,10 @@ void StartRound(SimState& state, const SimTuning& tuning, const Report& report) 
         fresh.countdown = ToTicks(tuning.countdown_time);
         for (std::size_t i = 0; i < state.players; ++i) {
             fresh.wrestlers[i].wins = state.wrestlers[i].wins;
+            fresh.wrestlers[i].perfects = state.wrestlers[i].perfects;
+            // Only one that nobody has seen in use yet.
+            const bool unused = state.wrestlers[i].ridiculous >= RidiculousTicks(tuning);
+            fresh.wrestlers[i].ridiculous = unused ? state.wrestlers[i].ridiculous : 0;
         }
     }
     state = fresh;
@@ -778,10 +779,9 @@ SimState StartMatch(std::uint32_t players, const SimTuning& tuning) {
     return state;
 }
 
-bool HasSuper(const Wrestler& wrestler, const SimTuning& tuning) {
-    const std::uint32_t needed = ToCount(tuning.combo_needed);
-    return needed > 0 && wrestler.combo >= needed;
-}
+std::uint32_t PerfectsNeeded(const SimTuning& tuning) { return ToCount(tuning.perfects_needed); }
+
+std::uint32_t RidiculousTicks(const SimTuning& tuning) { return std::max(ToTicks(tuning.super_time), 1U); }
 
 Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning) {
     const std::uint32_t full = ToTicks(tuning.charge_time);
@@ -826,6 +826,13 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
         }
     }
     if (next.reset == 0 && next.won_by == 0) {
+        for (std::size_t i = 0; i < next.players; ++i) {
+            Wrestler& wrestler = next.wrestlers[i];
+            const bool runs = wrestler.super != 0 || wrestler.ridiculous < RidiculousTicks(tuning);
+            if (runs && wrestler.ridiculous > 0 && wrestler.out == 0 && !frozen[i] && --wrestler.ridiculous == 0) {
+                report(SimEvent::Type::kSuperEnded, i, Fixed(), wrestler.position, {});
+            }
+        }
         const bool dropped = MoveEdge(next, tuning, report);
         BumpAll(next, frozen, tuning, report);
         const std::size_t stays = dropped ? LastOnTheEdge(next, tuning) : SimEvent::kNobody;
