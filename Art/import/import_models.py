@@ -110,7 +110,10 @@ def import_model(file, material):
     for slot in slots:
         slot.set_editor_property("material_interface", material)
     model.set_editor_property("materials", slots)
-    assets.save_loaded_asset(model)
+    # The skeleton is a file of its own, and nothing else saves it.
+    for asset in (model, model.skeleton):
+        if not assets.save_loaded_asset(asset, only_if_is_dirty=False):
+            raise RuntimeError(f"Couldn't save {asset.get_name()}")
     unreal.log(f"Imported {file.name}: shapes {list(model.get_all_morph_target_names())}, {len(slots)} material")
 
 
