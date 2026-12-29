@@ -110,6 +110,9 @@ if(SUMO_TESTS)
       COMMAND sumo_feel_report ${CMAKE_CURRENT_SOURCE_DIR}/../Tuning 100 1 ${players} matches)
   endforeach()
 
+  add_test(NAME FeelReport.styles
+    COMMAND sumo_feel_report ${CMAKE_CURRENT_SOURCE_DIR}/../Tuning 100 1 2 styles)
+
   # Each folder but "clean" holds one planted problem the check must catch.
   foreach(plant
       keyword literal header extension hex_number extended_type gnu_type quoted_header

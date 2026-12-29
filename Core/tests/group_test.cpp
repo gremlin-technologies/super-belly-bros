@@ -27,6 +27,11 @@ SimState Reordered(const SimState& state, const Order& order) {
     for (std::size_t i = 0; i < kMostPlayers; ++i) {
         result.wrestlers[i] = state.wrestlers[order[i]];
         const std::uint32_t by = result.wrestlers[i].hit_by;
+        const std::uint32_t passed = result.wrestlers[i].passed;
+        result.wrestlers[i].passed = 0;
+        for (std::size_t k = 0; k < kMostPlayers; ++k) {
+            result.wrestlers[i].passed |= (passed >> order[k] & 1U) << k;
+        }
         for (std::size_t k = 0; by > 0 && k < kMostPlayers; ++k) {
             if (order[k] == by - 1) {
                 result.wrestlers[i].hit_by = static_cast<std::uint32_t>(k) + 1;
