@@ -4,6 +4,21 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: The look of mega belly (SUMO-92)
+
+### Settled
+
+- **All of them is 30% bigger, and the belly grows on top of that.** The funny face stays.
+
+### Defaults
+
+- **The belly gets much wider, rounder and lower,** in the shape `belly_mega` of every body. At its
+  widest it is about 1.8 times what it was.
+- **It ends where the match says it does.** The extra belly in front pushes the rest of the body back,
+  so a hit still lands where the bellies touch.
+- **It pops up a little past its size and settles,** and the belly keeps the changing colors.
+- **The mark on the floor grows along,** so you still see whose it is.
+
 ## 2026-12-29: Arms stay outside (SUMO-83)
 
 ### Settled
@@ -18,6 +33,7 @@ owner can still change it.
   the body lets them. Close to the belly the hands lie flat on it.
 - **The arms of a model start away from the belly,** or the two would melt together.
 - **`Sumo.Arms` measures it** on the real models, and a build stops at 1.5 cm.
+
 ## 2026-12-29: Damage (SUMO-85)
 
 This replaces wobble, which added about 13% to the next knock for a full launch and faded.

@@ -53,7 +53,7 @@ class Body:
             color, player = (np.where(side.reshape(-1, *[1] * np.ndim(b)), b, a) for a, b in zip((color, player), second))
         self.model.add(
             (points, faces), color, body_weights(points, sleeves), player=player, rough=rough,
-            normals=slope(shape, points), shapes=belly_shapes(points), **more,
+            normals=slope(shape, points), shapes=belly_shapes(points, body_weights(points, sleeves)), **more,
         )
         if hides:
             self.clothes.append((shape, sleeves))
@@ -208,7 +208,7 @@ def add_robe(body):
     start[:, 2] = 76
     belt = cast(torso, start, -out) + 5.0 * out
     mesh = tube(belt, 2.6, 10, closed=True)
-    body.model.add(mesh, GOLD, body_weights(mesh[0], sleeves=False), rough=0.8, shapes=belly_shapes(mesh[0]))
+    body.model.add(mesh, GOLD, body_weights(mesh[0], sleeves=False), rough=0.8, shapes=belly_shapes(mesh[0], body_weights(mesh[0], sleeves=False)))
     knot = belt[0]
     body.add_small(ball(knot - vec(0, 2, 0), (4.4, 3.6, 4.2), 16), GOLD, rough=0.8)
     for side in (1, -1):

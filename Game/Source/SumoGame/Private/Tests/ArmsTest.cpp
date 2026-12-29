@@ -11,6 +11,7 @@
 #include "SumoActing.h"
 #include "SumoLook.h"
 #include "SumoShow.h"
+#include "SumoUnits.h"
 #include "SumoWrestler.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -152,6 +153,17 @@ struct FBentBody
 		return Result;
 	}
 
+	// How far forward the body gets, in the world.
+	double Front(const TArray<FVector>& Points) const
+	{
+		double Most = -UE_DOUBLE_BIG_NUMBER;
+		for (const FIntVector& Triangle : Body)
+		{
+			Most = FMath::Max(Most, Points[Triangle.X].X);
+		}
+		return Most;
+	}
+
 	// How deep the arms go into the body, in centimeters.
 	double Deepest(const TArray<FVector>& Points) const
 	{
@@ -246,7 +258,8 @@ bool FSumoArmsTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s has arms, %d points, and a body, %d triangles"), *Name, Body.Arms.Num(), Body.Body.Num()),
 			Body.Arms.Num() == 60 && Body.Body.Num() > 3000);
 		TestTrue(FString::Printf(TEXT("%s has shapes that move something"), *Name),
-			Body.Shapes.Contains(TEXT("belly_bulge")) && Body.Shapes[TEXT("belly_bulge")].Num() > 500);
+			Body.Shapes.Contains(TEXT("belly_bulge")) && Body.Shapes[TEXT("belly_bulge")].Num() > 500 &&
+			Body.Shapes.Contains(TEXT("belly_mega")) && Body.Shapes[TEXT("belly_mega")].Num() > 500);
 
 		const auto Measure = [&](const FSumoPose& Pose, const FSumoAct& Act)
 		{
@@ -263,7 +276,51 @@ bool FSumoArmsTest::RunTest(const FString& Parameters)
 		const double Found = Measure(FSumoPose(), Wrong);
 		TestTrue(FString::Printf(TEXT("%s: an arm %.1f cm deep in the belly gets noticed"), *Name, Found), Found > 5.0);
 
-		for (const FMove& Move : Moves)
+		for (const bool bMega : {false, true})
+		{
+			for (const FMove& Move : Moves)
+			{
+				FSumoShow Show;
+				FSumoActing Acting;
+				Acting.SetLook(0, Look);
+				const FVector Shown[] = {FVector(-200.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0)};
+				const FSumoPose* Poses[] = {&Show.GetPose(0), &Show.GetPose(1)};
+				sumo::SimState State = sumo::StartState();
+				if (Move.Before)
+				{
+					sumo::SimEvent Event;
+					Event.type = *Move.Before;
+					Event.player = Move.By;
+					Event.other = 1 - Move.By;
+					Event.strength = sumo::Fixed::FromInt(1);
+					Show.OnEvent(Event, State);
+					Acting.OnEvent(Event, State);
+				}
+				if (bMega)
+				{
+					State.wrestlers[0].mega = 200;
+					State.wrestlers[0].grown = 200;
+				}
+				Move.Set(State.wrestlers[0]);
+				double Most = 0.0;
+				for (int32 Frame = 1; Frame <= 40; ++Frame)
+				{
+					Show.Update(1.0 / 60.0, State, Shown);
+					Acting.Update(1.0 / 60.0, State, sumo::SimTuning(), Poses);
+					if (Frame % 8 == 0)
+					{
+						Most = FMath::Max(Most, Measure(*Poses[0], Acting.GetAct(0)));
+					}
+				}
+				TestTrue(FString::Printf(TEXT("%s, %s%s: %.1f cm into the body"), Move.Name, *Name, bMega ? TEXT(" with a mega belly") : TEXT(""), Most), Most < DeepestAllowed);
+			}
+		}
+
+		// A mega belly is much bigger, and still ends where the match says it does.
+		double Fronts[2] = {};
+		double Wides[2] = {};
+		double Ahead[2] = {};
+		for (int32 Mega = 0; Mega < 2; ++Mega)
 		{
 			FSumoShow Show;
 			FSumoActing Acting;
@@ -271,29 +328,31 @@ bool FSumoArmsTest::RunTest(const FString& Parameters)
 			const FVector Shown[] = {FVector(-200.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0)};
 			const FSumoPose* Poses[] = {&Show.GetPose(0), &Show.GetPose(1)};
 			sumo::SimState State = sumo::StartState();
-			if (Move.Before)
-			{
-				sumo::SimEvent Event;
-				Event.type = *Move.Before;
-				Event.player = Move.By;
-				Event.other = 1 - Move.By;
-				Event.strength = sumo::Fixed::FromInt(1);
-				Show.OnEvent(Event, State);
-				Acting.OnEvent(Event, State);
-			}
-			Move.Set(State.wrestlers[0]);
-			double Most = 0.0;
-			for (int32 Frame = 1; Frame <= 40; ++Frame)
+			State.wrestlers[0].mega = 200 * Mega;
+			State.wrestlers[0].grown = 200 * Mega;
+			for (int32 Frame = 0; Frame < 90; ++Frame)
 			{
 				Show.Update(1.0 / 60.0, State, Shown);
 				Acting.Update(1.0 / 60.0, State, sumo::SimTuning(), Poses);
-				if (Frame % 8 == 0)
-				{
-					Most = FMath::Max(Most, Measure(*Poses[0], Acting.GetAct(0)));
-				}
 			}
-			TestTrue(FString::Printf(TEXT("%s, %s: %.1f cm into the body"), Move.Name, *Name, Most), Most < DeepestAllowed);
+			Measure(*Poses[0], Acting.GetAct(0));
+			const TArray<FVector> Points = Body.Bend();
+			Fronts[Mega] = Body.Front(Points) - Shown[0].X;
+			for (const FIntVector& Triangle : Body.Body)
+			{
+				Wides[Mega] = FMath::Max(Wides[Mega], FMath::Abs(Points[Triangle.X].Y));
+			}
+			const double Reach = SumoUnits::ToCentimeters(sumo::BellyReach(State.wrestlers[0], sumo::SimTuning()));
+			TestTrue(FString::Printf(TEXT("%s: the belly ends %.0f cm ahead, and the match says %.0f"), *Name, Fronts[Mega], Reach),
+				FMath::Abs(Fronts[Mega] - Reach) < 12.0 + 6.0 * Mega);
+			Ahead[Mega] = Fronts[Mega] - Reach;
 		}
+		// Thick clothes may stick out, and no more than the rest of them grows.
+		TestTrue(FString::Printf(TEXT("%s sticks out %.1f cm with a mega belly, and %.1f without"), *Name, Ahead[1], Ahead[0]),
+			FMath::Abs(Ahead[1] - 1.3 * Ahead[0]) < 5.0);
+		TestTrue(FString::Printf(TEXT("%s: a mega belly is %.0f cm to the side, and was %.0f"), *Name, Wides[1], Wides[0]),
+			Wides[1] > 1.5 * Wides[0]);
+
 		for (int32 Dance = 0; Dance < static_cast<int32>(ESumoDance::Count); ++Dance)
 		{
 			FSumoLook Dancer = Look;

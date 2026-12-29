@@ -777,6 +777,8 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 	const FVector Shift = Bones[TEXT("belly")].GetTranslation();
 	Room.Middle += FVector(0.45 * Shift.X, 0.5 * Shift.Y + 2.0 * Bulge, 0.45 * Shift.Z);
 	Room.Radii += FVector(9.0 * Bulge, 0.35 * FMath::Max(Shift.Y, 0.0) + 12.0 * Bulge, 5.0 * Bulge);
+	Room.Middle += Pose.Mega * FVector(0.0, 4.0, -4.0);
+	Room.Radii += Pose.Mega * FVector(20.0, 12.0, 10.0);
 
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
@@ -840,7 +842,8 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 
 	TMap<FName, float>& Shapes = Actor.Act.Shapes;
 	Shapes.Add(TEXT("belly_bulge"), static_cast<float>(Bulge));
-	Shapes.Add(TEXT("belly_squash"), static_cast<float>(FMath::Clamp(0.8 * (1.0 - Pose.Scale.X), 0.0, 0.5)));
+	Shapes.Add(TEXT("belly_mega"), static_cast<float>(Pose.Mega));
+	Shapes.Add(TEXT("belly_squash"), static_cast<float>(FMath::Clamp(0.8 * (1.0 - Pose.Scale.X / Pose.Size), 0.0, 0.5)));
 	Shapes.Add(TEXT("cheeks"), static_cast<float>(Figure.Cheeks));
 	Shapes.Add(TEXT("small_pupils"), static_cast<float>(Figure.SmallPupils));
 }
