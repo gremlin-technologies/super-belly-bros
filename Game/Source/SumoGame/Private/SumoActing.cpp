@@ -79,10 +79,25 @@ struct FBody
 	}
 };
 
+// From one way toward another, by so many degrees at the most.
+FVector TurnToward(const FVector& From, const FVector& To, double Most)
+{
+	const double Between = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(From, To), -1.0, 1.0)));
+	if (Between <= Most)
+	{
+		return To;
+	}
+	return FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenVectors(From, To), Most / Between).RotateVector(From).GetSafeNormal();
+}
+
 // Points an arm as close to where it's wanted as the body lets it. Both ways are seen from the body,
 // and so are the turns that come out. Sleeve is how thick the clothes are around the elbow.
+//
+// Around a big belly there can be two ways out that are about as short, over it or past it. So it
+// starts where the arm was, in Ways, and goes the wanted way by the most it may turn. Or a tiny
+// change would flip it from the one to the other.
 void PutArm(const FBody& Body, const FVector& Mirror, double Sleeve, const FVector& WantedUpper, const FVector& WantedLower,
-	FQuat& Upper, FQuat& Lower)
+	FVector (&Ways)[2], double Most, FQuat& Upper, FQuat& Lower)
 {
 	const FVector Shoulder = FSumoActing::ShoulderStart * Mirror;
 	const FVector UpperRest = (FSumoActing::ElbowStart - FSumoActing::ShoulderStart) * Mirror;
@@ -94,8 +109,8 @@ void PutArm(const FBody& Body, const FVector& Mirror, double Sleeve, const FVect
 	const FVector ThumbRest = (Front - LowerRestWay * LowerRestWay.Y).GetSafeNormal();
 	const FVector PalmRest = FVector::CrossProduct(LowerRestWay, ThumbRest);
 
-	FVector UpperWay = WantedUpper.GetSafeNormal();
-	FVector LowerWay = WantedLower.GetSafeNormal();
+	FVector UpperWay = TurnToward(Ways[0], WantedUpper.GetSafeNormal(), Most);
+	FVector LowerWay = TurnToward(Ways[1], WantedLower.GetSafeNormal(), Most);
 	constexpr int32 Rounds = 26;
 	constexpr int32 RoundsForAll = 14;
 	for (int32 Round = 0; Round < Rounds; ++Round)
@@ -151,6 +166,8 @@ void PutArm(const FBody& Body, const FVector& Mirror, double Sleeve, const FVect
 		Turned = (Turned + Out * (1.1 * Deepest / Reach)).GetSafeNormal();
 	}
 	Upper = FQuat::FindBetweenVectors(UpperRest, UpperWay);
+	Ways[0] = UpperWay;
+	Ways[1] = LowerWay;
 }
 
 template <typename Visitor>
@@ -326,7 +343,7 @@ void FSumoActing::Update(double Seconds, const sumo::SimState& State, const sumo
 			Actor.bKnowsSpot = true;
 		}
 		Play(Actor, Seconds, State, Player, Rules, Pose);
-		Bend(Actor, Pose);
+		Bend(Actor, Pose, Seconds);
 	}
 }
 
@@ -685,7 +702,7 @@ void FSumoActing::Dress(double Seconds, TConstArrayView<const FSumoPose*> Poses,
 			}
 		}
 		Settle(Actor, Wanted, 16.0, Seconds, Own);
-		Bend(Actor, *Poses[Player]);
+		Bend(Actor, *Poses[Player], Seconds);
 	}
 }
 
@@ -755,7 +772,7 @@ double FSumoActing::Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, do
 	}
 }
 
-void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
+void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose, double Seconds)
 {
 	const FSumoFigure& Figure = Actor.Figure;
 	TMap<FName, FTransform>& Bones = Actor.Act.Bones;
@@ -790,7 +807,9 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 
 		// Arms: each bone gets turned from where it points at rest to where it should.
 		FQuat Upper, Lower;
-		PutArm(Room, Mirror, Actor.Look.GetSleeves(), Figure.UpperArm[Side] * Mirror, Figure.LowerArm[Side] * Mirror, Upper, Lower);
+		// Fast enough for a launch, and too slow to flicker.
+		PutArm(Room, Mirror, Actor.Look.GetSleeves(), Figure.UpperArm[Side] * Mirror, Figure.LowerArm[Side] * Mirror,
+			Actor.ArmWays[Side], Actor.bKnowsArms ? 1500.0 * Seconds : 360.0, Upper, Lower);
 		Set(bLeft ? TEXT("upperarm_l") : TEXT("upperarm_r"), Upper);
 		Set(bLeft ? TEXT("lowerarm_l") : TEXT("lowerarm_r"), Upper.Inverse() * Lower);
 
@@ -803,6 +822,8 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 		Set(bLeft ? TEXT("foot_l") : TEXT("foot_r"), Leg.Inverse() * Turn(Left, -Figure.FootPitch[Side]),
 			Leg.Inverse().RotateVector(Ankle - Hip) - Rest);
 	}
+
+	Actor.bKnowsArms = true;
 
 	// Loose ends lean the way they swing.
 	const auto Swing = [](const FVector& Value, double Share)
