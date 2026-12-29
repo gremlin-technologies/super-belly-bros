@@ -678,6 +678,7 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
 		sumo::SimState State = sumo::StartState();
 		State.wrestlers[0].mega = 100;
+		State.wrestlers[0].grown = 100;
 		State.wrestlers[1].perfects = 2;
 		const FVector Shown[] = {SumoUnits::ToWorld(State.wrestlers[0].position), SumoUnits::ToWorld(State.wrestlers[1].position)};
 		for (int32 Frame = 0; Frame < 60; ++Frame)
@@ -685,7 +686,10 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 			Show.Update(1.0 / 60.0, State, Shown);
 		}
 		TestTrue(TEXT("A bright belly"), Show.GetPose(0).Rainbow > 0.95 && Show.GetPose(1).Rainbow < 0.05);
-		TestTrue(TEXT("A bigger one"), Show.GetPose(0).BellySize > Show.GetPose(1).BellySize + 0.1);
+		TestTrue(TEXT("A bigger one"), Show.GetPose(0).Mega > 0.95 && Show.GetPose(1).Mega < 0.01);
+		TestTrue(FString::Printf(TEXT("All of them is as big as the match says, %.3f"), Show.GetPose(0).Size),
+			FMath::Abs(Show.GetPose(0).Size - 1.3) < 0.01 && Show.GetPose(1).Size == 1.0 &&
+			FMath::Abs(Show.GetPose(0).Scale.Z / Show.GetPose(1).Scale.Z - 1.3) < 0.05);
 	}
 
 	// A block, a step, and someone with nothing to block each look like themselves.
