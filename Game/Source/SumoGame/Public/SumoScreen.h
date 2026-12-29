@@ -14,7 +14,7 @@ struct SUMOGAME_API FSumoScreen
 		FString Name;
 		// The rounds they won, during a match.
 		FString Score;
-		// Their button, or whether they want a rematch.
+		// Their buttons, or whether they want a rematch.
 		FString Below;
 		FLinearColor Color = FLinearColor::White;
 	};
@@ -41,7 +41,11 @@ struct SUMOGAME_API FSumoScreen
 	bool IsOnTheLeft(int32 Player) const;
 
 	static FSumoScreen Describe(const sumo::Session& Session, const sumo::SimState& State, const sumo::SimTuning& Rules);
+	// The name over a wrestler's head, or a word for a perfect block or dodge.
+	static FString OverTheHead(int32 Player, const sumo::Wrestler& Wrestler, const sumo::SimTuning& Rules);
 	// What the belly button is called on a device.
 	static FString ButtonName(int32 Device);
+	// The same for the one that blocks and dodges.
+	static FString GuardName(int32 Device);
 	static FLinearColor TextColor(int32 Player);
 };

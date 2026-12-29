@@ -8,15 +8,9 @@ The Unreal project, for Unreal Engine 5.9.
 | `SumoNet` | Carries packets between two copies. For now a direct link over UDP |
 | `SumoGame` | Builds the scene, runs matches and shows them |
 
-## Controls for now
+## Controls
 
-| Wrestler | Move | Belly button |
-| --- | --- | --- |
-| Left (red) | W A S D, or a controller's left stick | Space, or the bottom face button |
-| Right (blue) | Arrow keys | Right Ctrl |
-
-The belly button does nothing until SUMO-11. The top left corner shows the tick, ticks per
-second and a number that must be the same on both copies of an online match.
+`docs/unreal-builds.md` lists them for every device.
 
 Two copies can play each other: start one with `--host` and the other with
 `--join <address>`. Each moves its own wrestler, with either half of the keyboard. See

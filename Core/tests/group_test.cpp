@@ -27,6 +27,11 @@ SimState Reordered(const SimState& state, const Order& order) {
     for (std::size_t i = 0; i < kMostPlayers; ++i) {
         result.wrestlers[i] = state.wrestlers[order[i]];
         const std::uint32_t by = result.wrestlers[i].hit_by;
+        const std::uint32_t passed = result.wrestlers[i].passed;
+        result.wrestlers[i].passed = 0;
+        for (std::size_t k = 0; k < kMostPlayers; ++k) {
+            result.wrestlers[i].passed |= (passed >> order[k] & 1U) << k;
+        }
         for (std::size_t k = 0; by > 0 && k < kMostPlayers; ++k) {
             if (order[k] == by - 1) {
                 result.wrestlers[i].hit_by = static_cast<std::uint32_t>(k) + 1;
@@ -52,6 +57,12 @@ SimInputs Crowd(const SimState& state, Random& random) {
         inputs[i] = Stick(way.x.Raw() / Fixed::kOneRaw + static_cast<int>(random.Below(55)) - 27,
                           way.y.Raw() / Fixed::kOneRaw + static_cast<int>(random.Below(55)) - 27,
                           (state.tick / 23 + i) % 3 != 0);
+        if (random.Below(40) == 0) {
+            inputs[i].buttons = SimInput::kGuard;
+            if (random.Below(2) == 0) {
+                inputs[i].move_x = inputs[i].move_y = 0;
+            }
+        }
     }
     return inputs;
 }
@@ -124,6 +135,7 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
     int three_at_once = 0;
     int rounds = 0;
     int super_hits = 0;
+    int perfect_guards = 0;
     SimTuning tuning;
     tuning.combo_needed = Fixed::FromInt(2);
     tuning.shrink_after = Fixed::FromInt(15);
@@ -141,6 +153,10 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
             for (const SimEvent& event : events) {
                 hit += event.type == SimEvent::Type::kBellyHit ? 1 : 0;
                 super_hits += event.type == SimEvent::Type::kSuperHit ? 1 : 0;
+                perfect_guards += event.type == SimEvent::Type::kPerfectBlock ||
+                                          event.type == SimEvent::Type::kPerfectDodge
+                                      ? 1
+                                      : 0;
                 if (event.type == SimEvent::Type::kRoundStarted) {
                     // Everyone went back to their own mark, so take a new order from there.
                     ++rounds;
@@ -161,6 +177,7 @@ TEST(Group, TheOrderOfThePlayersNeverMatters) {
     CHECK(hits > 500);
     CHECK(three_at_once > 20);
     CHECK(super_hits > 5);
+    CHECK(perfect_guards > 20);
     CHECK(rounds > 20);
 }
 
@@ -373,7 +390,7 @@ TEST(Group, OddTuningDoesntBreakTheMath) {
         VisitTuning(tuning, [value](const char*, Fixed& each) { each = value; });
         SimState state = StartState(4);
         for (std::uint32_t tick = 0; tick < 2000; ++tick) {
-            state = Step(state, ScriptedInputs(tick), tuning);
+            state = Step(state, GuardedInputs(tick), tuning);
         }
         CHECK_EQ(state.tick, 2000U);
     }

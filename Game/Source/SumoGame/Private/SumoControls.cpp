@@ -14,17 +14,20 @@ struct FKeyMap
 	TArray<FKey> Up;
 	TArray<FKey> Down;
 	TArray<FKey> Belly;
+	TArray<FKey> Guard;
 };
 
 const FKeyMap& MapOf(int32 Device)
 {
-	static const FKeyMap LeftHalf = {{EKeys::A}, {EKeys::D}, {EKeys::W}, {EKeys::S}, {EKeys::SpaceBar}};
+	static const FKeyMap LeftHalf = {{EKeys::A}, {EKeys::D}, {EKeys::W}, {EKeys::S}, {EKeys::SpaceBar},
+		{EKeys::E, EKeys::LeftShift}};
 	static const FKeyMap RightHalf = {{EKeys::Left}, {EKeys::Right}, {EKeys::Up}, {EKeys::Down},
-		{EKeys::RightControl, EKeys::Enter}};
+		{EKeys::RightControl, EKeys::Enter}, {EKeys::Slash, EKeys::RightShift}};
 	static const FKeyMap Controller = {{EKeys::Gamepad_DPad_Left}, {EKeys::Gamepad_DPad_Right},
 		{EKeys::Gamepad_DPad_Up}, {EKeys::Gamepad_DPad_Down},
-		{EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_FaceButton_Left,
-			EKeys::Gamepad_FaceButton_Top}};
+		{EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Left},
+		{EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_LeftShoulder,
+			EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_RightTrigger}};
 	return Device == FSumoControls::LeftKeys ? LeftHalf : (Device == FSumoControls::RightKeys ? RightHalf : Controller);
 }
 
@@ -41,13 +44,13 @@ int8 ToStickValue(double Value)
 }
 }
 
-sumo::SimInput FSumoControls::FromStick(double Right, double Up, bool bBelly)
+sumo::SimInput FSumoControls::FromStick(double Right, double Up, bool bBelly, bool bGuard)
 {
 	sumo::SimInput Input;
 	Input.move_x = ToStickValue(Right);
 	// The camera looks down the y axis, so up on the screen is toward smaller y.
 	Input.move_y = ToStickValue(-Up);
-	Input.buttons = bBelly ? sumo::SimInput::kBelly : uint8{0};
+	Input.buttons = static_cast<uint8>((bBelly ? sumo::SimInput::kBelly : 0) | (bGuard ? sumo::SimInput::kGuard : 0));
 	return Input;
 }
 
@@ -65,7 +68,7 @@ sumo::SimInput FSumoControls::Read(int32 Device) const
 	};
 	const FVector2D Stick = State->Stick.Size() > StickDeadZone ? State->Stick : FVector2D::ZeroVector;
 	return FromStick(Axis(Map.Right, Map.Left) + Stick.X, Axis(Map.Up, Map.Down) + Stick.Y,
-		HoldsAny(State->Held, Map.Belly));
+		HoldsAny(State->Held, Map.Belly), HoldsAny(State->Held, Map.Guard));
 }
 
 sumo::SimInput FSumoControls::ReadAny() const
@@ -147,7 +150,7 @@ int32 FSumoControls::DeviceOf(const FInputEvent& Event, const FKey& Key)
 	}
 	const FKeyMap& Map = MapOf(RightKeys);
 	const bool bRight = Map.Left.Contains(Key) || Map.Right.Contains(Key) || Map.Up.Contains(Key) ||
-		Map.Down.Contains(Key) || Map.Belly.Contains(Key);
+		Map.Down.Contains(Key) || Map.Belly.Contains(Key) || Map.Guard.Contains(Key);
 	return bRight ? RightKeys : LeftKeys;
 }
 

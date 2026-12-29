@@ -42,11 +42,16 @@ match starts. During a match it pauses, with a menu to go on, start over, go bac
 or quit. Nobody can join in the middle of a match. When it is over, someone new can press their
 belly button, and everyone gathers in the ring again.
 
-| Device | Move | Belly |
-| --- | --- | --- |
-| A controller | Left stick or D-pad | Any face button |
-| Left half of the keyboard | W A S D | Space |
-| Right half of the keyboard | Arrow keys | Right Ctrl or Enter |
+| Device | Move | Belly | Block |
+| --- | --- | --- | --- |
+| A controller | Left stick or D-pad | Bottom or left face button | Right or top face button, a shoulder button or a trigger |
+| Left half of the keyboard | W A S D | Space | E or Left Shift |
+| Right half of the keyboard | Arrow keys | Right Ctrl or Enter | / or Right Shift |
+
+Hold belly to charge and let go to launch. Tap block just before someone hits you to block it,
+or tap it with a direction to step out of the way. Right at them it stays a block. At the last
+moment it is a perfect one, and the next press of belly is a full launch at once. A tap when
+nothing comes leaves you open.
 
 Any of these work together. A keyboard has room for two, so a third and a fourth player need
 controllers. If a controller comes unplugged, the match waits until it's
@@ -57,9 +62,10 @@ without that player.
 
 All of this works while you play.
 
-- **F2, or View on a controller:** the next preset: `bouncy`, `no-combos`, `ridiculous`,
-  `roomy` and `soft`, and then the values without a preset. `roomy` is the standard feel in a
-  wider ring, for longer rounds. `no-combos` is the standard feel without ridiculous launches.
+- **F2, or View on a controller:** the next preset: `bouncy`, `no-blocks`, `no-combos`,
+  `ridiculous`, `roomy` and `soft`, and then the values without a preset. `roomy` is the
+  standard feel in a wider ring, for longer rounds. `no-combos` is the standard feel without
+  ridiculous launches, and `no-blocks` is the one without the second button.
 - **F1 or Tab:** a slider for every value. Hover over one to see what it does. **Save** keeps
   your values as a preset of your own, and **Copy** gives you the changes as text for an issue.
 - **A text editor:** the files are in `Sumo/Tuning`. The game picks up a saved file right
