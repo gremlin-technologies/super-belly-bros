@@ -14,7 +14,7 @@ namespace sumo {
 class LocalMatch {
 public:
     explicit LocalMatch(const SimTuning& tuning = {}, std::uint32_t players = 2)
-        : tuning_(tuning), previous_(StartState(players)), current_(previous_) {}
+        : tuning_(tuning), previous_(StartMatch(players, tuning)), current_(previous_) {}
 
     // Moves on by one frame. inputs_for(tick) gives everyone's presses for the tick about to
     // run, and on_event(event) hears what happened in it. Returns how many ticks
@@ -28,11 +28,11 @@ public:
             previous_ = current_;
             EventList events;
             current_ = Step(current_, inputs_for(current_.tick), tuning_, &events);
-            if (previous_.reset > 0 && current_.reset == 0) {
-                // A new round. They stand on their marks at once, and don't fly there.
-                previous_ = current_;
-            }
             for (const SimEvent& event : events) {
+                if (event.type == SimEvent::Type::kRoundStarted) {
+                    // They stand on their marks at once, and don't fly there.
+                    previous_ = current_;
+                }
                 on_event(event);
             }
         }
@@ -46,8 +46,8 @@ public:
     // Counts from the next tick on.
     void SetTuning(const SimTuning& tuning) { tuning_ = tuning; }
 
-    // Back to the first round with this many players, and no score.
-    void Restart(std::uint32_t players = 2) { previous_ = current_ = StartState(players); }
+    // A new match with this many players.
+    void Restart(std::uint32_t players = 2) { previous_ = current_ = StartMatch(players, tuning_); }
 
     const SimState& Current() const { return current_; }
 

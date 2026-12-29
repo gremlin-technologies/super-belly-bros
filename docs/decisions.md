@@ -4,6 +4,21 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: Matches (SUMO-25)
+
+### Defaults
+
+- **Two play best of three. Three or four play first to three wins.** With bots, first to two
+  among four is over after 3.3 rounds, and everyone has won a round in only 1 match out of 10.
+  First to three makes that 1 in 3.
+- **A match takes about 23 seconds with two, 80 with three and 116 with four,** countdowns and
+  pauses included, between equal bots.
+- **1.2 seconds of standing still before each round,** so everyone finds themselves first.
+- **A rematch starts when everyone has pressed the belly button.** A button that was still
+  held from the match doesn't count.
+- **One player alone has no match,** only rounds, until someone joins.
+- All of these are in `Tuning/default.json` under Match.
+
 ## 2026-12-28: Four on one screen (SUMO-56)
 
 ### Defaults

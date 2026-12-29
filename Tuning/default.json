@@ -40,5 +40,10 @@
     "save_least": { "value": 0.1, "min": 0, "max": 3, "unit": "s", "note": "Steering back in this long saves the slowest teeter" },
     "save_most": { "value": 0.45, "min": 0, "max": 3, "unit": "s", "note": "And this long the fastest one" },
     "reset_time": { "value": 1.5, "min": 0.1, "max": 5, "unit": "s", "note": "From a ring-out to the next round" }
+  },
+  "Match": {
+    "countdown_time": { "value": 1.2, "min": 0, "max": 5, "unit": "s", "note": "Everyone stands still on their marks before a round" },
+    "wins_for_two": { "value": 2, "min": 0, "max": 9, "unit": "rounds", "note": "Rounds that win a match of two. With 0 it never ends" },
+    "wins_for_more": { "value": 3, "min": 0, "max": 9, "unit": "rounds", "note": "The same for three and four players" }
   }
 }

@@ -78,6 +78,7 @@ if(SUMO_TESTS)
     tests/launch_test.cpp
     tests/local_match_test.cpp
     tests/lockstep_match_test.cpp
+    tests/match_test.cpp
     tests/random_test.cpp
     tests/ring_test.cpp
     tests/seats_test.cpp
@@ -89,7 +90,7 @@ if(SUMO_TESTS)
   target_compile_definitions(sumo_core_tests PRIVATE
     SUMO_TUNING_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Tuning")
 
-  foreach(suite Fixed Vec2 Random Sim Launch Hit Ring Group Seats LocalMatch InputPacket LockstepMatch TuningFile)
+  foreach(suite Fixed Vec2 Random Sim Launch Hit Ring Group Match Seats LocalMatch InputPacket LockstepMatch TuningFile)
     add_test(NAME ${suite} COMMAND sumo_core_tests ${suite}.)
   endforeach()
 
@@ -101,6 +102,8 @@ if(SUMO_TESTS)
   foreach(players 2 3 4)
     add_test(NAME FeelReport.${players}
       COMMAND sumo_feel_report ${CMAKE_CURRENT_SOURCE_DIR}/../Tuning 1000 1 ${players})
+    add_test(NAME FeelReport.${players}.matches
+      COMMAND sumo_feel_report ${CMAKE_CURRENT_SOURCE_DIR}/../Tuning 100 1 ${players} matches)
   endforeach()
 
   # Each folder but "clean" holds one planted problem the check must catch.

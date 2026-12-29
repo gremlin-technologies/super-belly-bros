@@ -149,9 +149,7 @@ void ASumoGameMode::SeatPlayers()
 		{
 			// One player alone can warm up. The match counts from when two are here, and
 			// starts over for a third and a fourth.
-			LocalMatch.Restart(Seats.Count());
-			Show.Reset();
-			UseTuning();
+			StartMatch();
 			continue;
 		}
 		const std::size_t Player = Seats.SeatOf(Device);
@@ -205,7 +203,28 @@ void ASumoGameMode::UseTuning()
 	{
 		return;
 	}
-	LocalMatch.SetTuning(Tuning->GetRules());
+	sumo::SimTuning Rules = Tuning->GetRules();
+	if (Seats.Count() < 2)
+	{
+		// Alone, there's nothing to win and nobody to wait for.
+		Rules.wins_for_two = sumo::Fixed();
+		Rules.countdown_time = sumo::Fixed();
+	}
+	LocalMatch.SetTuning(Rules);
+	ShowRing();
+}
+
+void ASumoGameMode::StartMatch()
+{
+	// The rules first, because the countdown is one of them.
+	UseTuning();
+	LocalMatch.Restart(Seats.Count());
+	Show.Reset();
+	ShowRing();
+}
+
+void ASumoGameMode::ShowRing()
+{
 	if (Arena)
 	{
 		const uint32 Players = LocalMatch.Current().players;
