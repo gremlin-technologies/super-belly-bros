@@ -11,6 +11,9 @@ constexpr double LowestFall = -1500.0;
 // Long enough to see someone tumble off before they turn up on the bench.
 constexpr double FallTime = 1.3;
 constexpr double BetweenSeats = 150.0;
+// How high a jump on the bench goes, and how fast it has to start for that.
+constexpr double BenchJump = 68.0;
+const double BenchJumpSpeed = FMath::Sqrt(2.0 * Gravity * BenchJump);
 // The ring this camera was set up for.
 constexpr double UsualRing = 455.0;
 // Far enough back to show the whole ring.
@@ -146,6 +149,12 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 		if (Body.OutFor > FallTime)
 		{
 			UpdateWatcher(Body, Player, Seconds, RingRadius);
+			// The camera makes room for their hat at the top of a jump, so it doesn't move with
+			// each one. It takes half a second to get there.
+			const double Share = FMath::Min((Body.OutFor - FallTime) / 0.5, 1.0);
+			FVector Hat = Body.Pose.Location;
+			Hat.Z = BenchMiddle(RingRadius).Z + Share * (TopOfHead + BenchJump);
+			InPicture.Add(Hat);
 			continue;
 		}
 		UpdateBody(Body, Seconds, Wrestler, Shown[Player], LookAt, RingRadius);
@@ -309,15 +318,15 @@ void FSumoShow::Cheer(int32 Player)
 	FBody& Body = Bodies[Player];
 	if (Body.OutFor > FallTime && Body.Height == 0.0)
 	{
-		Body.ClimbSpeed = 520.0;
+		Body.ClimbSpeed = BenchJumpSpeed;
 		Body.Squash.Speed += 4.0;
 	}
 }
 
 FVector FSumoShow::BenchMiddle(double RingRadius)
 {
-	// Away from the camera, and a little up, so nobody in the ring hides it.
-	return FVector(0.0, -RingRadius - 190.0, 60.0);
+	// Away from the camera, and as low as it can be without the ring hiding their feet.
+	return FVector(0.0, -RingRadius - 170.0, -60.0);
 }
 
 void FSumoShow::UpdateWatcher(FBody& Body, int32 Player, double Seconds, double RingRadius) const

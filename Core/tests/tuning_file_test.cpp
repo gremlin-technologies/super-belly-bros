@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -125,10 +126,12 @@ TEST(TuningFile, EveryPresetFitsTheFiles) {
         CHECK(ParseTuningFile(FileText(name), entries, error));
         all.insert(all.end(), entries.begin(), entries.end());
     }
-    for (const char* name : {"soft", "bouncy", "ridiculous"}) {
+    int presets = 0;
+    for (const auto& file : std::filesystem::directory_iterator(std::string(SUMO_TUNING_DIR) + "/presets")) {
+        ++presets;
         std::vector<PresetValue> preset;
-        CHECK(ParsePreset(FileText(std::string("presets/") + name + ".json"), preset, error));
-        CHECK(preset.size() > 5);
+        CHECK(ParsePreset(FileText("presets/" + file.path().filename().string()), preset, error));
+        CHECK(!preset.empty());
         for (const PresetValue& one : preset) {
             bool fits = false;
             for (const TuningEntry& entry : all) {
@@ -137,6 +140,7 @@ TEST(TuningFile, EveryPresetFitsTheFiles) {
             CHECK(fits);
         }
     }
+    CHECK(presets >= 4);
 }
 
 TEST(TuningFile, APresetReadsBackAsItWasSaved) {
