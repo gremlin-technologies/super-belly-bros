@@ -91,6 +91,10 @@ private:
 		double Slip = 0.0;
 		double Flash = 0.0;
 		double Rainbow = 0.0;
+		// 1 while they brace for a hit.
+		double Braced = 0.0;
+		// Nothing came to block or dodge, so they hang there until they have control again.
+		bool bCaughtOut = false;
 		// How flat to stay for as long as the hit pause lasts.
 		double PressedFlat = 0.0;
 		FVector LastVelocity = FVector::ZeroVector;

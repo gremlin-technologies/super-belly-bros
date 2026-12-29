@@ -12,14 +12,17 @@ Choices still open are listed in [decisions.md](decisions.md).
 
 A round should take 10 to 20 seconds, and a rematch should be one button away. With bots, a round now takes about 7 seconds with two players, 12 with three and 14 with four. The couch match playtest decides if two players need longer.
 
-### Controls: a stick and one button
+### Controls: a stick and two buttons
 
 - **Move:** waddle around the ring. It's slow, with a little slide.
 - **Hold the button:** the belly swells as you charge, and you slow to about a third of your speed.
 - **Let go:** you launch belly first where the stick points, with a small aim assist toward the other wrestler. A tap is a short bump.
-- **Perfect bump:** let go just before the other belly lands and you send most of the hit back. This is the skill to master.
+- **Perfect bump:** let go just before the other belly lands and you send most of the hit back.
+- **Tap the second button to block:** a launch that lands just after the tap sends you back only a little, and the launcher bounces off you.
+- **Tap it with a direction to sidestep:** you take a quick step that way, and launches go past you.
+- **At the last moment it's perfect:** you don't move at all, or they stumble on toward the edge, and your next press of the belly button is a full launch at once.
 
-The risk is built in: a full charge that misses carries you toward the edge.
+The risk is built in. A full charge that misses carries you toward the edge, and a tap when nothing comes leaves you open for a quarter of a second.
 
 ### Match rules
 

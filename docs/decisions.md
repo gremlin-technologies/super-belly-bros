@@ -12,6 +12,44 @@ owner can still change it.
   that gameplay only needs adjustments, so both go on side by side. This replaces "no art
   before the gray capsules are fun".
 
+## 2026-12-28: Blocks and sidesteps (SUMO-67)
+
+### Settled
+
+- **There are ways to block or dodge a bump.** The owner likes how it feels and finds it a bit
+  one-note, and wants to dial in the back-and-forth.
+
+### Defaults
+
+- **One more button does both.** A tap without the stick blocks for 0.3 seconds. A tap with the
+  stick is a quick step of 0.2 seconds, and launches go past it. Holding the button is one tap.
+- **A tap at most 0.13 seconds before the launch lands is perfect.** A perfect block sends none
+  of it on and all of it back, and a perfect dodge makes the launcher stumble on for half a
+  second more. After either one, the next press of the belly button within 0.6 seconds is a
+  full charge at once. Bots needed that reward, or blocking lost to attacking.
+- **A tap that meets nothing leaves you open for 0.25 seconds.** It also gives up your charge.
+- **A step can't take you out of the ring by itself.** Over the rope it is a teeter.
+- **A block doesn't stop all of a ridiculous launch.** What gets through is 2.5 times as much. A
+  perfect block sends all of it back, and a step dodges it like any other.
+- **Neither attacking nor blocking wins alone.** In 2,000 bot rounds for each line, against
+  someone who only attacks:
+
+  | Their style | Rounds they win |
+  | --- | --- |
+  | Blocks now and then on a guess | 49% |
+  | The same, and feels 1 launch in 4 coming | 57% |
+  | The same with 1 in 2 | 66% |
+  | Blocks on a guess all the time | 35% |
+  | Only blocks and never attacks first, and feels 3 in 4 coming | 48% |
+
+- **The bots changed too.** They block, step, use the full charge after a perfect one and go for
+  someone who is open. Better ones feel more launches coming. They don't bluff.
+- **Rounds with two bots now take about 8 seconds** instead of 6.6.
+- **Controllers have two buttons for belly and two for block,** and block is on the shoulders and
+  triggers as well. Any of the four was belly before.
+- **The preset `no-blocks` turns it all off.** Without the second button everything plays as
+  before, tick for tick.
+
 ## 2026-12-28: A bigger ring for three and four (SUMO-66)
 
 ### Settled

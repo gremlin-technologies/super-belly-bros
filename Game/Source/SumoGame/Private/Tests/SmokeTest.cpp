@@ -68,6 +68,13 @@ bool FSumoFrameRateTest::RunTest(const FString& Parameters)
 		Four = sumo::Step(Four, sumo::ScriptedInputs(Four.tick), {});
 	}
 	TestTrue(TEXT("Hash of a match of four"), sumo::HashState(Four) == sumo::kScriptedMatchOfFourHash);
+
+	Four = sumo::StartState(4);
+	while (Four.tick < 600)
+	{
+		Four = sumo::Step(Four, sumo::GuardedInputs(Four.tick), {});
+	}
+	TestTrue(TEXT("Hash of a match with blocks and steps"), sumo::HashState(Four) == sumo::kGuardedMatchHash);
 	return true;
 }
 
@@ -85,6 +92,8 @@ bool FSumoControlsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Stick and key together stop at full"), static_cast<int32>(TooFar.move_x), -127);
 	TestEqual(TEXT("Half a stick"), static_cast<int32>(TooFar.move_y), -64);
 	TestEqual(TEXT("No button"), static_cast<int32>(TooFar.buttons), 0);
+	TestEqual(TEXT("Both buttons"), static_cast<int32>(FSumoControls::FromStick(0.0, 0.0, true, true).buttons),
+		static_cast<int32>(sumo::SimInput::kBelly | sumo::SimInput::kGuard));
 	return true;
 }
 
@@ -130,6 +139,32 @@ bool FSumoDevicesTest::RunTest(const FString& Parameters)
 	Controls.HandleKeyUpEvent(Slate, KeyOn(1, EKeys::Gamepad_FaceButton_Bottom));
 	Push(1, EKeys::Gamepad_LeftX, 0.1f);
 	TestTrue(TEXT("Let go, and a stick near the middle is at rest"), Controls.Read(Second) == sumo::SimInput());
+
+	// The other button, on every device. It is no belly press.
+	Controls.TakeBellyPresses();
+	const auto Guards = [&Controls](int32 From) { return Controls.Read(From).buttons == sumo::SimInput::kGuard; };
+	for (const FKey& Key : {EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_LeftShoulder,
+			EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_RightTrigger})
+	{
+		Controls.HandleKeyDownEvent(Slate, KeyOn(1, Key));
+		TestTrue(FString::Printf(TEXT("%s blocks"), *Key.ToString()), Guards(Second));
+		Controls.HandleKeyUpEvent(Slate, KeyOn(1, Key));
+		TestTrue(TEXT("Let go again"), Controls.Read(Second) == sumo::SimInput());
+	}
+	Controls.HandleKeyUpEvent(Slate, KeyOn(0, EKeys::RightControl));
+	for (const FKey& Key : {EKeys::Slash, EKeys::RightShift})
+	{
+		Controls.HandleKeyDownEvent(Slate, KeyOn(0, Key));
+		TestTrue(FString::Printf(TEXT("%s blocks on the right"), *Key.ToString()), Guards(FSumoControls::RightKeys));
+		Controls.HandleKeyUpEvent(Slate, KeyOn(0, Key));
+	}
+	for (const FKey& Key : {EKeys::E, EKeys::LeftShift})
+	{
+		Controls.HandleKeyDownEvent(Slate, KeyOn(0, Key));
+		TestTrue(FString::Printf(TEXT("%s blocks on the left"), *Key.ToString()), Guards(FSumoControls::LeftKeys));
+		Controls.HandleKeyUpEvent(Slate, KeyOn(0, Key));
+	}
+	TestTrue(TEXT("None of them is a belly press"), Controls.TakeBellyPresses().IsEmpty());
 
 	// Unplugged in the middle of a press, and plugged back in.
 	Controls.HandleKeyDownEvent(Slate, KeyOn(1, EKeys::Gamepad_FaceButton_Bottom));
@@ -203,7 +238,7 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 
 	Session.PressBelly(FSumoControls::LeftKeys, State);
 	Screen = Look(TEXT("One here"), Session, State);
-	TestTrue(TEXT("P1 has Space"), Screen.Chips[0].bShow && Screen.Chips[0].Below == TEXT("Space"));
+	TestTrue(TEXT("P1 has Space"), Screen.Chips[0].bShow && Screen.Chips[0].Below == TEXT("Belly: Space\nBlock: E"));
 	TestFalse(TEXT("Nobody else yet"), Screen.Chips[1].bShow);
 	TestFalse(TEXT("Space is taken"), Screen.Hint.Contains(TEXT("Join: Space")));
 
@@ -217,13 +252,17 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	Session.SkipJoining();
 	State = sumo::StartMatch(4, Rules);
 	Screen = Look(TEXT("First countdown"), Session, State);
-	TestTrue(TEXT("It teaches the button"), Screen.BelowBanner.Contains(TEXT("Hold to charge")));
-	TestEqual(TEXT("P4 has a controller"), Screen.Chips[3].Below, FString(TEXT("Face button")));
+	TestTrue(TEXT("It teaches the button"), Screen.BelowBanner.Contains(TEXT("hold to charge")) && Screen.BelowBanner.Contains(TEXT("dodge")));
+	TestEqual(TEXT("P4 has a controller"), Screen.Chips[3].Below, FString(TEXT("Belly: Bottom button\nBlock: Right button")));
 
 	State.countdown = 0;
 	State.clock = 600;
 	Screen = Look(TEXT("In a round"), Session, State);
 	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("0:15"));
+
+	TestEqual(TEXT("A name"), FSumoScreen::OverTheHead(1, State.wrestlers[1], Rules), FString(TEXT("P2")));
+	State.wrestlers[1].counter = 10;
+	TestEqual(TEXT("A perfect block shows"), FSumoScreen::OverTheHead(1, State.wrestlers[1], Rules), FString(TEXT("Perfect!")));
 
 	// Whoever is out stands at the top in the middle, so the scores and the clock keep to the sides.
 	for (const uint32 Players : {3u, 4u})
@@ -531,6 +570,47 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(TEXT("A bright belly"), Show.GetPose(0).Rainbow > 0.95 && Show.GetPose(1).Rainbow < 0.05);
 		TestTrue(TEXT("A bigger one"), Show.GetPose(0).BellySize > Show.GetPose(1).BellySize + 0.1);
+	}
+
+	// A block, a step, and someone with nothing to block each look like themselves.
+	{
+		using EType = sumo::SimEvent::Type;
+		const auto Look = [&Tuning](bool bGuards, uint32 Step, uint32 Recover, EType Type, FQuat& Rotation)
+		{
+			FSumoShow Show;
+			Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
+			sumo::SimState State = sumo::StartState();
+			const FVector Shown[] = {SumoUnits::ToWorld(State.wrestlers[0].position), SumoUnits::ToWorld(State.wrestlers[1].position)};
+			Show.Update(1.0 / 60.0, State, Shown);
+			State.wrestlers[0].guard = bGuards ? 1 : 0;
+			State.wrestlers[0].step = Step;
+			State.wrestlers[0].recover = Recover;
+			sumo::SimEvent Event;
+			Event.type = Type;
+			if (Step != sumo::Wrestler::kBlock)
+			{
+				State.wrestlers[0].velocity.y = Event.direction.y = sumo::Fixed::FromInt(1);
+			}
+			Show.OnEvent(Event, State);
+			for (int32 Frame = 0; Frame < 8; ++Frame)
+			{
+				Show.Update(1.0 / 60.0, State, Shown);
+			}
+			Rotation = Show.GetPose(0).Rotation;
+			return Show.GetPose(0);
+		};
+		FQuat Block;
+		FQuat Step;
+		FQuat Open;
+		const FSumoPose Braced = Look(true, sumo::Wrestler::kBlock, 0, EType::kGuardStarted, Block);
+		const FSumoPose Aside = Look(true, sumo::Wrestler::kStep, 0, EType::kGuardStarted, Step);
+		Look(false, 0, 10, EType::kGuardMissed, Open);
+		TestTrue(TEXT("A block makes a big belly"), Braced.BellySize > 1.1 && Aside.BellySize < 1.05);
+		TestTrue(TEXT("A step hops"), Aside.Location.Z > 3.0 && Braced.Location.Z == 0.0);
+		// P1 looks along x, and this step goes along y.
+		TestTrue(TEXT("Leans back in a block"), Block.GetUpVector().X < -0.02);
+		TestTrue(TEXT("Leans into a step"), Step.GetUpVector().Y > 0.05);
+		TestTrue(TEXT("Hangs forward when nothing came"), Open.GetUpVector().X > 0.05);
 	}
 
 	// Whoever won the match hops until the next one, whatever the match does.
