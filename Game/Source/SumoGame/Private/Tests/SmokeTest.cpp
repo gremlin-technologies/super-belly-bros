@@ -313,6 +313,12 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("P4 has a controller"), Screen.Chips[3].Below, FString(TEXT("Belly: Bottom button\nBlock: Right button")));
 
 	State.countdown = 0;
+	State.clock = 60;
+	State.wrestlers[1].perfects = 1;
+	Screen = Look(TEXT("A perfect one right away"), Session, State);
+	TestTrue(TEXT("Its burst takes the place of the buttons"), Screen.Chips[1].Below.IsEmpty() && Screen.Chips[1].Bursts.Earned() == 1);
+	TestTrue(TEXT("The others still see theirs"), !Screen.Chips[0].Below.IsEmpty() && Screen.Chips[0].Bursts.Full.IsEmpty());
+	State.wrestlers[1].perfects = 0;
 	State.clock = 600;
 	Screen = Look(TEXT("In a round"), Session, State);
 	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("21") && !Screen.bClockHot);

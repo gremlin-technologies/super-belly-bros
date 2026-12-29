@@ -190,7 +190,11 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	{
 		for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 		{
-			// Later there are bursts here.
+			// The bursts go here later, or as soon as someone earns one.
+			if (Screen.Chips[Player].Bursts.Earned() > 0)
+			{
+				continue;
+			}
 			Screen.Chips[Player].Bursts = FSumoScreen::FBursts();
 			Screen.Chips[Player].Below = BothButtons(Seats.DeviceOf(Player));
 		}
