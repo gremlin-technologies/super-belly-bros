@@ -123,6 +123,8 @@ struct SimTuning {
     Fixed shrink_least = Fixed::FromRatio(6, 10);
     // Seconds everyone stands still on their marks before a round.
     Fixed countdown_time = Fixed();
+    // Seconds more before the first round of a match.
+    Fixed countdown_first = Fixed();
     // Rounds that win the match for two players, and for three or four. With 0 the rounds
     // just go on.
     Fixed wins_for_two = Fixed();
@@ -174,6 +176,7 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("shrink_step", tuning.shrink_step);
     visit("shrink_least", tuning.shrink_least);
     visit("countdown_time", tuning.countdown_time);
+    visit("countdown_first", tuning.countdown_first);
     visit("wins_for_two", tuning.wins_for_two);
     visit("wins_for_more", tuning.wins_for_more);
 }

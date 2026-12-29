@@ -4,7 +4,8 @@
 #include "GameFramework/HUD.h"
 #include "SumoHUD.generated.h"
 
-// Shows the score, and for testing the ticks per second and the match's hash in a corner.
+// Puts a name over each head, and says when something is wrong. The score and the menus are in
+// SSumoScreens.
 UCLASS()
 class SUMOGAME_API ASumoHUD : public AHUD
 {
@@ -15,8 +16,4 @@ public:
 
 private:
 	void DrawCentered(const FString& Text, float Top, float Middle, const FLinearColor& Color = FLinearColor::White);
-
-	double MeasuredSince = 0.0;
-	uint32 TickThen = 0;
-	double TicksPerSecond = 0.0;
 };

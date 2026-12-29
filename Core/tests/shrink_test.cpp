@@ -114,6 +114,35 @@ TEST(Shrink, WhoeverStandsOnTheEdgeFalls) {
     CHECK_EQ(Run(state, {}, 1, Rules()).wrestlers[0].out, 1U);
 }
 
+TEST(Shrink, WhenItWouldTakeEveryoneTheClosestToTheMiddleWins) {
+    // The last drop, with two bellies side by side where only one has room.
+    SimState state = At(1000);
+    while (RingNow(state, Rules()).radius == Rules().shrink_least) {
+        state.clock -= 1;
+    }
+    const Fixed half = SimTuning().belly_radius;
+    state.wrestlers[0].position = {-half - kSmall, {}};
+    state.wrestlers[1].position = {half, {}};
+    std::vector<SimEvent> seen;
+    SimState after = Run(state, {}, 1, Rules(), &seen);
+    CHECK_EQ(Count(seen, SimEvent::Type::kRingOut), 1);
+    CHECK_EQ(after.wrestlers[0].out, 1U);
+    CHECK_EQ(after.wrestlers[1].wins, 1U);
+    // Back on what is left, and there until the next round.
+    after = Run(after, {}, 30, Rules());
+    CHECK_EQ(after.wrestlers[1].out, 0U);
+    CHECK(Length(after.wrestlers[1].position) <= Rules().shrink_least + kSmall);
+    // The seat doesn't matter.
+    std::swap(state.wrestlers[0].position, state.wrestlers[1].position);
+    CHECK_EQ(Run(state, {}, 1, Rules()).wrestlers[0].wins, 1U);
+    // Exactly as close is nobody's round.
+    state.wrestlers[0].position = {-half, {}};
+    state.wrestlers[1].position = {half, {}};
+    after = Run(state, {}, 1, Rules());
+    CHECK(after.reset > 0);
+    CHECK_EQ(after.wrestlers[0].wins + after.wrestlers[1].wins, 0U);
+}
+
 TEST(Shrink, TheNextRoundHasTheWholeRingAgain) {
     SimState state = Run(BeforeTheDrop(kFull - kSmall), {}, 1, Rules());
     CHECK(state.reset > 0);

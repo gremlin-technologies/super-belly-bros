@@ -414,6 +414,31 @@ bool MoveEdge(SimState& state, const SimTuning& tuning, const Report& report) {
     return false;
 }
 
+// When the drop in this tick would take everyone who still stands, whoever is closest to the
+// middle stays, so the last small ring always finds a winner. Nobody if that is a tie, or if
+// someone stands on what is left.
+std::size_t LastOnTheEdge(const SimState& state, const SimTuning& tuning) {
+    const Fixed ring_radius = RingNow(state, tuning).radius;
+    std::size_t closest = SimEvent::kNobody;
+    Fixed least;
+    for (std::size_t i = 0; i < state.players; ++i) {
+        if (state.wrestlers[i].out != 0) {
+            continue;
+        }
+        const Fixed distance = Length(state.wrestlers[i].position);
+        if (distance <= ring_radius) {
+            return SimEvent::kNobody;
+        }
+        if (least == Fixed() || distance < least) {
+            closest = i;
+            least = distance;
+        } else if (distance == least) {
+            closest = SimEvent::kNobody;
+        }
+    }
+    return closest;
+}
+
 // The round is over when one is left standing, or none.
 void EndRound(SimState& state, const SimTuning& tuning, const Report& report) {
     std::uint32_t standing = 0;
@@ -445,8 +470,11 @@ void EndRound(SimState& state, const SimTuning& tuning, const Report& report) {
 void StartRound(SimState& state, const SimTuning& tuning, const Report& report) {
     SimState fresh = StartMatch(state.players, tuning);
     fresh.tick = state.tick;
-    for (std::size_t i = 0; i < state.players && state.won_by == 0; ++i) {
-        fresh.wrestlers[i].wins = state.wrestlers[i].wins;
+    if (state.won_by == 0) {
+        fresh.countdown = ToTicks(tuning.countdown_time);
+        for (std::size_t i = 0; i < state.players; ++i) {
+            fresh.wrestlers[i].wins = state.wrestlers[i].wins;
+        }
     }
     state = fresh;
     report(SimEvent::Type::kRoundStarted, 0, Fixed(), {}, {});
@@ -530,7 +558,7 @@ SimState StartState(std::uint32_t players) {
 
 SimState StartMatch(std::uint32_t players, const SimTuning& tuning) {
     SimState state = StartState(players);
-    state.countdown = ToTicks(tuning.countdown_time);
+    state.countdown = ToTicks(tuning.countdown_time + tuning.countdown_first);
     return state;
 }
 
@@ -573,9 +601,10 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
     if (next.reset == 0 && next.won_by == 0) {
         const bool dropped = MoveEdge(next, tuning, report);
         BumpAll(next, frozen, tuning, report);
+        const std::size_t stays = dropped ? LastOnTheEdge(next, tuning) : SimEvent::kNobody;
         bool fell = false;
         for (std::size_t i = 0; i < next.players; ++i) {
-            fell = WatchRope(next, i, frozen[i], dropped, tuning, report) || fell;
+            fell = (i != stays && WatchRope(next, i, frozen[i], dropped, tuning, report)) || fell;
         }
         if (fell) {
             EndRound(next, tuning, report);

@@ -4,6 +4,29 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: The screens (SUMO-27)
+
+### Defaults
+
+- **The title and the join screen are the ring itself.** The first press of the belly button
+  joins, and whoever is in can bump around right away. That is also where people learn the
+  button, before anything counts.
+- **The match starts 4 seconds after the last one joins,** so two people press once each and
+  play. Four players start after 1.5 seconds.
+- **Nobody joins in the middle of a match,** so a stray key can't spoil it. Once the result is
+  up, someone new can press in, and everyone gathers in the ring again.
+- **The match waits for an unplugged controller.** The menu then has one more line, to go on
+  without that player.
+- **The menu button leaves before a match and pauses during one.** The belly button picks,
+  because every device has it.
+- **The hint "hold to charge, let go to launch" shows while joining and in the first seconds
+  of a match,** with each player's own button under their name. A controller's button is
+  called a face button, because the game can't tell yet which kind of controller it is.
+- **The first countdown takes 3 seconds,** the later ones 1.2.
+- **The scores are in the two corners at the top.** With three or four players the bench is in
+  the middle there, so the clock moves next to the scores on the left. The words about the
+  falling edge only come before the first drop.
+
 ## 2026-12-28: The shrinking ring (SUMO-26)
 
 ### Defaults
@@ -15,7 +38,10 @@ owner can still change it.
   stands on it is out, even in the middle of a save or of the freeze after a hit.
 - **It never gets smaller than 0.6 m.** Two bellies can't both fit on that, so every round
   ends, also when everyone only runs away.
-- **The top of the screen counts down to the first drop.** Nothing shrinks for one player
+- **When a drop would take everyone who is left, whoever is closest to the middle wins.** Two
+  people who both hold the middle would otherwise replay the round again and again. Only an
+  exact tie is played again.
+- **The top of the screen counts down to the next drop.** Nothing shrinks for one player
   alone.
 
 ## 2026-12-28: Matches (SUMO-25)

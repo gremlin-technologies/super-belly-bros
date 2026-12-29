@@ -5,8 +5,10 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "SSumoScreens.h"
 #include "SumoControls.h"
 #include "SumoLaunchOptions.h"
+#include "SumoScreen.h"
 #include "SumoShow.h"
 #include "SumoSynth.h"
 #include "SumoTuning.h"
@@ -137,8 +139,150 @@ bool FSumoDevicesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Its press doesn't count any more"), Controls.TakeBellyPresses().IsEmpty());
 	TestTrue(TEXT("The others are still held"), Controls.Read(First) == FSumoControls::FromStick(1.0, 0.0, false));
 
+	// The menu: Menu on a controller, Esc and Backspace for the halves of the keyboard.
+	Controls.TakeMenuSteps();
+	Controls.HandleKeyDownEvent(Slate, KeyOn(1, EKeys::Gamepad_Special_Right));
+	Controls.HandleKeyDownEvent(Slate, KeyOn(0, EKeys::BackSpace));
+	Controls.HandleKeyDownEvent(Slate, KeyOn(0, EKeys::Escape));
+	TestTrue(TEXT("Who pressed menu"), Controls.TakeMenuPresses() ==
+		TArray<int32>({Second, FSumoControls::RightKeys, FSumoControls::LeftKeys}));
+	Push(1, EKeys::Gamepad_LeftY, -1.0f);
+	Push(1, EKeys::Gamepad_LeftY, -0.9f);
+	TestEqual(TEXT("A stick held down is one step"), Controls.TakeMenuSteps(), 1);
+	Push(1, EKeys::Gamepad_LeftY, 0.0f);
+	Push(1, EKeys::Gamepad_LeftY, 1.0f);
+	Controls.HandleKeyDownEvent(Slate, KeyOn(1, EKeys::Gamepad_DPad_Up));
+	TestEqual(TEXT("Two steps up"), Controls.TakeMenuSteps(), -2);
+
+	// The press that closes a menu doesn't go on into the match, also when the key repeats.
+	Controls.HandleKeyDownEvent(Slate, KeyOn(0, EKeys::SpaceBar));
+	Controls.LetGoOfButtons();
+	Controls.HandleKeyDownEvent(Slate, FKeyEvent(EKeys::SpaceBar, FModifierKeysState(), Device(0), true, 0, 0));
+	TestEqual(TEXT("Space no longer counts as held"),
+		static_cast<int32>(Controls.Read(FSumoControls::LeftKeys).buttons), 0);
+
 	Controls.Release();
 	TestTrue(TEXT("Everything let go"), Controls.ReadAny() == sumo::SimInput());
+	return true;
+}
+
+namespace
+{
+double WidthNeeded(const FSumoCameraPose& Camera, const FVector& Point, double Aspect = 16.0 / 9.0)
+{
+	const FVector Seen = Camera.Rotation.Quaternion().Inverse().RotateVector(Point - Camera.Location);
+	return FMath::Max(FMath::Abs(Seen.Y), FMath::Abs(Seen.Z) * Aspect) / Seen.X /
+		FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView));
+}
+}
+
+// What the screen says from the title to the rematch, and that all of it fits. The layout is
+// 1920 wide on every screen, so what fits there fits on 1280 by 720 and on 4K.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoScreensTest, "Sumo.Screens",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoScreensTest::RunTest(const FString& Parameters)
+{
+	const FSumoTuning Tuning(FSumoTuning::DefaultFolder());
+	const sumo::SimTuning& Rules = Tuning.GetRules();
+	const TSharedRef<SSumoScreens> Widget = SNew(SSumoScreens);
+	const auto Look = [&](const TCHAR* What, const sumo::Session& Session, const sumo::SimState& State)
+	{
+		const FSumoScreen Screen = FSumoScreen::Describe(Session, State, Rules);
+		Widget->Show(Screen);
+		const float Widest = Widget->MeasureWidest();
+		TestTrue(FString::Printf(TEXT("%s: %.0f wide fits"), What, Widest), Widest > 50.0f && Widest < 1880.0f);
+		return Screen;
+	};
+
+	sumo::Session Session;
+	sumo::SimState State = sumo::StartState();
+	FSumoScreen Screen = Look(TEXT("Title"), Session, State);
+	TestFalse(TEXT("There's a title"), Screen.Title.IsEmpty());
+	TestTrue(TEXT("It says how to join"), Screen.Hint.Contains(TEXT("Space")) && Screen.Hint.Contains(TEXT("Right Ctrl")));
+
+	Session.PressBelly(FSumoControls::LeftKeys, State);
+	Screen = Look(TEXT("One here"), Session, State);
+	TestTrue(TEXT("P1 has Space"), Screen.Chips[0].bShow && Screen.Chips[0].Below == TEXT("Space"));
+	TestFalse(TEXT("Nobody else yet"), Screen.Chips[1].bShow);
+	TestFalse(TEXT("Space is taken"), Screen.Hint.Contains(TEXT("Join: Space")));
+
+	for (const int32 Device : {FSumoControls::RightKeys, FSumoControls::FirstController, FSumoControls::FirstController + 1})
+	{
+		Session.PressBelly(Device, State);
+		Look(TEXT("More here"), Session, State);
+	}
+	TestTrue(TEXT("Nobody else can join"), FSumoScreen::Describe(Session, State, Rules).Hint.IsEmpty());
+
+	Session.SkipJoining();
+	State = sumo::StartMatch(4, Rules);
+	Screen = Look(TEXT("First countdown"), Session, State);
+	TestTrue(TEXT("It teaches the button"), Screen.BelowBanner.Contains(TEXT("Hold to charge")));
+	TestEqual(TEXT("P4 has a controller"), Screen.Chips[3].Below, FString(TEXT("Face button")));
+
+	State.countdown = 0;
+	State.clock = 600;
+	Screen = Look(TEXT("In a round"), Session, State);
+	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("0:15"));
+
+	// Whoever is out stands at the top in the middle, so the scores and the clock keep to the sides.
+	for (const uint32 Players : {3u, 4u})
+	{
+		State = sumo::StartMatch(Players, Rules);
+		State.countdown = 0;
+		State.clock = 600;
+		Screen = Look(TEXT("With a bench"), Session, State);
+		TestTrue(TEXT("Half on each side"), Screen.IsOnTheLeft(1) && !Screen.IsOnTheLeft(2));
+		const float Corner = Widget->MeasureCorner();
+		FSumoShow Show;
+		Show.SetTuning(Tuning.GetShow(), Rules);
+		TArray<FVector> Shown;
+		for (uint32 Player = 0; Player < Players; ++Player)
+		{
+			Shown.Add(SumoUnits::ToWorld(State.wrestlers[Player].position));
+		}
+		State.wrestlers[0].out = 1;
+		State.wrestlers[Players - 1].out = 1;
+		for (int32 Frame = 0; Frame < 240; ++Frame)
+		{
+			Show.Update(1.0 / 60.0, State, Shown);
+		}
+		for (const double Aspect : {4.0 / 3.0, 16.0 / 9.0, 21.0 / 9.0})
+		{
+			// The screens are 1920 by 1080 in the middle of the picture, as big as fits.
+			const double HalfPicture = 0.5 * FMath::Max(1920.0, 1080.0 * Aspect);
+			double Reach = 0.0;
+			for (const uint32 Player : {0u, Players - 1})
+			{
+				for (const double Aside : {-80.0, 80.0})
+				{
+					const FVector Head = Show.GetPose(Player).Location + FVector(Aside, 0.0, 250.0);
+					Reach = FMath::Max(Reach, HalfPicture * WidthNeeded(Show.GetCamera(Aspect), Head, 0.0));
+				}
+			}
+			TestTrue(FString::Printf(TEXT("%u players at %.2f: the bench reaches %.0f from the middle, the scores %.0f from the side"),
+				Players, Aspect, Reach, Corner), Reach + Corner < 940.0);
+		}
+	}
+
+	Session.PressMenu(FSumoControls::RightKeys);
+	Session.Move(1);
+	Screen = Look(TEXT("Paused"), Session, State);
+	TestTrue(TEXT("The second choice"), Screen.Choices.Num() == 4 && Screen.Chosen == 1);
+	Session.PressMenu(FSumoControls::RightKeys);
+
+	State.won_by = 3;
+	State.ready = 1;
+	Screen = Look(TEXT("Match over"), Session, State);
+	TestTrue(TEXT("Who won"), Screen.Banner.Contains(TEXT("P3")));
+	TestTrue(TEXT("Who is ready"), Screen.Chips[0].Below == TEXT("Ready!") && Screen.Chips[1].Below == TEXT("Right Ctrl"));
+
+	Session.Unplug(FSumoControls::FirstController + 1);
+	Screen = Look(TEXT("Unplugged"), Session, State);
+	TestTrue(TEXT("Whose controller"), Screen.Banner.Contains(TEXT("P4")));
+	Session.PressMenu(FSumoControls::LeftKeys);
+	Screen = Look(TEXT("Paused without P4"), Session, State);
+	TestEqual(TEXT("One choice more"), Screen.Choices.Num(), 5);
 	return true;
 }
 
@@ -252,16 +396,6 @@ bool FSumoTuningTest::RunTest(const FString& Parameters)
 
 	IFileManager::Get().DeleteDirectory(*Folder, false, true);
 	return true;
-}
-
-namespace
-{
-double WidthNeeded(const FSumoCameraPose& Camera, const FVector& Point, double Aspect = 16.0 / 9.0)
-{
-	const FVector Seen = Camera.Rotation.Quaternion().Inverse().RotateVector(Point - Camera.Location);
-	return FMath::Max(FMath::Abs(Seen.Y), FMath::Abs(Seen.Z) * Aspect) / Seen.X /
-		FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView));
-}
 }
 
 // Whole scripted matches of two and of four with the show running: it never touches the match,

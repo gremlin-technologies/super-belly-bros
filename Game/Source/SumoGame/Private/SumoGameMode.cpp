@@ -9,6 +9,7 @@
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
+#include "SSumoScreens.h"
 #include "SumoArena.h"
 #include "SumoControls.h"
 #include "SumoDust.h"
@@ -65,6 +66,11 @@ void ASumoGameMode::StartPlay()
 			Wrestlers.Add(Wrestler);
 		}
 	}
+	Screens = SNew(SSumoScreens);
+	if (UGameViewportClient* Viewport = World->GetGameViewport())
+	{
+		Viewport->AddViewportWidgetContent(Screens.ToSharedRef(), 5);
+	}
 	ShowMatch(0.0);
 
 	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
@@ -91,6 +97,11 @@ void ASumoGameMode::StartLink()
 
 void ASumoGameMode::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport(); Viewport && Screens)
+	{
+		Viewport->RemoveViewportWidgetContent(Screens.ToSharedRef());
+	}
+	Screens.Reset();
 	if (Panel)
 	{
 		// It uses the tuning, which goes away with this.
@@ -120,8 +131,12 @@ void ASumoGameMode::StartControls()
 	if (!Options.HeldKeys.IsEmpty())
 	{
 		// The check of the controls uses the keyboard for both.
-		Seats.Join(FSumoControls::LeftKeys);
-		Seats.Join(FSumoControls::RightKeys);
+		Session.PressBelly(FSumoControls::LeftKeys, LocalMatch.Current());
+		Session.PressBelly(FSumoControls::RightKeys, LocalMatch.Current());
+	}
+	if (!Options.HeldKeys.IsEmpty() || Options.bScripted || LinkedMatch)
+	{
+		Session.SkipJoining();
 	}
 }
 
@@ -130,29 +145,43 @@ void ASumoGameMode::OnDeviceChanged(EInputDeviceConnectionState State, FPlatform
 	const int32 Controller = FSumoControls::FirstController + Device.GetId();
 	if (State == EInputDeviceConnectionState::Disconnected)
 	{
-		Seats.Unplug(Controller);
 		// Its last buttons would stay held, because nobody hears them come up.
 		Controls->Forget(Controller);
+		if (!LinkedMatch)
+		{
+			Do(Session.Unplug(Controller));
+		}
 	}
 	else if (State == EInputDeviceConnectionState::Connected)
 	{
-		Seats.PlugIn(Controller);
+		Session.PlugIn(Controller);
 	}
 }
 
-void ASumoGameMode::SeatPlayers()
+void ASumoGameMode::HearButtons()
 {
-	for (const int32 Device : Controls->TakeBellyPresses())
+	const TArray<int32> Bellies = Controls->TakeBellyPresses();
+	const TArray<int32> Menus = Controls->TakeMenuPresses();
+	const int32 Steps = Controls->TakeMenuSteps();
+	if (LinkedMatch || Options.bScripted)
 	{
-		const uint32 Before = Seats.Count();
-		if (Seats.Join(Device) && Seats.Count() > Before && Seats.Count() > 1)
+		return;
+	}
+	Session.Move(Steps);
+	for (const int32 Device : Menus)
+	{
+		Do(Session.PressMenu(Device));
+	}
+	for (const int32 Device : Bellies)
+	{
+		const bool bInMenu = Session.GetStage() == sumo::Session::Stage::kPaused;
+		Do(Session.PressBelly(Device, LocalMatch.Current()));
+		if (bInMenu)
 		{
-			// One player alone can warm up. The match counts from when two are here, and
-			// starts over for a third and a fourth.
-			StartMatch();
+			Controls->LetGoOfButtons();
 			continue;
 		}
-		const std::size_t Player = Seats.SeatOf(Device);
+		const std::size_t Player = Session.GetSeats().SeatOf(Device);
 		if (Player < sumo::Seats::kSeats)
 		{
 			Show.Cheer(static_cast<int32>(Player));
@@ -160,25 +189,25 @@ void ASumoGameMode::SeatPlayers()
 	}
 }
 
-FString ASumoGameMode::GetSeatMessage(int32 Player) const
+void ASumoGameMode::Do(sumo::Session::Action Action)
 {
-	if (LinkedMatch || Options.bScripted)
+	switch (Action)
 	{
-		return FString();
-	}
-	if (Seats.IsUnplugged(Player))
+	case sumo::Session::Action::kNone:
+		break;
+	case sumo::Session::Action::kWarmUp:
+	case sumo::Session::Action::kStartMatch:
 	{
-		return FString::Printf(
-			TEXT("P%d's controller is unplugged. Plug it in, or press the belly button on another one"), Player + 1);
+		StartMatch();
+		sumo::SimEvent Chirp;
+		Chirp.type = sumo::SimEvent::Type::kReady;
+		Speaker->OnEvent(Chirp, Tuning->GetShow(), Tuning->GetRules());
+		break;
 	}
-	if (Player == static_cast<int32>(Seats.Count()))
-	{
-		// The next free seat. Two can share the keyboard, so after that it takes controllers.
-		return Player < 2
-			? FString::Printf(TEXT("P%d: press A on a controller, Space or Right Ctrl to join"), Player + 1)
-			: FString::Printf(TEXT("P%d can join with A on another controller"), Player + 1);
+	case sumo::Session::Action::kQuit:
+		FPlatformMisc::RequestExit(false);
+		break;
 	}
-	return FString();
 }
 
 void ASumoGameMode::StartTuning()
@@ -206,11 +235,13 @@ sumo::SimTuning ASumoGameMode::GetRules() const
 	// Linked copies keep the numbers built into the core, so they can't differ. Online
 	// play gets its own check of the files later.
 	sumo::SimTuning Rules = LinkedMatch ? sumo::SimTuning() : Tuning->GetRules();
-	if (!LinkedMatch && Seats.Count() < 2)
+	if (Session.GetStage() == sumo::Session::Stage::kJoin)
 	{
-		// Alone, there's nothing to win, nobody to wait for and no hurry.
+		// Bumping around until the match starts. There's nothing to win and no hurry.
 		Rules.wins_for_two = sumo::Fixed();
+		Rules.wins_for_more = sumo::Fixed();
 		Rules.countdown_time = sumo::Fixed();
+		Rules.countdown_first = sumo::Fixed();
 		Rules.shrink_after = sumo::Fixed();
 	}
 	return Rules;
@@ -220,7 +251,7 @@ void ASumoGameMode::StartMatch()
 {
 	// The rules first, because the countdown is one of them.
 	UseTuning();
-	LocalMatch.Restart(Seats.Count());
+	LocalMatch.Restart(Session.GetSeats().Count());
 	Show.Reset();
 }
 
@@ -288,7 +319,7 @@ void ASumoGameMode::Tick(float DeltaSeconds)
 
 void ASumoGameMode::Advance(int64 Nanoseconds)
 {
-	SeatPlayers();
+	HearButtons();
 	const bool bScripted = Options.bScripted;
 	if (LinkedMatch)
 	{
@@ -299,7 +330,8 @@ void ASumoGameMode::Advance(int64 Nanoseconds)
 		});
 		return;
 	}
-	if (Seats.AnyoneUnplugged())
+	Do(Session.Advance(Nanoseconds));
+	if (Session.IsHeld())
 	{
 		return;
 	}
@@ -312,7 +344,7 @@ void ASumoGameMode::Advance(int64 Nanoseconds)
 		sumo::SimInputs Inputs;
 		for (std::size_t Player = 0; Player < sumo::Seats::kSeats; ++Player)
 		{
-			Inputs[Player] = Controls->Read(Seats.DeviceOf(Player));
+			Inputs[Player] = Controls->Read(Session.GetSeats().DeviceOf(Player));
 		}
 		return Inputs;
 	}, [this](const sumo::SimEvent& Event) { OnEvent(Event); });
@@ -324,10 +356,7 @@ void ASumoGameMode::OnEvent(const sumo::SimEvent& Event)
 	Speaker->OnEvent(Event, Tuning->GetShow(), Tuning->GetRules());
 	if (Event.type == sumo::SimEvent::Type::kEdgeDropped)
 	{
-		// The event tells what is left. What was there is a step more.
-		const sumo::Fixed Before = sumo::Min(Event.strength + GetRules().shrink_step,
-			sumo::RingRadius(LocalMatch.Current().players, GetRules()));
-		Arena->DropEdge(SumoUnits::ToCentimeters(Before), SumoUnits::ToCentimeters(Event.strength));
+		Arena->DropEdge(SumoUnits::ToCentimeters(Event.strength));
 	}
 	const double Amount = Tuning->GetShow().dust.Raw() * 1.0 / sumo::Fixed::kOneRaw;
 	const bool bShow = Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2);
@@ -399,6 +428,11 @@ void ASumoGameMode::ShowMatch(double Seconds)
 	Arena->ShowRing(sumo::RingNow(GetMatchState(), Rules), GetWorld()->GetTimeSeconds());
 	Arena->ShowBench(Players > 2, sumo::RingRadius(GetMatchState().players, Rules));
 	Arena->Update(Seconds);
+	if (Screens)
+	{
+		// A linked match has no seats, so its screen only shows the score and the rounds.
+		Screens->Show(FSumoScreen::Describe(Session, GetMatchState(), Rules));
+	}
 
 	int32 Width = 0;
 	int32 Height = 0;
