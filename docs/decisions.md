@@ -4,12 +4,27 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: Arms stay outside (SUMO-83)
+
+### Settled
+
+- **Arms don't go through bodies,** in any move and with any clothes. The owner saw them do that most
+  of all in the chicken dance.
+
+### Defaults
+
+- **`SumoActing` knows how big the body is,** as the same two eggs that `Art/wrestler/model.py` starts
+  from, with the clothes on top. A move says where it wants the arms, and they get as close to that as
+  the body lets them. Close to the belly the hands lie flat on it.
+- **The arms of a model start away from the belly,** or the two would melt together.
+- **`Sumo.Arms` measures it** on the real models, and a build stops at 1.5 cm.
+
 ## 2026-12-29: Dressing up (SUMO-80)
 
 ### Settled
 
-- **Players make their own wrestler,** the way Fall Guys does it: parts, colors and a victory dance.
-  Only how it works is borrowed.
+- **Players make their own wrestler,** the way other party games do it: parts, colors and a
+  victory dance.
 
 ### Defaults
 

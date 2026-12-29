@@ -8,7 +8,7 @@ import numpy as np
 from wrestler.model import BELLY, ELBOW, GOLD, PAPER, SHOULDER, Model, add_limb_bones, arms, belly_shapes, body_weights, hands, legs, torso
 from shared.shapes import ball, blend, cast, divide, egg, linear, onto, outward, overlap, sausage, sheet, skin, slope, smooth, tube, vec
 
-LOW, HIGH, SIZE = (-88, -86, 0), (88, 56, 140), 1.8
+LOW, HIGH, SIZE = (-104, -86, 0), (104, 56, 140), 1.8
 
 
 def front(p):
@@ -132,7 +132,7 @@ def add_overalls(body):
 
 
 def add_sailor(body):
-    # Wide stripes to the wrists, and still too short.
+    # Wide stripes, and still too short.
     body.add(
         lambda p: shirt(p, 2.4, 69, 63, 1.0), PAPER, count=12000,
         pattern=lambda p: np.sin((p[:, 2] + 3) * np.pi / 8.5), second=(vec(0, 0, 0), 1.0),

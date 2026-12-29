@@ -87,8 +87,9 @@ public:
 	static FName MouthBone(EMouth Mouth);
 
 	void Reset();
-	// How they celebrate. It stays until it is set again.
-	void SetDance(int32 Player, ESumoDance Dance) { Dances[Player] = Dance; }
+	// What they wear, which says how they celebrate and how much room their arms have. It stays
+	// until it is set again.
+	void SetLook(int32 Player, const FSumoLook& Look) { Actors[Player].Look = Look; }
 	void OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State);
 	// Call it after the show's own update. Poses has one for each wrestler in the match.
 	void Update(double Seconds, const sumo::SimState& State, const sumo::SimTuning& Rules,
@@ -125,6 +126,7 @@ private:
 
 	struct FActor
 	{
+		FSumoLook Look;
 		FSumoFigure Figure;
 		EMouth Mouth = EMouth::Calm;
 		EEyes Eyes = EEyes::Open;
@@ -160,6 +162,5 @@ private:
 	static void Bend(FActor& Actor, const FSumoPose& Pose);
 
 	FActor Actors[sumo::kMostPlayers];
-	ESumoDance Dances[sumo::kMostPlayers] = {};
 	double Time = 0.0;
 };

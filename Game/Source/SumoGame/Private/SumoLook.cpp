@@ -92,6 +92,20 @@ FLinearColor FSumoLook::GetHair() const
 	return ToColor(Hairs[Get(ESumoPick::Hair)]);
 }
 
+double FSumoLook::GetClothes() const
+{
+	constexpr double Thick[] = {2.5, 4.6, 2.5, 2.5, 7.5, 4.0};
+	static_assert(UE_ARRAY_COUNT(Thick) == UE_ARRAY_COUNT(Bodies), "One for each body");
+	return Thick[Get(ESumoPick::Body)];
+}
+
+double FSumoLook::GetSleeves() const
+{
+	constexpr double Thick[] = {0.0, 0.0, 4.2, 0.0, 0.0, 6.4};
+	static_assert(UE_ARRAY_COUNT(Thick) == UE_ARRAY_COUNT(Bodies), "One for each body");
+	return Thick[Get(ESumoPick::Body)];
+}
+
 FSumoLook FSumoLook::Starting(int32 Seat)
 {
 	// The lists start with four that go well together, so every seat takes its own.
