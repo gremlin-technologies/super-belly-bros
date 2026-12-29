@@ -357,7 +357,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	const bool bRoundOver = State.reset > 0 && Wrestler.out == 0;
 	bool bCelebrates = false;
 	double DanceTurn = 0.0;
-	const bool bRidiculous = Wrestler.ridiculous > 0 || Wrestler.super != 0;
+	const bool bMega = Wrestler.mega > 0 || Wrestler.mega_launch != 0;
 
 	FSumoFigure Wanted;
 	// Shares of the way to the wanted figure in a second.
@@ -410,8 +410,8 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		// Belly against belly.
 		if (Actor.Hit == EHit::Drove)
 		{
-			SetFace(Actor, bRidiculous ? EMouth::Mad : EMouth::Grit);
-			Wanted.Cheeks = bRidiculous ? 0.0 : 1.0;
+			SetFace(Actor, bMega ? EMouth::Mad : EMouth::Grit);
+			Wanted.Cheeks = bMega ? 0.0 : 1.0;
 			Wanted.Angry = 18.0;
 			Wanted.UpperLid = 0.3;
 			SetArms(Wanted, FVector(0.6, -0.8, 0.1), FVector(0.5, -0.7, 0.3));
@@ -466,8 +466,8 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	else if (Wrestler.launch > 0)
 	{
 		// Belly first, and the rest comes after.
-		SetFace(Actor, bRidiculous ? EMouth::Mad : EMouth::Grit);
-		Wanted.Cheeks = bRidiculous ? 0.0 : 0.6;
+		SetFace(Actor, bMega ? EMouth::Mad : EMouth::Grit);
+		Wanted.Cheeks = bMega ? 0.0 : 0.6;
 		SetArms(Wanted, FVector(0.75, -0.75, 0.25), FVector(0.45, -0.9, 0.35));
 		Wanted.Foot[0] = FVector(2.0, -26.0, 12.0);
 		Wanted.Foot[1] = FVector(-2.0, -26.0, 12.0);
@@ -475,7 +475,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Wanted.Bend = -8.0;
 		Wanted.Angry = 20.0;
 		Wanted.UpperLid = 0.28;
-		Wanted.EyeSize = bRidiculous ? 1.15 : 1.0;
+		Wanted.EyeSize = bMega ? 1.15 : 1.0;
 		Quickness = 40.0;
 	}
 	else if (Wrestler.recover > 0 && Actor.Hit == EHit::Thrown)
@@ -532,7 +532,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	else if (Wrestler.charge > 0)
 	{
 		// Winds up: down, back, and shaking when there's no more room.
-		SetFace(Actor, bRidiculous ? EMouth::Mad : EMouth::Grit);
+		SetFace(Actor, bMega ? EMouth::Mad : EMouth::Grit);
 		const double Shake = Charge >= 1.0 ? Wave(Time, 14.0) : 0.0;
 		SetArms(Wanted, FVector(0.75, -0.55 * Charge - 0.1, -0.1), FVector(0.4, 0.35 - 0.5 * Charge, -0.7 + 0.5 * Charge));
 		Wanted.Foot[0] = Charge * FVector(9.0, -3.0, 0.0);
@@ -545,7 +545,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Wanted.LowerLid = 0.22 * Charge;
 		Wanted.Angry = 20.0;
 		Wanted.SmallPupils = 0.35 * Charge;
-		Wanted.Cheeks = bRidiculous ? 0.0 : 0.4 + 0.6 * Charge;
+		Wanted.Cheeks = bMega ? 0.0 : 0.4 + 0.6 * Charge;
 	}
 	else
 	{
@@ -583,7 +583,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 			SetFace(Actor, EMouth::Smug);
 			SetArms(Wanted, FVector(0.95, 0.1, -0.05), FVector(0.6, 0.2, -0.3));
 		}
-		else if (bRidiculous)
+		else if (bMega)
 		{
 			// Can hardly hold it in.
 			SetFace(Actor, EMouth::Mad);

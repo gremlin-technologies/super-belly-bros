@@ -320,10 +320,10 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	State.wrestlers[1].counter = 10;
 	TestEqual(TEXT("A perfect block shows"), FSumoScreen::OverTheHead(1, State.wrestlers[1]), FString(TEXT("Perfect!")));
 	State.wrestlers[1].perfects = 2;
-	State.wrestlers[2].ridiculous = 330;
-	Screen = Look(TEXT("Ridiculous"), Session, State);
+	State.wrestlers[2].mega = 330;
+	Screen = Look(TEXT("Mega belly"), Session, State);
 	TestEqual(TEXT("How far they are"), Screen.Chips[1].Below, FString(TEXT("Perfect: 2 of 3")));
-	TestEqual(TEXT("How long it lasts"), Screen.Chips[2].Below, FString(TEXT("Ridiculous! 6")));
+	TestEqual(TEXT("How long it lasts"), Screen.Chips[2].Below, FString(TEXT("Mega belly! 6")));
 	TestTrue(TEXT("Everyone can read who"), Screen.Banner.Contains(TEXT("P3")));
 	TestEqual(TEXT("Over the head"), FSumoScreen::OverTheHead(2, State.wrestlers[2]), FString(TEXT("P3 !!!")));
 
@@ -336,7 +336,7 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 		for (sumo::Wrestler& Wrestler : State.wrestlers)
 		{
 			// The widest thing that can stand under the scores.
-			Wrestler.ridiculous = 360;
+			Wrestler.mega = 360;
 		}
 		Screen = Look(TEXT("With a bench"), Session, State);
 		TestTrue(TEXT("Half on each side"), Screen.IsOnTheLeft(1) && !Screen.IsOnTheLeft(2));
@@ -623,12 +623,12 @@ bool FSumoShowTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Topples over"), Show.GetPose(1).Location.Z < -100.0);
 	}
 
-	// Everyone sees who is in ridiculous mode: the belly is bigger and changes color.
+	// Everyone sees who has a mega belly: it is bigger and changes color.
 	{
 		FSumoShow Show;
 		Show.SetTuning(Tuning.GetShow(), sumo::SimTuning());
 		sumo::SimState State = sumo::StartState();
-		State.wrestlers[0].ridiculous = 100;
+		State.wrestlers[0].mega = 100;
 		State.wrestlers[1].perfects = 2;
 		const FVector Shown[] = {SumoUnits::ToWorld(State.wrestlers[0].position), SumoUnits::ToWorld(State.wrestlers[1].position)};
 		for (int32 Frame = 0; Frame < 60; ++Frame)

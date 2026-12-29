@@ -85,10 +85,10 @@ struct SimTuning {
     Fixed recoil = Fixed::FromRatio(25, 100);
     // Seconds without control per meter per second of knock.
     Fixed stun = Fixed::FromRatio(4, 100);
-    // Every hit adds wobble, and wobble multiplies the next knock by 1 + wobble.
-    Fixed wobble_gain = Fixed::FromRatio(12, 1000);
-    Fixed wobble_fade = Fixed::FromRatio(3, 100);
-    Fixed wobble_most = Fixed::FromRatio(15, 10);
+    // Damage for each meter per second of a knock that isn't their own doing, before the damage
+    // they already have makes it bigger. Damage of 1 is 100%, and makes the next knock twice as fast.
+    Fixed damage_gain = Fixed::FromRatio(12, 1000);
+    Fixed damage_most = Fixed::FromRatio(15, 10);
     // Both freeze for this many ticks, from the lightest hit to a full launch.
     Fixed pause_least = Fixed::FromInt(3);
     Fixed pause_most = Fixed::FromInt(11);
@@ -127,14 +127,17 @@ struct SimTuning {
     Fixed stumble_time = Fixed::FromRatio(50, 100);
     Fixed stumble_drag = Fixed::FromRatio(5, 10);
 
-    // Perfect blocks, dodges and bumps that earn ridiculous mode. With 0 nobody ever gets it.
+    // Perfect blocks, dodges and bumps that earn mega belly. With 0 nobody ever gets it.
     Fixed perfects_needed = Fixed();
     // How long it lasts, in seconds from their first launch. The time stands still in a hit
     // pause, and a new round ends it.
-    Fixed super_time = Fixed::FromInt(6);
-    // How much further a ridiculous launch sends them, and how much faster it goes.
-    Fixed super_power = Fixed::FromRatio(25, 10);
-    Fixed super_speed = Fixed::FromRatio(12, 10);
+    Fixed mega_time = Fixed::FromInt(6);
+    // How much further a launch in it sends them, and how much faster it goes.
+    Fixed mega_power = Fixed::FromRatio(25, 10);
+    Fixed mega_speed = Fixed::FromRatio(12, 10);
+    // How many times as big it makes them, and the seconds it takes to grow or shrink.
+    Fixed mega_size = Fixed::FromRatio(13, 10);
+    Fixed mega_grow = Fixed::FromRatio(25, 100);
 
     // Meters from the middle to the rope with two players.
     Fixed ring_radius = Fixed::FromRatio(455, 100);
@@ -193,9 +196,8 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("bounce", tuning.bounce);
     visit("recoil", tuning.recoil);
     visit("stun", tuning.stun);
-    visit("wobble_gain", tuning.wobble_gain);
-    visit("wobble_fade", tuning.wobble_fade);
-    visit("wobble_most", tuning.wobble_most);
+    visit("damage_gain", tuning.damage_gain);
+    visit("damage_most", tuning.damage_most);
     visit("pause_least", tuning.pause_least);
     visit("pause_most", tuning.pause_most);
     visit("bump_window", tuning.bump_window);
@@ -215,9 +217,11 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("stumble_time", tuning.stumble_time);
     visit("stumble_drag", tuning.stumble_drag);
     visit("perfects_needed", tuning.perfects_needed);
-    visit("super_time", tuning.super_time);
-    visit("super_power", tuning.super_power);
-    visit("super_speed", tuning.super_speed);
+    visit("mega_time", tuning.mega_time);
+    visit("mega_power", tuning.mega_power);
+    visit("mega_speed", tuning.mega_speed);
+    visit("mega_size", tuning.mega_size);
+    visit("mega_grow", tuning.mega_grow);
     visit("ring_radius", tuning.ring_radius);
     visit("ring_extra", tuning.ring_extra);
     visit("teeter_speed", tuning.teeter_speed);
@@ -260,8 +264,8 @@ struct Wrestler {
     std::uint32_t guard_held = 0;
     // Ticks left without control, after a miss, a hit or a guard that met nothing.
     std::uint32_t recover = 0;
-    // How shaky they are from the hits so far. 0 is steady.
-    Fixed wobble;
+    // How beaten up they are from the hits of this round. 0 is fresh, and 1 is 100%.
+    Fixed damage;
     // Ticks left before a teeter on the rope ends in a fall. 0 is not teetering.
     std::uint32_t teeter = 0;
     // Ticks of steering back in that this teeter still needs.
@@ -273,14 +277,16 @@ struct Wrestler {
     // Who hit them last this round, counting from 1. 0 is nobody. They get the credit for a
     // ring-out.
     std::uint32_t hit_by = 0;
-    // Perfect blocks, dodges and bumps so far. perfects_needed of them start ridiculous mode, and
-    // the count is back at 0. It stays from round to round.
+    // Perfect blocks, dodges and bumps so far. perfects_needed of them start mega belly, and the
+    // count is back at 0. It stays from round to round.
     std::uint32_t perfects = 0;
-    // Ticks left of ridiculous mode, in which every launch is a ridiculous one. They start to
-    // run at the first launch, and until then it stays from round to round too.
-    std::uint32_t ridiculous = 0;
-    // 1 during a ridiculous launch.
-    std::uint32_t super = 0;
+    // Ticks left of mega belly, in which every launch is a huge one. They start to run at the
+    // first launch, and until then it stays from round to round too.
+    std::uint32_t mega = 0;
+    // 1 during a launch in it.
+    std::uint32_t mega_launch = 0;
+    // Ticks they have been growing for it, up to mega_grow. MegaSize makes a size of it.
+    std::uint32_t grown = 0;
     // Rounds won.
     std::uint32_t wins = 0;
 
@@ -341,15 +347,16 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.passed);
         visit(wrestler.guard_held);
         visit(wrestler.recover);
-        visit(wrestler.wobble);
+        visit(wrestler.damage);
         visit(wrestler.teeter);
         visit(wrestler.save);
         visit(wrestler.out);
         visit(wrestler.pause);
         visit(wrestler.hit_by);
         visit(wrestler.perfects);
-        visit(wrestler.ridiculous);
-        visit(wrestler.super);
+        visit(wrestler.mega);
+        visit(wrestler.mega_launch);
+        visit(wrestler.grown);
         visit(wrestler.wins);
     }
 }
@@ -378,14 +385,14 @@ struct SimEvent {
         // A launch by other went past player.
         kDodged,
         kPerfectDodge,
-        // Ridiculous mode starts for player, and it ends.
-        kSuperStarted,
-        kSuperEnded,
+        // Mega belly starts for player, and it ends.
+        kMegaStarted,
+        kMegaEnded,
         // Comes with kLaunched.
-        kSuperLaunched,
+        kMegaLaunched,
         // Comes with kBellyHit. player sent other flying with all of it, by launching or by a
         // perfect bump against it.
-        kSuperHit,
+        kMegaHit,
         // direction is out of the ring for these three.
         kTeeterStarted,
         kSaved,
@@ -436,10 +443,22 @@ private:
     std::size_t count_ = 0;
 };
 
-// How many perfect blocks, dodges and bumps start ridiculous mode, or 0 when nothing does. And
-// how many ticks it lasts.
+// How many perfect blocks, dodges and bumps start mega belly, or 0 when nothing does. And how
+// many ticks it lasts.
 SUMO_API std::uint32_t PerfectsNeeded(const SimTuning& tuning);
-SUMO_API std::uint32_t RidiculousTicks(const SimTuning& tuning);
+SUMO_API std::uint32_t MegaTicks(const SimTuning& tuning);
+
+// How many times as big as usual a wrestler is right now: 1, up to mega_size with a mega belly,
+// and in between while they grow or shrink. Whoever draws them scales them by it, because their
+// belly reaches that much further too.
+SUMO_API Fixed MegaSize(const Wrestler& wrestler, const SimTuning& tuning);
+
+// How beaten up a wrestler is: 0 is fresh and 1 is 100%, up to damage_most. It starts over with
+// every round, and never goes down before that. A knock is 1 + this times as fast.
+SUMO_API Fixed Damage(const Wrestler& wrestler);
+
+// Meters from the middle of a wrestler to the front of the belly right now.
+SUMO_API Fixed BellyReach(const Wrestler& wrestler, const SimTuning& tuning);
 
 // How full a charge is, from 0 to 1.
 SUMO_API Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning);

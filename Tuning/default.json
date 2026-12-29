@@ -20,17 +20,18 @@
     "hit_speed": { "value": 1.5, "min": 0.9, "max": 10, "unit": "m/s", "note": "Bellies that meet slower than this only push" },
     "walk_power": { "value": 0.4, "min": 0, "max": 1, "unit": "share", "note": "How much a hit counts when you only walked into it. 1 is as much as a launch" },
     "smallest_pop": { "value": 2.1, "min": 0, "max": 20, "unit": "m/s", "note": "Even the lightest hit bounces this much" },
-    "bounce": { "value": 0.675, "min": 0, "max": 4, "unit": "times closing speed", "note": "The big one. Higher sends everyone further" },
+    "bounce": { "value": 0.55, "min": 0, "max": 4, "unit": "times closing speed", "note": "The big one. Higher sends everyone further" },
     "recoil": { "value": 0.25, "min": 0, "max": 1, "unit": "share", "note": "How much of the bounce comes back at whoever drove the hit" },
     "stun": { "value": 0.04, "min": 0, "max": 0.3, "unit": "s per m/s of knock", "note": "Helpless skidding after a hit. Higher slides further" },
-    "wobble_gain": { "value": 0.012, "min": 0, "max": 0.2, "unit": "per m/s of knock", "note": "How much each hit adds to the next one" },
-    "wobble_fade": { "value": 0.03, "min": 0, "max": 2, "unit": "per second", "note": "How fast wobble wears off" },
-    "wobble_most": { "value": 1.5, "min": 0, "max": 5, "unit": "extra knock", "note": "The most wobble anyone can have. 1 means twice the knock" },
     "pause_least": { "value": 3, "min": 0, "max": 30, "unit": "frames", "note": "Freeze after the lightest hit" },
     "pause_most": { "value": 11, "min": 0, "max": 60, "unit": "frames", "note": "Freeze after a full launch" },
     "bump_window": { "value": 5, "min": 0, "max": 30, "unit": "frames", "note": "Let go this close before their belly lands for a perfect bump" },
     "bump_keep": { "value": 0.1, "min": 0, "max": 2, "unit": "share", "note": "Knock for whoever timed a perfect bump" },
     "bump_return": { "value": 1.5, "min": 0, "max": 5, "unit": "share", "note": "Knock for whoever ran into one" }
+  },
+  "Damage": {
+    "damage_gain": { "value": 0.025, "min": 0, "max": 0.2, "unit": "per m/s of knock", "note": "How beaten up a hit makes them. A full launch is about 10 m/s. 0 turns damage off" },
+    "damage_most": { "value": 1.5, "min": 0, "max": 5, "unit": "share", "note": "The most anyone can have. 1 is 100%, and makes a knock twice as hard" }
   },
   "Ring": {
     "ring_radius": { "value": 4.55, "min": 2, "max": 10, "unit": "m", "note": "From the middle to the rope, with two players" },
@@ -56,11 +57,13 @@
     "stumble_time": { "value": 0.5, "min": 0, "max": 2, "unit": "s", "note": "How much longer a launcher is helpless after a perfect dodge" },
     "stumble_drag": { "value": 0.5, "min": 0.1, "max": 1, "unit": "share", "note": "Lower lets them stumble further toward the edge" }
   },
-  "Ridiculous mode": {
+  "Mega belly": {
     "perfects_needed": { "value": 3, "min": 0, "max": 20, "unit": "perfects", "note": "Perfect blocks, dodges and bumps that start it. 0 turns it off" },
-    "super_time": { "value": 6, "min": 0.1, "max": 30, "unit": "s", "note": "How long it lasts from the first launch in it. A new round ends it" },
-    "super_power": { "value": 2.5, "min": 1, "max": 8, "unit": "times", "note": "How much further a ridiculous launch sends them" },
-    "super_speed": { "value": 1.2, "min": 1, "max": 3, "unit": "times", "note": "How much faster it goes" }
+    "mega_time": { "value": 6, "min": 0.1, "max": 30, "unit": "s", "note": "How long it lasts from the first launch in it. A new round ends it" },
+    "mega_power": { "value": 2.5, "min": 1, "max": 8, "unit": "times", "note": "How much further a launch in it sends them" },
+    "mega_speed": { "value": 1.2, "min": 1, "max": 3, "unit": "times", "note": "How much faster it goes" },
+    "mega_size": { "value": 1.3, "min": 1, "max": 2, "unit": "times", "note": "How big it makes them. The belly reaches that much further too" },
+    "mega_grow": { "value": 0.25, "min": 0, "max": 2, "unit": "s", "note": "How long they take to grow, and to shrink back" }
   },
   "Shrinking ring": {
     "shrink_after": { "value": 15, "min": 0, "max": 120, "unit": "s", "note": "When the edge first drops, with two players. 0 is never" },

@@ -18,7 +18,7 @@ struct Met {
 // One tick for two wrestlers whose bellies are a hair apart on the x axis. launch is how
 // many ticks ago each one launched, or 0.
 Met Meet(Fixed left_speed, std::uint32_t left_launch, Fixed right_speed, std::uint32_t right_launch,
-         const SimTuning& tuning = OpenGround(), Fixed wobble = {}) {
+         const SimTuning& tuning = OpenGround(), Fixed damage = {}) {
     SimState state;
     const Fixed half = (kReach + Fixed::FromRatio(1, 1000)) / Fixed::FromInt(2);
     state.wrestlers[0].position.x = -half;
@@ -28,7 +28,7 @@ Met Meet(Fixed left_speed, std::uint32_t left_launch, Fixed right_speed, std::ui
     state.wrestlers[0].launch = left_launch;
     state.wrestlers[1].launch = right_launch;
     for (Wrestler& wrestler : state.wrestlers) {
-        wrestler.wobble = wobble;
+        wrestler.damage = damage;
     }
     Met met;
     EventList events;
@@ -144,24 +144,50 @@ TEST(Hit, AWalkIntoSomeoneIsOnlyALightBump) {
     CHECK(Flight(Meet(kFull, 0, Fixed(), 0), 1) < Flight(Meet(kFull, 9, Fixed(), 0), 1));
 }
 
-TEST(Hit, WobbleSendsYouFurtherAndGrowsAndFades) {
-    const Met steady = Meet(kFull, 9, Fixed(), 0);
-    const Met shaky = Meet(kFull, 9, Fixed(), 0, OpenGround(), Fixed::FromInt(1));
-    const Fixed twice = Speed(steady.after.wrestlers[1]) * Fixed::FromInt(2);
-    CHECK(Abs(Speed(shaky.after.wrestlers[1]) - twice) < Fixed::FromRatio(1, 10));
-    CHECK(steady.after.wrestlers[1].wobble > Fixed::FromRatio(5, 100));
-    CHECK(steady.after.wrestlers[1].wobble > steady.after.wrestlers[0].wobble);
-
-    SimState state = shaky.after;
-    CHECK(state.wrestlers[1].wobble <= SimTuning().wobble_most);
-    state = Run(state, {}, 60 * 60, OpenGround());
-    CHECK_EQ(state.wrestlers[1].wobble, Fixed());
+TEST(Hit, DamageSendsYouFurtherAndNeverFades) {
+    const Fixed half = Fixed::FromRatio(1, 2);
+    const Met fresh = Meet(kFull, 9, Fixed(), 0);
+    const Fixed knock = Speed(fresh.after.wrestlers[1]);
+    for (const Fixed damage : {half, Fixed::FromInt(1)}) {
+        const Met beaten = Meet(kFull, 9, Fixed(), 0, OpenGround(), damage);
+        CHECK(Abs(Speed(beaten.after.wrestlers[1]) - knock * (Fixed::FromInt(1) + damage)) < Fixed::FromRatio(1, 10));
+        // The next hit adds what it would add to anyone.
+        const Fixed added = Damage(beaten.after.wrestlers[1]) - damage;
+        CHECK(Abs(added - Damage(fresh.after.wrestlers[1])) < kSmall);
+        const SimState later = Run(beaten.after, {}, 60 * 60, OpenGround());
+        CHECK_EQ(Damage(later.wrestlers[1]), Damage(beaten.after.wrestlers[1]));
+    }
+    CHECK(Abs(Damage(fresh.after.wrestlers[1]) - knock * SimTuning().damage_gain) < kSmall);
 }
 
-TEST(Hit, WobbleStopsGrowingAtItsMost) {
+TEST(Hit, HarderHitsDoMoreDamage) {
+    const Fixed walk = Damage(Meet(SimTuning().walk_speed, 0, Fixed(), 0).after.wrestlers[1]);
+    const Fixed tap = Damage(Meet(SimTuning().launch_tap, 9, Fixed(), 0).after.wrestlers[1]);
+    const Fixed full = Damage(Meet(kFull, 9, Fixed(), 0).after.wrestlers[1]);
+    CHECK(walk > Fixed());
+    CHECK(tap > walk);
+    CHECK(full > tap * Fixed::FromRatio(15, 10));
+}
+
+TEST(Hit, ACleanHitCostsNothingAndAClashHurtsBoth) {
+    CHECK_EQ(Damage(Meet(kFull, 9, Fixed(), 0).after.wrestlers[0]), Fixed());
+    CHECK_EQ(Damage(Meet(kFull, 9, SimTuning().launch_tap, 9).after.wrestlers[0]), Fixed());
+    const Met clash = Meet(kFull, 9, kFull, 9);
+    CHECK(Damage(clash.after.wrestlers[0]) > Fixed());
+    CHECK_EQ(Damage(clash.after.wrestlers[0]), Damage(clash.after.wrestlers[1]));
+    // Blue lets go at the last moment, and red gets all of it.
+    const Met bump = Meet(kFull, 9, SimTuning().launch_tap, 2);
+    CHECK_EQ(bump.perfect_by, 1);
+    CHECK_EQ(Damage(bump.after.wrestlers[1]), Fixed());
+    CHECK(Damage(bump.after.wrestlers[0]) > Fixed());
+}
+
+TEST(Hit, DamageStopsAtItsMostAndCanBeOff) {
     SimTuning tuning = OpenGround();
-    tuning.wobble_gain = Fixed::FromInt(1);
-    CHECK_EQ(Meet(kFull, 9, Fixed(), 0, tuning).after.wrestlers[1].wobble, tuning.wobble_most);
+    tuning.damage_gain = Fixed::FromInt(1);
+    CHECK_EQ(Damage(Meet(kFull, 9, Fixed(), 0, tuning).after.wrestlers[1]), tuning.damage_most);
+    tuning.damage_gain = Fixed();
+    CHECK_EQ(Damage(Meet(kFull, 9, Fixed(), 0, tuning).after.wrestlers[1]), Fixed());
 }
 
 TEST(Hit, BothFreezeForLongerAfterABiggerHit) {
