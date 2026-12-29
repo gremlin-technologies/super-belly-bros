@@ -96,10 +96,12 @@ void PutArm(const FBody& Body, const FVector& Mirror, double Sleeve, const FVect
 
 	FVector UpperWay = WantedUpper.GetSafeNormal();
 	FVector LowerWay = WantedLower.GetSafeNormal();
-	constexpr int32 Rounds = 14;
+	constexpr int32 Rounds = 26;
+	constexpr int32 RoundsForAll = 14;
 	for (int32 Round = 0; Round < Rounds; ++Round)
 	{
-		// The spot that's in the deepest gets pushed out, until none is in.
+		// The spot that's in the deepest gets pushed out, until none is in. Right at the shoulder there
+		// may be no way out, so the last rounds are for the lower arm and the hand alone.
 		double Deepest = 0.05;
 		double Reach = 0.0;
 		bool bLower = false;
@@ -107,7 +109,7 @@ void PutArm(const FBody& Body, const FVector& Mirror, double Sleeve, const FVect
 		const auto Check = [&](const FVector& Point, double Thick, double Along, bool bIsLower)
 		{
 			const double Deep = Thick - Body.Distance(Point);
-			if (Deep > Deepest)
+			if (Deep > Deepest && (bIsLower || Round < RoundsForAll))
 			{
 				Deepest = Deep;
 				Reach = Along;
@@ -777,8 +779,8 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 	const FVector Shift = Bones[TEXT("belly")].GetTranslation();
 	Room.Middle += FVector(0.45 * Shift.X, 0.5 * Shift.Y + 2.0 * Bulge, 0.45 * Shift.Z);
 	Room.Radii += FVector(9.0 * Bulge, 0.35 * FMath::Max(Shift.Y, 0.0) + 12.0 * Bulge, 5.0 * Bulge);
-	Room.Middle += Pose.Mega * FVector(0.0, 4.0, -4.0);
-	Room.Radii += Pose.Mega * FVector(26.0, 13.0, 14.0);
+	Room.Middle += Pose.Mega * FVector(0.0, 4.0, -10.0);
+	Room.Radii += Pose.Mega * FVector(27.0, 13.0, 8.0);
 
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
