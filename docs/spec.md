@@ -161,9 +161,9 @@ Unreal saves most editor work as binary files that Claude can't review line by l
 
 Claude writes a Blender script for each model, and the script is the source, so changing a belly means changing a number. I tried it here: one script built a rough wrestler with bones and a belly-squash shape, exported it for Unreal and rendered a preview in about 10 seconds, with no screen attached.
 
-### Style to start from
+### Style
 
-Thick, smooth vinyl toys: big belly, tiny legs, few details, one bright belt color per player. The two must read apart at a glance from the match camera. The comedy comes from the physics, never from mocking sumo or the people who do it.
+Silly people from a child's drawing: a blocky head on a neck, a huge belly, thin arms, chunky shoes and big faces, with clothes in the player's color. The two must read apart at a glance from the match camera. The comedy comes from the physics, never from mocking sumo or the people who do it.
 
 ### The path from Blender to Unreal
 
