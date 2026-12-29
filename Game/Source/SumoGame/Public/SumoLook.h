@@ -23,7 +23,7 @@ enum class ESumoDance : uint8
 	Drum,
 	// Flaps and pecks.
 	Chicken,
-	// Turns on the balls of the feet, elbows out.
+	// From side to side, elbows out.
 	Twist,
 	Count,
 };

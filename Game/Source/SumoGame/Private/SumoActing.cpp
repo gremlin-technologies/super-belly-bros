@@ -567,8 +567,7 @@ double FSumoActing::Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, do
 			const double Way = Side == 0 ? Swing : -Swing;
 			Wanted.UpperArm[Side] = FVector(0.95, 0.35 * Way, -0.1);
 			Wanted.LowerArm[Side] = FVector(-0.25, 0.85, 0.35 + 0.25 * Way);
-			Wanted.Foot[Side] = FVector(Side == 0 ? 7.0 : -7.0, 7.0 * Way, 2.0);
-			Wanted.FootPitch[Side] = 18.0;
+			Wanted.Foot[Side] = FVector(Side == 0 ? 7.0 : -7.0, 7.0 * Way, 0.0);
 		}
 		Wanted.Rise = -9.0 + 6.0 * Wave(Time, 0.4, Own);
 		Wanted.Tilt = 8.0 * Swing;
