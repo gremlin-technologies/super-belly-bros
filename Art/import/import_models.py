@@ -96,7 +96,7 @@ def make_word_material():
 def make_wrestler_material():
     """The model's own colors, plus what the player picked: Player, Skin and Hair.
 
-    Rainbow and RainbowAmount dye the skin in ridiculous mode, and Glow and GlowAmount are for a
+    Rainbow and RainbowAmount dye the skin with a mega belly, and Glow and GlowAmount are for a
     flash.
     """
     graph = Graph("M_Wrestler")

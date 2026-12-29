@@ -78,6 +78,8 @@ private:
 	TObjectPtr<USkeletalMeshComponent> Mark;
 
 	FSumoLook Worn;
+	bool bTried = false;
+	bool bWorn = false;
 
 	// One for all of it.
 	UPROPERTY(Transient)

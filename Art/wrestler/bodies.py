@@ -5,10 +5,10 @@ it swells. Every body has the player's color on it where it shows from above.
 """
 import numpy as np
 
-from wrestler.model import BELLY, ELBOW, GOLD, PAPER, SHOULDER, Model, add_limb_bones, arms, belly_shapes, body_weights, hands, legs, torso
+from wrestler.model import BELLY, ELBOW, GOLD, PAPER, SHOULDER, Model, add_limb_bones, arms, belly_shapes, body_weights, hands, legs, plaster, torso
 from shared.shapes import ball, blend, cast, divide, egg, linear, onto, outward, overlap, sausage, sheet, skin, slope, smooth, tube, vec
 
-LOW, HIGH, SIZE = (-88, -86, 0), (88, 56, 140), 1.8
+LOW, HIGH, SIZE = (-104, -86, 0), (104, 56, 140), 1.8
 
 
 def front(p):
@@ -43,6 +43,7 @@ class Body:
         self.model.bone("belly", "spine", BELLY, (0, -35, 0))
         add_limb_bones(self.model, ("arms",))
         self.clothes = []
+        self.outside = [torso]
 
     def add(self, shape, color, player=0.0, count=9000, rough=0.75, size=SIZE, hides=True, sleeves=True, low=LOW, high=HIGH, pattern=None, second=None, **more):
         """`second` is the other color, and how much of the player's, where the pattern is above 0."""
@@ -53,8 +54,9 @@ class Body:
             color, player = (np.where(side.reshape(-1, *[1] * np.ndim(b)), b, a) for a, b in zip((color, player), second))
         self.model.add(
             (points, faces), color, body_weights(points, sleeves), player=player, rough=rough,
-            normals=slope(shape, points), shapes=belly_shapes(points), **more,
+            normals=slope(shape, points), shapes=belly_shapes(points, body_weights(points, sleeves)), **more,
         )
+        self.outside.append(shape)
         if hides:
             self.clothes.append((shape, sleeves))
 
@@ -74,8 +76,36 @@ class Body:
     def navel(self):
         self.add_small(ball(self.on_belly(0, 80)[0] + vec(0, 0.7, 0), (3.6, 1.6, 4.4), 20), 0.0, skin=0.35)
 
+    def add_damage(self):
+        """Plasters for later, in front and on the back. Each kind has a shape that hides it under
+        the skin, because they bend with the belly and can't hang on one bone."""
+        outside = lambda points: np.min([shape(points) for shape in self.outside], 0)
+
+        def stick(hide, aside, height, front, turn, long, wide, off=0.0):
+            way = vec(0, -1 if front else 1, 0)
+            spot = cast(outside, vec(aside, 130 * way[1], height)[None], -way)[0]
+            out = slope(torso, spot[None])[0]
+            middle = spot - 18 * out
+            along = np.cos(turn) * np.cross(out, vec(0, 0, 1)) + np.sin(turn) * vec(0, 0, 1)
+
+            def shapes(points):
+                near = points - 2 * out
+                moves = belly_shapes(near, body_weights(near, sleeves=False))
+                moves[hide] = 0.98 * (middle - points)
+                return moves
+
+            plaster(self.model, outside, spot, out, along, long, wide, lambda points: body_weights(points, sleeves=False), shapes, off)
+
+        # The first one is a single strip, and later come two big crosses.
+        stick("no_strip", 25, 92, True, 0.6, 17, 4.6)
+        stick("no_strip", -14, 88, False, -0.5, 16, 4.6)
+        for turn, off in ((0.8, 0.0), (-0.8, 0.8)):
+            stick("no_cross", -21, 84, True, turn, 23, 6.2, off)
+            stick("no_cross", 11, 66, False, turn, 21, 6.0, off)
+
     def finish(self):
         """The skin comes last, without what the clothes cover."""
+        self.add_damage()
         shape = lambda p: blend(blend(torso(p), arms(p, part=2.0), 5), hands(p), 3)
         points, faces = self.thin(*skin(shape, LOW, HIGH, 1.6), 13000)
         points = onto(shape, points, 2)
@@ -132,7 +162,7 @@ def add_overalls(body):
 
 
 def add_sailor(body):
-    # Wide stripes to the wrists, and still too short.
+    # Wide stripes, and still too short.
     body.add(
         lambda p: shirt(p, 2.4, 69, 63, 1.0), PAPER, count=12000,
         pattern=lambda p: np.sin((p[:, 2] + 3) * np.pi / 8.5), second=(vec(0, 0, 0), 1.0),
@@ -208,7 +238,7 @@ def add_robe(body):
     start[:, 2] = 76
     belt = cast(torso, start, -out) + 5.0 * out
     mesh = tube(belt, 2.6, 10, closed=True)
-    body.model.add(mesh, GOLD, body_weights(mesh[0], sleeves=False), rough=0.8, shapes=belly_shapes(mesh[0]))
+    body.model.add(mesh, GOLD, body_weights(mesh[0], sleeves=False), rough=0.8, shapes=belly_shapes(mesh[0], body_weights(mesh[0], sleeves=False)))
     knot = belt[0]
     body.add_small(ball(knot - vec(0, 2, 0), (4.4, 3.6, 4.2), 16), GOLD, rough=0.8)
     for side in (1, -1):

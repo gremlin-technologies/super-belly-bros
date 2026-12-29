@@ -5,7 +5,7 @@ on the neck. The faces are the same for all, but everything in them sits where t
 """
 import numpy as np
 
-from wrestler.model import HEAD, INK, NECK, Model
+from wrestler.model import GOLD, HEAD, INK, NECK, Model, plaster
 from shared.shapes import (
     ball, blend, box, cast, egg, linear, onto, overlap, sausage, sheet, shell, skin, slope, smooth, strand, tube, vec,
 )
@@ -15,6 +15,7 @@ TOOTH = vec(0.92, 0.90, 0.84)
 TONGUE = linear("#f0657a")
 WHITE = vec(0.93, 0.93, 0.92)
 BLACK = vec(0.012, 0.010, 0.014)
+BRUISE = linear("#6f4bb8")
 
 # Every mouth: half its width, how far it opens up and down, how much the corners go up, how
 # much it leans to one side, and what's in it. "calm" is the one a head has when nothing happens,
@@ -76,7 +77,7 @@ HEADS = {
     # shape: the head without its nose. ears: aside, back, up, size. eyes: aside, up, size.
     # brow: up, tilt, thickness. nose: the ball at its end, and the bridge that leads there.
     "Block": dict(
-        shape=block, ears=(21.5, 2, 33, 5.5), eyes=(9.8, 37.5, 8.2), brow=(0, 14, 2.3), mouth=12.5, size=0.95, room=15,
+        shape=block, ears=(21.5, 2, 33, 5.5), eyes=(9.8, 37.5, 8.2), brow=(0, 14, 2.3), mouth=12.5, size=0.95, room=15, lump_l=(0.9, -0.4, 0.42),
         nose=dict(tip=(0, -27, 24.5), size=(8.2, 7, 5.2), bridge=(0, -19, 40)), hair="swoop",
         calm=dict(wide=10.0, up=3.4, down=3.8, corners=-1.6, teeth=6),
     ),
@@ -209,6 +210,15 @@ HAIR = dict(swoop=swoop, spikes=spikes, curls=curls, sprig=sprig, puffs=puffs, b
 # --- Putting a head together ----------------------------------------------------------
 
 
+def outward_star(points, faces):
+    """Its triangles face out, and each has its own corners, so the edges stay sharp."""
+    middle = points.mean(0)
+    a, b, c = (points[faces[:, i]] for i in range(3))
+    inside = (np.cross(b - a, c - a) * ((a + b + c) / 3 - middle)).sum(1) < 0
+    faces = np.where(inside[:, None], faces[:, ::-1], faces)
+    return points[faces].reshape(-1, 3), np.arange(3 * len(faces)).reshape(-1, 3)
+
+
 def facing_front(points, faces):
     """Turns a sheet on the face to the front. Returns its triangles and which way each point faces."""
     a, b, c = (points[faces[:, i]] for i in range(3))
@@ -271,6 +281,7 @@ class Head:
         self.add_eyes()
         for name, mouth in MOUTHS.items():
             self.add_mouth(name, **(self.look["calm"] if name == "calm" else self.sized(mouth)))
+        self.add_damage()
         return self.model
 
     def sized(self, mouth):
@@ -304,8 +315,14 @@ class Head:
         self.model.bone("hair", "head", vec(0, 2, HEAD + 48), (0, 0, 20))
         loose = 0.95 * smooth(self.face(points), 3, 16)
         shade = 0.85 + 0.35 * smooth(points[:, 2], HEAD + 35, HEAD + 75)
+        # Hair that took a few hits stands out in waves.
+        around = np.arctan2(points[:, 0], points[:, 1] - 2)
+        out = (points - vec(0, 2, HEAD + 34)) * vec(1, 1, 0.8)
+        out /= np.linalg.norm(out, axis=1, keepdims=True)
+        wild = np.sin(5 * around + 0.21 * points[:, 2]) + 0.6 * np.sin(3 * around - 0.33 * points[:, 2] + 1)
         self.model.add(
-            (points, faces), 0.0, {"head": 1 - loose, "hair": loose}, hair=shade, rough=0.42, normals=slope(shape, points)
+            (points, faces), 0.0, {"head": 1 - loose, "hair": loose}, hair=shade, rough=0.42, normals=slope(shape, points),
+            shapes={"messy": out * (4.5 * loose * (0.7 + wild))[:, None]},
         )
         if self.look["hair"] == "palm":
             turns = np.linspace(0, 2 * np.pi, 24, endpoint=False)
@@ -364,6 +381,93 @@ class Head:
             squeeze = self.on_face(aside * side + side * size * (0.75 * bend - 0.33), up + 0.6 * size * across, 0.5)
             model.add(tube(squeeze, 1.35 * (1 - 0.3 * bend**3)), INK, "ouch", rough=0.45)
 
+    def on_head(self, way):
+        """Where a ray from outside meets the head, without the hair, and the way back out."""
+        way = np.asarray(way, float) / np.linalg.norm(way)
+        middle = vec(0, 0, HEAD + 32)
+        return cast(self.face, (middle + 80 * way)[None], -way)[0], way
+
+    def add_damage(self):
+        """What hits do to a head. Each has a bone of its own, and the game shows it when it's time."""
+        model = self.model
+
+        # Locks that stand out from the crown, bent this way and that.
+        crown = self.on_head((0, 0.1, 1))[0]
+        model.bone("cowlick", "head", crown - vec(0, 0, 6), (0, 0, 20))
+        for turn, lean, long in ((0.5, 0.75, 32), (2.2, 0.7, 17), (3.7, 0.9, 26), (5.2, 0.5, 15)):
+            root, way = self.on_head((0.55 * np.cos(turn), 0.45 * np.sin(turn) + 0.1, 1.0))
+            side = vec(np.cos(turn), np.sin(turn), 0)
+            # Up out of the hair, and over in a hook.
+            bend = np.linspace(0, 1, 14)[:, None]
+            angle = 2.9 * bend**1.7
+            step = long / 13 * (np.cos(angle) * vec(0, 0, 1) + (np.sin(angle) + 0.25 * lean) * side)
+            path = root - 2 * way + np.cumsum(step, 0) * 1.15
+            model.add(tube(path, 3.1 - 1.7 * bend[:, 0], 8), 0.0, "cowlick", hair=1.0, rough=0.45)
+
+        # Lumps, high enough to come out of any hair, and red on top.
+        hair = lambda points: HAIR[self.look["hair"]](self.look["shape"], points - vec(0, 0, HEAD))
+        for name, way, wide in (("lump_l", (0.42, -0.30, 0.9), 11.0), ("lump_r", (-0.65, -0.18, 0.75), 8.5)):
+            root, way = self.on_head(self.look.get(name, way))
+            steps = np.arange(0, 20, 0.5)
+            covered = steps[hair(root + steps[:, None] * way) < 0]
+            long = min(1.1 * wide + 0.8 * (covered.max() if len(covered) else 0), 2.4 * wide)
+            model.bone(name, "head", root - 3 * way, 10 * way)
+            points, faces = ball(vec(0, 0, 0), wide, 28)
+            side = np.cross(way, vec(0, 1, 0))
+            side /= np.linalg.norm(side)
+            # A round top on a short stem that gets wider toward the head.
+            up = points[:, 2] + np.where(points[:, 2] > 0, long - wide, 0)
+            flare = (1 + 0.25 * smooth(-up, -0.8 * long, 0))[:, None]
+            points = root + flare * (points[:, :1] * side + points[:, 1:2] * np.cross(way, side)) + up[:, None] * way
+            top = smooth(up / long, 0.0, 0.7)
+            model.add((points, faces), linear("#ff6f66") * (0.85 * top)[:, None], name, skin=1 - 0.85 * top, blush=0.4 + 0.6 * top, rough=0.28)
+            # A plaster on it, so it also shows between red hair.
+            bump = lambda points, first=root, last=root + way * (long - wide), size=wide: sausage(points, first, last, 1.2 * size, size)
+            ahead = way + vec(0, -0.9, 0)
+            for turn in (0.9, -0.9) if name == "lump_l" else (0.5,):
+                along = np.cos(turn) * side + np.sin(turn) * np.cross(way, side)
+                plaster(model, bump, root + way * (long - wide) + wide * ahead / np.linalg.norm(ahead), ahead, along, 0.92 * wide, 0.27 * wide, name, off=0.7 * (turn < 0))
+
+        # A black eye. It fades into the skin.
+        aside, up, size = self.look["eyes"]
+        rings, around = np.linspace(0, 1, 8), np.linspace(0, 2 * np.pi, 36, endpoint=False)
+        far = np.repeat(rings, 36)
+        turns = np.tile(around, 8)
+        x = -aside + 1.62 * size * far * np.cos(turns) * (1 + 0.06 * np.sin(5 * turns))
+        z = up - 0.12 * size + 1.62 * size * far * np.sin(turns)
+        points = self.on_face(x, z, 0.05) - vec(0, 1, 0) * (0.45 * (1 - far**4))[:, None]
+        faces, normals = facing_front(points, sheet(8, 36, True))
+        fade = smooth(far, 0.72, 1.0)
+        model.bone("black_eye", "head", self.on_face(-aside, up)[0] + vec(0, 3, 0), (0, -10, 0))
+        model.add((points, faces), BRUISE * (1 - fade)[:, None], "black_eye", skin=fade, rough=0.5, normals=normals)
+
+        # A plaster across the nose, where every head has room.
+        nose = self.look["nose"]
+        whole = lambda points: self.whole(points)
+        over = vec(0, nose["tip"][1] - 20, HEAD + nose["tip"][2] + 0.45 * nose["size"][2])
+        spot = cast(whole, over[None], vec(0, 1, 0))[0]
+        model.bone("nose_plaster", "head", spot + vec(0, 4, 0), (0, -10, 0))
+        plaster(model, whole, spot, vec(0, -1, 0.25), vec(1, 0, 0.22), nose["size"][0] + 6, 3.0, "nose_plaster")
+
+        # Stars around it.
+        model.bone("stars", "head", vec(0, 0, HEAD + 57), (0, 0, 15))
+        for i in range(3):
+            turn = 2 * np.pi * i / 3
+            out, side = vec(np.cos(turn), np.sin(turn), 0), vec(-np.sin(turn), np.cos(turn), 0)
+            corner = 0.5 * np.pi + np.pi * np.arange(10) / 5
+            far = np.where(np.arange(10) % 2, 4.6, 9.6)
+            middle = vec(0, 0, HEAD + 57) + 43 * out
+            edge = middle + side * (far * np.cos(corner))[:, None] + vec(0, 0, 1) * (far * np.sin(corner))[:, None]
+            points = np.concatenate([edge - 0.6 * out, edge + 0.6 * out, [middle - 3.4 * out, middle + 3.4 * out]])
+            faces = []
+            for a in range(10):
+                b = (a + 1) % 10
+                faces += [(a, b, 10 + b), (a, 10 + b, 10 + a), (20, b, a), (21, 10 + a, 10 + b)]
+            faces = np.array(faces)
+            # Corners stay sharp, so no triangle shares a point with another.
+            model.add(outward_star(points, faces), GOLD, "stars", rough=0.3)
+            model.add(tube(edge, 1.0, 6, closed=True), INK, "stars", rough=0.5)
+
     def add_mouth(self, name, wide, up=0.0, down=0.0, corners=0.0, lean=0.0, teeth=0, top_teeth=0.0, tongue="", wave=0.0, cheeks=0.0):
         """Every mouth is always there, on a bone of its own. The game shrinks the ones it doesn't
         need to nothing."""
@@ -393,20 +497,24 @@ class Head:
         lip = tube(face(*(edge + 0.4 * away).T, 0.1), 0.95, 8, closed=True)
         put(lip, 0.0, skin=0.72, blush=0.3)
 
-        def patch(first, last, bottom, upper, thick, color, rough, rows=8, columns=5):
+        def patch(first, last, bottom, upper, thick, color, rough, rows=8, columns=5, where=bone):
             t = np.repeat(np.linspace(first, last, rows), columns)
             share = np.tile(np.linspace(0, 1, columns), rows)
             rounded = (1 - np.abs(np.repeat(np.linspace(-1, 1, rows), columns)) ** 6) * (1 - np.abs(2 * share - 1) ** 6)
             height = bottom(t) + (np.maximum(upper(t), bottom(t) + 0.05) - bottom(t)) * share
             points = face(wide * t, height, 0.5) - vec(0, 1, 0) * (thick * rounded)[:, None]
             faces, normals = facing_front(points, sheet(rows, columns))
-            put((points, faces), color, rough=rough, normals=normals)
+            put((points, faces), color, where, rough=rough, normals=normals)
 
         if teeth:
             edges = np.linspace(-0.96, 0.96, teeth + 1)
             half = lambda t: 0.5 * (high(t) + low(t))
-            for first, last in zip(edges[:-1] + 0.012, edges[1:] - 0.012):
-                patch(first, last, lambda t: half(t) + 0.22, high, 0.6, TOOTH, 0.25)
+            # One tooth can go missing, in the mouths that every head has.
+            loose = f"tooth_{name}" if name != "calm" else bone
+            if loose != bone:
+                model.bone(loose, bone, face(0, level, 0)[0], (0, -6, 0))
+            for i, (first, last) in enumerate(zip(edges[:-1] + 0.012, edges[1:] - 0.012)):
+                patch(first, last, lambda t: half(t) + 0.22, high, 0.6, TOOTH, 0.25, where=loose if i == teeth // 2 else bone)
                 patch(first, last, low, lambda t: half(t) - 0.22, 0.6, TOOTH, 0.25)
         if tongue == "in":
             hill = lambda t: low(t) + 0.42 * down * np.sqrt(np.maximum(1 - (t / 0.62) ** 2, 0))

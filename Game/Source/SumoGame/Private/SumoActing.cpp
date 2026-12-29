@@ -6,8 +6,8 @@ const FVector FSumoActing::PelvisStart(0.0, 0.0, 45.0);
 const FVector FSumoActing::HipStart(19.0, 0.0, 46.0);
 const FVector FSumoActing::AnkleStart(21.0, -2.0, 15.0);
 const FVector FSumoActing::ShoulderStart(31.0, -3.0, 113.0);
-const FVector FSumoActing::ElbowStart(53.0, -3.0, 98.0);
-const FVector FSumoActing::HandStart(68.0, 5.0, 80.0);
+const FVector FSumoActing::ElbowStart(55.7, -3.0, 103.0);
+const FVector FSumoActing::HandStart(77.3, 2.5, 92.0);
 
 namespace
 {
@@ -37,6 +37,137 @@ FQuat Turn(const FVector& Axis, double Degrees)
 double Wave(double Time, double PerSecond, double Start = 0.0)
 {
 	return FMath::Sin(Tau * (Time * PerSecond + Start));
+}
+
+double Smooth(double Value, double Low, double High)
+{
+	const double Share = FMath::Clamp((Value - Low) / (High - Low), 0.0, 1.0);
+	return Share * Share * (3.0 - 2.0 * Share);
+}
+
+// How much room a body takes, as two eggs that melt together: the belly and the chest. They are the
+// ones from Art/wrestler/model.py, with the clothes on top. The arms stay outside.
+struct FBody
+{
+	// Where a belly starts, and how far it reaches when nothing happens to it.
+	FVector Middle = FVector(0.0, 19.0, 80.0);
+	FVector Radii = FVector(53.0, 56.0, 47.0);
+	double Clothes = 0.0;
+
+	static double ToEgg(const FVector& Point, const FVector& Middle, const FVector& Radii)
+	{
+		const FVector Near = (Point - Middle) / Radii;
+		const double Size = Near.Size();
+		return Size * (Size - 1.0) / FMath::Max((Near / Radii).Size(), 1e-6);
+	}
+	// In centimeters. Less than 0 is inside.
+	double Distance(const FVector& Point) const
+	{
+		constexpr double Soft = 13.0;
+		const double Belly = ToEgg(Point, Middle, Radii);
+		const double Chest = ToEgg(Point, FVector(0.0, -5.0, 109.0), FVector(31.0, 24.0, 22.0));
+		const double Near = FMath::Max(Soft - FMath::Abs(Belly - Chest), 0.0) / Soft;
+		return FMath::Min(Belly, Chest) - Near * Near * Near * Soft / 6.0 - Clothes;
+	}
+	// The shortest way out.
+	FVector Out(const FVector& Point) const
+	{
+		constexpr double Step = 0.5;
+		const FVector Ways(Distance(Point + Step * Left) - Distance(Point - Step * Left),
+			Distance(Point + Step * Front) - Distance(Point - Step * Front), Distance(Point + Step * Up) - Distance(Point - Step * Up));
+		return Ways.GetSafeNormal();
+	}
+};
+
+// From one way toward another, by so many degrees at the most.
+FVector TurnToward(const FVector& From, const FVector& To, double Most)
+{
+	const double Between = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(From, To), -1.0, 1.0)));
+	if (Between <= Most)
+	{
+		return To;
+	}
+	return FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenVectors(From, To), Most / Between).RotateVector(From).GetSafeNormal();
+}
+
+// Points an arm as close to where it's wanted as the body lets it. Both ways are seen from the body,
+// and so are the turns that come out. Sleeve is how thick the clothes are around the elbow.
+//
+// Around a big belly there can be two ways out that are about as short, over it or past it. So it
+// starts where the arm was, in Ways, and goes the wanted way by the most it may turn. Or a tiny
+// change would flip it from the one to the other.
+void PutArm(const FBody& Body, const FVector& Mirror, double Sleeve, const FVector& WantedUpper, const FVector& WantedLower,
+	FVector (&Ways)[2], double Most, FQuat& Upper, FQuat& Lower)
+{
+	const FVector Shoulder = FSumoActing::ShoulderStart * Mirror;
+	const FVector UpperRest = (FSumoActing::ElbowStart - FSumoActing::ShoulderStart) * Mirror;
+	const FVector LowerRest = (FSumoActing::HandStart - FSumoActing::ElbowStart) * Mirror;
+	const double UpperLength = UpperRest.Size();
+	const double LowerLength = LowerRest.Size();
+	// Where the thumb is, and the flat side of the hand.
+	const FVector LowerRestWay = LowerRest / LowerLength;
+	const FVector ThumbRest = (Front - LowerRestWay * LowerRestWay.Y).GetSafeNormal();
+	const FVector PalmRest = FVector::CrossProduct(LowerRestWay, ThumbRest);
+
+	FVector UpperWay = TurnToward(Ways[0], WantedUpper.GetSafeNormal(), Most);
+	FVector LowerWay = TurnToward(Ways[1], WantedLower.GetSafeNormal(), Most);
+	constexpr int32 Rounds = 26;
+	constexpr int32 RoundsForAll = 14;
+	for (int32 Round = 0; Round < Rounds; ++Round)
+	{
+		// The spot that's in the deepest gets pushed out, until none is in. Right at the shoulder there
+		// may be no way out, so the last rounds are for the lower arm and the hand alone.
+		double Deepest = 0.05;
+		double Reach = 0.0;
+		bool bLower = false;
+		FVector Out = FVector::ZeroVector;
+		const auto Check = [&](const FVector& Point, double Thick, double Along, bool bIsLower)
+		{
+			const double Deep = Thick - Body.Distance(Point);
+			if (Deep > Deepest && (bIsLower || Round < RoundsForAll))
+			{
+				Deepest = Deep;
+				Reach = Along;
+				bLower = bIsLower;
+				Out = Body.Out(Point);
+			}
+		};
+		const FVector Elbow = Shoulder + UpperWay * UpperLength;
+		Check(Shoulder + UpperWay * (0.7 * UpperLength), 6.8 + 0.7 * Sleeve, 0.7 * UpperLength, false);
+		Check(Elbow, 6.8 + Sleeve, UpperLength, false);
+		Check(Elbow + LowerWay * (0.25 * LowerLength), 6.6 + Sleeve, 0.25 * LowerLength, true);
+		Check(Elbow + LowerWay * (0.6 * LowerLength), 6.5, 0.6 * LowerLength, true);
+		Check(Elbow + LowerWay * LowerLength, 6.5, LowerLength, true);
+
+		// Close to the body the hand lies flat on it, whichever side of it is nearer. Halfway between
+		// the two it does neither, so it never flips.
+		const FVector Hand = Elbow + LowerWay * (LowerLength + 6.5);
+		Lower = FQuat::FindBetweenVectors(LowerRest, LowerWay);
+		const FVector Palm = Lower.RotateVector(PalmRest);
+		const FVector Flat = Body.Out(Hand);
+		double Twist = FMath::RadiansToDegrees(FMath::Atan2(
+			FVector::DotProduct(FVector::CrossProduct(Palm, Flat), LowerWay), FVector::DotProduct(Palm, Flat)));
+		Twist -= 180.0 * FMath::RoundToDouble(Twist / 180.0);
+		Twist *= (1.0 - FMath::Pow(FMath::Abs(Twist) / 90.0, 6.0)) * (1.0 - Smooth(Body.Distance(Hand), 9.0, 24.0));
+		Lower = Turn(LowerWay, Twist) * Lower;
+
+		const FVector Thumb = Lower.RotateVector(ThumbRest);
+		Check(Hand, 6.4, LowerLength + 6.5, true);
+		for (const double Finger : {-9.8, 0.0, 9.8})
+		{
+			Check(Hand + Thumb * Finger + LowerWay * 14.5, 4.2, LowerLength + 21.0, true);
+		}
+		Check(Hand + Thumb * 17.0 + LowerWay * 2.5, 4.0, LowerLength + 9.0, true);
+		if (Reach == 0.0)
+		{
+			break;
+		}
+		FVector& Turned = bLower ? LowerWay : UpperWay;
+		Turned = (Turned + Out * (1.1 * Deepest / Reach)).GetSafeNormal();
+	}
+	Upper = FQuat::FindBetweenVectors(UpperRest, UpperWay);
+	Ways[0] = UpperWay;
+	Ways[1] = LowerWay;
 }
 
 template <typename Visitor>
@@ -113,7 +244,9 @@ void FSumoActing::Reset()
 {
 	for (FActor& Actor : Actors)
 	{
+		const FSumoLook Look = Actor.Look;
 		Actor = FActor();
+		Actor.Look = Look;
 	}
 }
 
@@ -209,8 +342,9 @@ void FSumoActing::Update(double Seconds, const sumo::SimState& State, const sumo
 			Actor.LastSpeed = Speed;
 			Actor.bKnowsSpot = true;
 		}
+		Hurt(Actor, ToNumber(sumo::Damage(State.wrestlers[Player])), Seconds);
 		Play(Actor, Seconds, State, Player, Rules, Pose);
-		Bend(Actor, Pose);
+		Bend(Actor, Pose, Seconds);
 	}
 }
 
@@ -253,7 +387,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	const auto Brace = [&Actor, &Wanted]
 	{
 		SetFace(Actor, EMouth::Pressed);
-		SetArms(Wanted, FVector(0.75, 0.75, -0.2), FVector(-0.75, 0.75, 0.05));
+		SetArms(Wanted, FVector(0.35, 0.75, 0.6), FVector(-0.2, 0.85, -0.5));
 		Wanted.Foot[0] = FVector(9.0, 6.0, 0.0);
 		Wanted.Foot[1] = FVector(-9.0, 6.0, 0.0);
 		Wanted.Rise = -7.0;
@@ -347,7 +481,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		// Arms up, and nothing they still press matters. Whoever won the match dances on.
 		bCelebrates = true;
 		SetFace(Actor, EMouth::Laugh, EEyes::Happy);
-		DanceTurn = Dance(Wanted, Dances[Player], Time, Own);
+		DanceTurn = Dance(Wanted, Actors[Player].Look.GetDance(), Time, Own);
 	}
 	else if (Wrestler.launch > 0)
 	{
@@ -482,8 +616,18 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		}
 		else
 		{
-			SetFace(Actor, EMouth::Calm);
+			// Someone who took a lot has a hard time smiling.
+			SetFace(Actor, Actor.Damage >= BruisedAt[2] ? EMouth::Worry : EMouth::Calm);
 		}
+	}
+	if (!bCelebrates && Wrestler.out == 0)
+	{
+		// The more it hurts, the more they sway and slump.
+		const double Tired = FMath::SmoothStep(0.4, 1.3, Actor.Damage);
+		Wanted.Tip += 5.0 * Tired * Wave(Time, 0.45, Own);
+		Wanted.Tilt += 8.0 * Tired * Wave(Time, 0.45, Own + 0.15);
+		Wanted.Bend += 3.0 * Tired;
+		Wanted.Nod += 5.0 * Tired;
 	}
 
 	// The camera sees most of a match from the side, so everyone turns toward it a little, as in
@@ -546,12 +690,13 @@ void FSumoActing::Dress(double Seconds, TConstArrayView<const FSumoPose*> Poses,
 		Actor.FaceFor += Seconds;
 		Actor.Proud = FMath::Max(Actor.Proud - Seconds, 0.0);
 		Actor.Hair.Update(Seconds, FVector::ZeroVector, 3.4, 0.16, 30.0);
+		Hurt(Actor, 0.0, Seconds);
 
 		FSumoFigure Wanted;
 		if (Dancing[Player])
 		{
 			SetFace(Actor, EMouth::Laugh, EEyes::Happy);
-			Wanted.Turn = Dance(Wanted, Dances[Player], Time, Own);
+			Wanted.Turn = Dance(Wanted, Actors[Player].Look.GetDance(), Time, Own);
 		}
 		else
 		{
@@ -569,7 +714,7 @@ void FSumoActing::Dress(double Seconds, TConstArrayView<const FSumoPose*> Poses,
 			}
 		}
 		Settle(Actor, Wanted, 16.0, Seconds, Own);
-		Bend(Actor, *Poses[Player]);
+		Bend(Actor, *Poses[Player], Seconds);
 	}
 }
 
@@ -584,8 +729,8 @@ double FSumoActing::Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, do
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const double Hits = Side == 0 ? Beat : -Beat;
-			Wanted.UpperArm[Side] = FVector(0.75, 0.75, -0.15 + 0.25 * Hits);
-			Wanted.LowerArm[Side] = FVector(-0.35, 0.9, 0.45 * Hits);
+			Wanted.UpperArm[Side] = FVector(0.35, 0.75, 0.6 + 0.2 * Hits);
+			Wanted.LowerArm[Side] = FVector(-0.2, 0.85, -0.05 + 0.65 * Hits);
 			Wanted.Foot[Side] = FVector(Side == 0 ? 6.0 : -6.0, 0.0, 7.0 * FMath::Max(-Hits, 0.0));
 		}
 		Wanted.Belly = 0.55 * FMath::Abs(Beat);
@@ -598,7 +743,8 @@ double FSumoActing::Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, do
 	{
 		const double Flap = Wave(Time, 3.2, Own);
 		const double Step = Wave(Time, 1.6, Own);
-		SetArms(Wanted, FVector(0.8, -0.15, 0.05 + 0.6 * Flap), FVector(-0.75, 0.15, -0.35 + 0.35 * Flap));
+		// The hands stay on the chest, and the elbows are the wings.
+		SetArms(Wanted, FVector(0.95, 0.15, 0.25 + 0.6 * Flap), FVector(-0.75, 0.5, -0.1 - 0.7 * Flap));
 		Wanted.Foot[0] = FVector(4.0, 10.0 * FMath::Max(Step, 0.0), 15.0 * FMath::Max(Step, 0.0));
 		Wanted.Foot[1] = FVector(-4.0, 10.0 * FMath::Max(-Step, 0.0), 15.0 * FMath::Max(-Step, 0.0));
 		Wanted.FootPitch = FVector(25.0 * FMath::Max(Step, 0.0), 25.0 * FMath::Max(-Step, 0.0), 0.0);
@@ -638,7 +784,28 @@ double FSumoActing::Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, do
 	}
 }
 
-void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
+void FSumoActing::Hurt(FActor& Actor, double Damage, double Seconds)
+{
+	Actor.Damage = Damage;
+	for (int32 Stage = 0; Stage < Bruises; ++Stage)
+	{
+		const double Wanted = Damage >= BruisedAt[Stage] ? 1.0 : 0.0;
+		// It pops up past its size, and shrinks without that.
+		const double Pull = Wanted > 0.0 ? 420.0 : 900.0;
+		const double Drag = Wanted > 0.0 ? 14.0 : 60.0;
+		double& Value = Actor.Bruise[Stage];
+		double& Speed = Actor.BruiseSpeed[Stage];
+		for (double Rest = FMath::Min(Seconds, 0.25); Rest > 0.0; Rest -= 1.0 / 120.0)
+		{
+			const double Step = FMath::Min(Rest, 1.0 / 120.0);
+			Speed += Step * (Pull * (Wanted - Value) - Drag * Speed);
+			Value += Step * Speed;
+		}
+		Value = FMath::Clamp(Value, 0.0, 1.5);
+	}
+}
+
+void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose, double Seconds) const
 {
 	const FSumoFigure& Figure = Actor.Figure;
 	TMap<FName, FTransform>& Bones = Actor.Act.Bones;
@@ -656,6 +823,15 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 	Set(TEXT("belly"), FQuat::Identity, FVector(-Pose.BellyShift.Y, Pose.BellyShift.X, Pose.BellyShift.Z),
 		1.0 + 0.12 * Swollen);
 
+	const double Bulge = FMath::Min(Swollen / 0.33, 2.0);
+	FBody Room;
+	Room.Clothes = Actor.Look.GetClothes();
+	const FVector Shift = Bones[TEXT("belly")].GetTranslation();
+	Room.Middle += FVector(0.45 * Shift.X, 0.5 * Shift.Y + 2.0 * Bulge, 0.45 * Shift.Z);
+	Room.Radii += FVector(9.0 * Bulge, 0.35 * FMath::Max(Shift.Y, 0.0) + 12.0 * Bulge, 5.0 * Bulge);
+	Room.Middle += Pose.Mega * FVector(0.0, 4.0, -10.0);
+	Room.Radii += Pose.Mega * FVector(27.0, 13.0, 8.0);
+
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const bool bLeft = Side == 0;
@@ -663,8 +839,10 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 		const FQuat FromBody = Body.Inverse();
 
 		// Arms: each bone gets turned from where it points at rest to where it should.
-		const FQuat Upper = FQuat::FindBetweenVectors((ElbowStart - ShoulderStart) * Mirror, Figure.UpperArm[Side] * Mirror);
-		const FQuat Lower = FQuat::FindBetweenVectors((HandStart - ElbowStart) * Mirror, Figure.LowerArm[Side] * Mirror);
+		FQuat Upper, Lower;
+		// Fast enough for a launch, and too slow to flicker.
+		PutArm(Room, Mirror, Actor.Look.GetSleeves(), Figure.UpperArm[Side] * Mirror, Figure.LowerArm[Side] * Mirror,
+			Actor.ArmWays[Side], Actor.bKnowsArms ? 1500.0 * Seconds : 360.0, Upper, Lower);
 		Set(bLeft ? TEXT("upperarm_l") : TEXT("upperarm_r"), Upper);
 		Set(bLeft ? TEXT("lowerarm_l") : TEXT("lowerarm_r"), Upper.Inverse() * Lower);
 
@@ -677,6 +855,8 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 		Set(bLeft ? TEXT("foot_l") : TEXT("foot_r"), Leg.Inverse() * Turn(Left, -Figure.FootPitch[Side]),
 			Leg.Inverse().RotateVector(Ankle - Hip) - Rest);
 	}
+
+	Actor.bKnowsArms = true;
 
 	// Loose ends lean the way they swing.
 	const auto Swing = [](const FVector& Value, double Share)
@@ -706,9 +886,11 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 		// Both look a little inward, or they'd seem to stare past you.
 		Set(bLeft ? TEXT("gaze_l") : TEXT("gaze_r"),
 			Turn(Up, -40.0 * Figure.LookLeft + 8.0 * Out) * Turn(Left, 40.0 * Figure.LookUp));
+		// The black eye doesn't open all the way.
+		const double Upper = bLeft ? Figure.UpperLid : FMath::Max(Figure.UpperLid, 0.42 * FMath::Min(Actor.Bruise[1], 1.0));
 		// At rest the lids meet in the middle. Open, they are rolled up behind the eye.
 		Set(bLeft ? TEXT("lidup_l") : TEXT("lidup_r"),
-			Turn(Front, -Figure.Angry * Out) * Turn(Left, 75.0 - 150.0 * Figure.UpperLid));
+			Turn(Front, -Figure.Angry * Out) * Turn(Left, 75.0 - 150.0 * Upper));
 		Set(bLeft ? TEXT("liddown_l") : TEXT("liddown_r"),
 			Turn(Front, 0.3 * Figure.Angry * Out) * Turn(Left, -75.0 + 150.0 * Figure.LowerLid));
 		// The brows go up with big eyes and down with angry ones.
@@ -716,9 +898,29 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 		Set(bLeft ? TEXT("brow_l") : TEXT("brow_r"), Turn(Front, -0.9 * Figure.Angry * Out), FVector(0.0, 0.0, Raised));
 	}
 
+	// What the hits did to them. Every head and body has all of it, and most of it is tucked away.
+	const auto Grow = [&Set](const TCHAR* Bone, double Size, const FQuat& Rotation = FQuat::Identity)
+	{ Set(Bone, Rotation, FVector::ZeroVector, FMath::Max(Size, Gone)); };
+	// Lumps keep growing.
+	const double More = 0.85 + 0.25 * FMath::Clamp(Actor.Damage, 0.0, 1.5);
+	Grow(TEXT("nose_plaster"), Actor.Bruise[0]);
+	Grow(TEXT("cowlick"), Actor.Bruise[0], Swing(Actor.Hair.Value, 0.9));
+	Grow(TEXT("lump_l"), Actor.Bruise[1] * More);
+	Grow(TEXT("black_eye"), Actor.Bruise[1]);
+	Grow(TEXT("lump_r"), Actor.Bruise[2] * More);
+	Grow(TEXT("stars"), Actor.Bruise[3], Turn(Front, 9.0 * Wave(Time, 0.9)) * Turn(Up, 210.0 * Time));
+	const double Tooth = Actor.Bruise[2] > 0.5 ? Gone : 1.0;
+	Grow(TEXT("tooth_grit"), Tooth);
+	Grow(TEXT("tooth_worry"), Tooth);
+	Grow(TEXT("tooth_mad"), Tooth);
+
 	TMap<FName, float>& Shapes = Actor.Act.Shapes;
-	Shapes.Add(TEXT("belly_bulge"), static_cast<float>(FMath::Min(Swollen / 0.33, 2.0)));
-	Shapes.Add(TEXT("belly_squash"), static_cast<float>(FMath::Clamp(0.8 * (1.0 - Pose.Scale.X), 0.0, 0.5)));
+	Shapes.Add(TEXT("messy"), static_cast<float>(FMath::Clamp((Actor.Damage - 0.1) / 0.7, 0.0, 1.0) * FMath::Min(Actor.Bruise[0], 1.0)));
+	Shapes.Add(TEXT("no_strip"), static_cast<float>(1.0 - FMath::Min(Actor.Bruise[0], 1.1)));
+	Shapes.Add(TEXT("no_cross"), static_cast<float>(1.0 - FMath::Min(Actor.Bruise[2], 1.1)));
+	Shapes.Add(TEXT("belly_bulge"), static_cast<float>(Bulge));
+	Shapes.Add(TEXT("belly_mega"), static_cast<float>(Pose.Mega));
+	Shapes.Add(TEXT("belly_squash"), static_cast<float>(FMath::Clamp(0.8 * (1.0 - Pose.Scale.X / Pose.Size), 0.0, 0.5)));
 	Shapes.Add(TEXT("cheeks"), static_cast<float>(Figure.Cheeks));
 	Shapes.Add(TEXT("small_pupils"), static_cast<float>(Figure.SmallPupils));
 }

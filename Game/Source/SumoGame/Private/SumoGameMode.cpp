@@ -499,7 +499,7 @@ void ASumoGameMode::ShowMatch(double Seconds)
 		{
 			const FSumoLook Look = GetLook(Index);
 			Wrestlers[Index]->Wear(Look);
-			Acting.SetDance(Index, Look.GetDance());
+			Acting.SetLook(Index, Look);
 		}
 	}
 	const FSumoCameraPose Camera = Session.IsDressing() ? ShowDressing(Seconds, Aspect) : ShowPlaying(Seconds, Aspect);
