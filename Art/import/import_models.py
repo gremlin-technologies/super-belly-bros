@@ -26,9 +26,6 @@ def make_material():
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
     material = tools.create_asset("M_Wrestler", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
-    # The packaged game can't add these later. Without them the wrestler would turn gray.
-    material.set_editor_property("used_with_skeletal_mesh", True)
-    material.set_editor_property("used_with_morph_targets", True)
 
     def add(kind, x, y, **properties):
         node = nodes.create_material_expression(material, kind, x, y)
@@ -61,7 +58,11 @@ def make_material():
             raise RuntimeError(f"Couldn't connect {source.get_name()} to {slot} of {target.get_name()}")
     nodes.connect_material_property(mixed, "", unreal.MaterialProperty.MP_BASE_COLOR)
     nodes.connect_material_property(shine, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    nodes.recompile_material(material)
+    # The packaged game can't add these later. Without them the wrestler would turn gray. They
+    # come last, because a changed value also makes Unreal look at the new nodes. It can't
+    # compile the material here, without a screen. Packaging does that.
+    material.set_editor_property("used_with_skeletal_mesh", True)
+    material.set_editor_property("used_with_morph_targets", True)
     assets.save_loaded_asset(material)
     return material
 
