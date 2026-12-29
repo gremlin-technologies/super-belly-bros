@@ -53,6 +53,7 @@ void VisitFigures(FSumoFigure& A, const FSumoFigure& B, Visitor&& Visit)
 	Visit(A.Bend, B.Bend);
 	Visit(A.Tip, B.Tip);
 	Visit(A.Turn, B.Turn);
+	Visit(A.Spin, B.Spin);
 	Visit(A.Nod, B.Nod);
 	Visit(A.Face, B.Face);
 	Visit(A.Tilt, B.Tilt);
@@ -217,6 +218,7 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	const double Charge = ToNumber(sumo::ChargeShare(Wrestler, Rules));
 	const bool bWon = static_cast<int32>(State.won_by) == Player + 1;
 	const bool bRoundOver = State.reset > 0 && Wrestler.out == 0;
+	bool bCelebrates = false;
 	const bool bRidiculous = Wrestler.ridiculous > 0 || Wrestler.super != 0;
 
 	FSumoFigure Wanted;
@@ -292,6 +294,22 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Wanted.SmallPupils = 0.8;
 		Wanted.UpperLid = 0.0;
 		Quickness = 28.0;
+	}
+	else if (bWon || (bRoundOver && !Actor.bHurt))
+	{
+		// Arms up, and nothing they still press matters. Whoever won the match dances on.
+		bCelebrates = true;
+		SetFace(Actor, EMouth::Laugh, EEyes::Happy);
+		const double Pump = Wave(Time, 2.2, Own);
+		Wanted.UpperArm[0] = FVector(0.62, 0.05, 0.75 + 0.25 * Pump);
+		Wanted.UpperArm[1] = FVector(0.62, 0.05, 0.75 - 0.25 * Pump);
+		Wanted.LowerArm[0] = FVector(0.25, 0.1, 0.9);
+		Wanted.LowerArm[1] = FVector(0.25, 0.1, 0.9);
+		Wanted.Foot[0] = FVector(3.0, 4.0, 16.0 * FMath::Max(Pump, 0.0));
+		Wanted.Foot[1] = FVector(-3.0, 4.0, 16.0 * FMath::Max(-Pump, 0.0));
+		Wanted.Rise = 4.0 * FMath::Abs(Pump);
+		Wanted.Tip = 7.0 * Pump;
+		Wanted.Nod = -4.0;
 	}
 	else if (Wrestler.launch > 0)
 	{
@@ -387,21 +405,6 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Wanted.SmallPupils = 0.35 * Charge;
 		Wanted.Cheeks = bRidiculous ? 0.0 : 0.4 + 0.6 * Charge;
 	}
-	else if (bWon || (bRoundOver && !Actor.bHurt))
-	{
-		// Arms up. Whoever won the match dances on.
-		SetFace(Actor, EMouth::Laugh, EEyes::Happy);
-		const double Pump = Wave(Time, 2.2, Own);
-		Wanted.UpperArm[0] = FVector(0.62, 0.05, 0.75 + 0.25 * Pump);
-		Wanted.UpperArm[1] = FVector(0.62, 0.05, 0.75 - 0.25 * Pump);
-		Wanted.LowerArm[0] = FVector(0.25, 0.1, 0.9);
-		Wanted.LowerArm[1] = FVector(0.25, 0.1, 0.9);
-		Wanted.Foot[0] = FVector(3.0, 4.0, 16.0 * FMath::Max(Pump, 0.0));
-		Wanted.Foot[1] = FVector(-3.0, 4.0, 16.0 * FMath::Max(-Pump, 0.0));
-		Wanted.Rise = 4.0 * FMath::Abs(Pump);
-		Wanted.Tip = 7.0 * Pump;
-		Wanted.Nod = -4.0;
-	}
 	else
 	{
 		// Stands or waddles. The feet follow the way they go, and the arms swing along.
@@ -460,6 +463,15 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	Wanted.Turn = Turned * (bTouches ? 0.4 : 1.0) * FMath::Clamp(0.27 * Aside, -MostTurn, MostTurn);
 	Wanted.Face = Turned * FMath::Clamp(0.36 * Aside, -MostFace, MostFace);
 	Wanted.Nod -= 7.0 * Turned;
+	if (bCelebrates)
+	{
+		// The best face of the match is for the people on the couch, so all of them turns to it. The
+		// short way around, and never back the other way from there.
+		Wanted.Spin = Aside;
+		Wanted.Spin += 360.0 * FMath::RoundToDouble((Actor.Figure.Spin - Aside) / 360.0);
+		Wanted.Turn = 0.0;
+		Wanted.Face = 0.0;
+	}
 
 	// A blink now and then, but not in the middle of something.
 	Actor.BlinkIn -= Seconds;
@@ -488,6 +500,7 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose)
 
 	const FQuat Body = Turn(Front, Figure.Tip) * Turn(Left, -Figure.Bend) * Turn(Up, -Figure.Turn);
 	const FVector Rise(0.0, 0.0, Figure.Rise);
+	Set(TEXT("root"), Turn(Up, -Figure.Spin));
 	Set(TEXT("pelvis"), Body, Rise);
 	Set(TEXT("head"), Turn(Up, -Figure.Face) * Turn(Front, Figure.Tilt) * Turn(Left, -Figure.Nod));
 

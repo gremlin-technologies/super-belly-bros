@@ -19,7 +19,7 @@ bool FSumoActingTest::RunTest(const FString& Parameters)
 	using EType = sumo::SimEvent::Type;
 	const sumo::SimTuning Rules;
 
-	const auto Check = [&](const TCHAR* What, EMouth Mouth, EEyes Eyes, TFunctionRef<void(sumo::Wrestler&)> Set,
+	const auto Check = [&](const TCHAR* What, EMouth Mouth, EEyes Eyes, TFunctionRef<void(sumo::SimState&, sumo::Wrestler&)> Set,
 		TOptional<EType> Before = {}, int32 Player = 0)
 	{
 		FSumoShow Show;
@@ -35,7 +35,7 @@ bool FSumoActingTest::RunTest(const FString& Parameters)
 			Event.strength = sumo::Fixed::FromInt(1);
 			Acting.OnEvent(Event, State);
 		}
-		Set(State.wrestlers[0]);
+		Set(State, State.wrestlers[0]);
 		const FVector Shown[] = {FVector(-200.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0)};
 		// Uneven frames, as when the machine is busy.
 		for (const double Seconds : {0.016, 0.008, 0.1, 0.0, 0.016, 0.016})
@@ -55,22 +55,28 @@ bool FSumoActingTest::RunTest(const FString& Parameters)
 			Mouths += Bone.Key.ToString().StartsWith(TEXT("mouth_")) && Bone.Value.GetScale3D().X > 0.1;
 		}
 		TestEqual(FString::Printf(TEXT("Mouths of someone who %s"), What), Mouths, 1);
+		// Which way the model faces after that, in the world. The camera looks from +Y.
+		const FVector Ahead = Acting.GetAct(0).Bones.Find(TEXT("root"))->GetRotation().RotateVector(FVector(0.0, 1.0, 0.0));
+		return Show.GetPose(0).Rotation.RotateVector(FVector(Ahead.Y, -Ahead.X, 0.0)).Y;
 	};
 
-	Check(TEXT("stands"), EMouth::Calm, EEyes::Open, [](sumo::Wrestler&) {});
-	Check(TEXT("walks"), EMouth::Calm, EEyes::Open, [](sumo::Wrestler& It) { It.velocity.x = sumo::Fixed::FromInt(3); });
-	Check(TEXT("winds up"), EMouth::Grit, EEyes::Open, [](sumo::Wrestler& It) { It.charge = 30; });
-	Check(TEXT("flies belly first"), EMouth::Grit, EEyes::Open, [](sumo::Wrestler& It) { It.launch = 5; });
-	Check(TEXT("hits"), EMouth::Grit, EEyes::Open, [](sumo::Wrestler& It) { It.pause = 5; }, EType::kBellyHit, 0);
-	Check(TEXT("is hit"), EMouth::Shock, EEyes::Ouch, [](sumo::Wrestler& It) { It.pause = 5; }, EType::kBellyHit, 1);
-	Check(TEXT("is sent flying"), EMouth::Shock, EEyes::Open, [](sumo::Wrestler& It) { It.recover = 9; }, EType::kBellyHit, 1);
-	Check(TEXT("missed"), EMouth::Worry, EEyes::Open, [](sumo::Wrestler& It) { It.recover = 9; }, EType::kMissed, 0);
-	Check(TEXT("teeters"), EMouth::Worry, EEyes::Open, [](sumo::Wrestler& It) { It.teeter = 20; });
-	Check(TEXT("blocks"), EMouth::Pressed, EEyes::Open, [](sumo::Wrestler& It) { It.guard = 5; It.step = sumo::Wrestler::kBlock; });
-	Check(TEXT("steps aside"), EMouth::Smug, EEyes::Open, [](sumo::Wrestler& It) { It.guard = 5; It.step = sumo::Wrestler::kStep; });
-	Check(TEXT("did it perfectly"), EMouth::Smug, EEyes::Happy, [](sumo::Wrestler&) {}, EType::kPerfectBlock, 0);
-	Check(TEXT("is ridiculous"), EMouth::Mad, EEyes::Open, [](sumo::Wrestler& It) { It.ridiculous = 200; });
-	Check(TEXT("falls"), EMouth::Shock, EEyes::Open, [](sumo::Wrestler& It) { It.out = 1; });
+	Check(TEXT("stands"), EMouth::Calm, EEyes::Open, [](sumo::SimState&, sumo::Wrestler&) {});
+	Check(TEXT("walks"), EMouth::Calm, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.velocity.x = sumo::Fixed::FromInt(3); });
+	Check(TEXT("winds up"), EMouth::Grit, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.charge = 30; });
+	Check(TEXT("flies belly first"), EMouth::Grit, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.launch = 5; });
+	Check(TEXT("hits"), EMouth::Grit, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, EType::kBellyHit, 0);
+	Check(TEXT("is hit"), EMouth::Shock, EEyes::Ouch, [](sumo::SimState&, sumo::Wrestler& It) { It.pause = 5; }, EType::kBellyHit, 1);
+	Check(TEXT("is sent flying"), EMouth::Shock, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, EType::kBellyHit, 1);
+	Check(TEXT("missed"), EMouth::Worry, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.recover = 9; }, EType::kMissed, 0);
+	Check(TEXT("teeters"), EMouth::Worry, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.teeter = 20; });
+	Check(TEXT("blocks"), EMouth::Pressed, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.guard = 5; It.step = sumo::Wrestler::kBlock; });
+	Check(TEXT("steps aside"), EMouth::Smug, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.guard = 5; It.step = sumo::Wrestler::kStep; });
+	Check(TEXT("did it perfectly"), EMouth::Smug, EEyes::Happy, [](sumo::SimState&, sumo::Wrestler&) {}, EType::kPerfectBlock, 0);
+	Check(TEXT("is ridiculous"), EMouth::Mad, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.ridiculous = 200; });
+	Check(TEXT("falls"), EMouth::Shock, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.out = 1; });
+	const double Facing = Check(TEXT("wins"), EMouth::Laugh, EEyes::Happy,
+		[](sumo::SimState& State, sumo::Wrestler& It) { State.reset = 60; State.wrestlers[1].out = 1; It.launch = 5; });
+	TestTrue(FString::Printf(TEXT("The winner turns to the camera, %.2f"), Facing), Facing > 0.9);
 	return true;
 }
 

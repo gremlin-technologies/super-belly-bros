@@ -22,6 +22,8 @@ struct SUMOGAME_API FSumoFigure
 	double Bend = 0.0;
 	double Tip = 0.0;
 	double Turn = 0.0;
+	// Everything, feet included, turned to its left on the spot.
+	double Spin = 0.0;
 	// The head on top of that. Nod is down, and Face is a turn to its left.
 	double Nod = 0.0;
 	double Face = 0.0;
