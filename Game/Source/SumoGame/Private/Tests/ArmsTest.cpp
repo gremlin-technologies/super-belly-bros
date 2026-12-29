@@ -266,7 +266,8 @@ bool FSumoArmsTest::RunTest(const FString& Parameters)
 			Wrestler->ShowPose(Pose, Act);
 			Part->TickAnimation(1.0f / 60.0f, false);
 			Part->RefreshBoneTransforms();
-			return Body.Deepest(Body.Bend());
+			// In centimeters of their usual size.
+			return Body.Deepest(Body.Bend()) / Pose.Size;
 		};
 
 		// The test itself has to notice an arm in a belly.
@@ -353,25 +354,31 @@ bool FSumoArmsTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s: a mega belly is %.0f cm to the side, and was %.0f"), *Name, Wides[1], Wides[0]),
 			Wides[1] > 1.5 * Wides[0]);
 
-		for (int32 Dance = 0; Dance < static_cast<int32>(ESumoDance::Count); ++Dance)
+		for (const bool bMega : {false, true})
 		{
-			FSumoLook Dancer = Look;
-			Dancer.Change(ESumoPick::Dance, Dance);
-			FSumoActing Acting;
-			Acting.SetLook(0, Dancer);
-			const FSumoPose Pose;
-			const FSumoPose* Poses[] = {&Pose};
-			const bool Dancing[] = {true};
-			double Most = 0.0;
-			for (int32 Frame = 1; Frame <= 60; ++Frame)
+			for (int32 Dance = 0; Dance < static_cast<int32>(ESumoDance::Count); ++Dance)
 			{
-				Acting.Dress(1.0 / 60.0, Poses, Dancing);
-				if (Frame > 20 && Frame % 5 == 0)
+				FSumoLook Dancer = Look;
+				Dancer.Change(ESumoPick::Dance, Dance);
+				FSumoActing Acting;
+				Acting.SetLook(0, Dancer);
+				FSumoPose Pose;
+				Pose.Mega = bMega ? 1.0 : 0.0;
+				Pose.Size = bMega ? 1.3 : 1.0;
+				Pose.Scale *= Pose.Size;
+				const FSumoPose* Poses[] = {&Pose};
+				const bool Dancing[] = {true};
+				double Most = 0.0;
+				for (int32 Frame = 1; Frame <= 60; ++Frame)
 				{
-					Most = FMath::Max(Most, Measure(Pose, Acting.GetAct(0)));
+					Acting.Dress(1.0 / 60.0, Poses, Dancing);
+					if (Frame > 20 && Frame % 5 == 0)
+					{
+						Most = FMath::Max(Most, Measure(Pose, Acting.GetAct(0)));
+					}
 				}
+				TestTrue(FString::Printf(TEXT("%s dances %d%s: %.1f cm into the body"), *Name, Dance, bMega ? TEXT(" with a mega belly") : TEXT(""), Most), Most < DeepestAllowed);
 			}
-			TestTrue(FString::Printf(TEXT("%s dances %d: %.1f cm into the body"), *Name, Dance, Most), Most < DeepestAllowed);
 		}
 	}
 	return true;

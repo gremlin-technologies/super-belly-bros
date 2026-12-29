@@ -85,7 +85,7 @@ class Body:
             way = vec(0, -1 if front else 1, 0)
             spot = cast(outside, vec(aside, 130 * way[1], height)[None], -way)[0]
             out = slope(torso, spot[None])[0]
-            middle = spot - 9 * out
+            middle = spot - 18 * out
             along = np.cos(turn) * np.cross(out, vec(0, 0, 1)) + np.sin(turn) * vec(0, 0, 1)
 
             def shapes(points):

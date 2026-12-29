@@ -102,6 +102,48 @@ bool FSumoActingTest::RunTest(const FString& Parameters)
 		[](sumo::SimState& State, sumo::Wrestler& It) { State.reset = 60; State.wrestlers[1].out = 1; It.launch = 5; });
 	TestTrue(FString::Printf(TEXT("The winner turns to the camera, %.2f"), Facing), Facing > 0.9);
 
+	// Nobody's arms flicker while they dance, in any clothes and with any belly.
+	for (int32 Clothes = 0; Clothes < FSumoLook::CountOf(ESumoPick::Body); ++Clothes)
+	{
+		for (int32 Dance = 0; Dance < FSumoLook::CountOf(ESumoPick::Dance); ++Dance)
+		{
+			for (const uint32 Mega : {0u, 200u})
+			{
+				FSumoShow Party;
+				Party.SetTuning(sumo::ShowTuning(), Rules);
+				FSumoActing Dancer;
+				FSumoLook Look;
+				Look.Change(ESumoPick::Body, Clothes);
+				Look.Change(ESumoPick::Dance, Dance);
+				Dancer.SetLook(0, Look);
+				sumo::SimState Won = sumo::StartState();
+				Won.wrestlers[0].mega = Won.wrestlers[0].grown = Mega;
+				Won.wrestlers[1].out = 1;
+				Won.reset = 60;
+				double Fastest = 0.0;
+				FQuat Last[2];
+				for (int32 Frame = 0; Frame < 300; ++Frame)
+				{
+					const FVector Shown[] = {FVector(-200.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0)};
+					Party.Update(1.0 / 60.0, Won, Shown);
+					const FSumoPose* Poses[] = {&Party.GetPose(0), &Party.GetPose(1)};
+					Dancer.Update(1.0 / 60.0, Won, Rules, Poses);
+					const TMap<FName, FTransform>& Bones = Dancer.GetAct(0).Bones;
+					const FQuat Now[] = {
+						Bones.Find(TEXT("upperarm_l"))->GetRotation() * Bones.Find(TEXT("lowerarm_l"))->GetRotation(),
+						Bones.Find(TEXT("upperarm_r"))->GetRotation() * Bones.Find(TEXT("lowerarm_r"))->GetRotation()};
+					for (int32 Side = 0; Side < 2; ++Side)
+					{
+						Fastest = Frame > 0 ? FMath::Max(Fastest, FMath::RadiansToDegrees(Now[Side].AngularDistance(Last[Side]))) : 0.0;
+						Last[Side] = Now[Side];
+					}
+				}
+				TestTrue(FString::Printf(TEXT("Clothes %d, dance %d, mega %d: an arm turns %.0f degrees in a frame"),
+					Clothes, Dance, static_cast<int32>(Mega), Fastest), Fastest < 45.0);
+			}
+		}
+	}
+
 	// The more damage, the more beat up they look, and nobody takes it along to the next round.
 	FSumoShow Show;
 	Show.SetTuning(sumo::ShowTuning(), Rules);
