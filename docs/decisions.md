@@ -4,6 +4,27 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: The first bounce passed its playtest
+
+### Settled
+
+- **Normal play sits between the standard feel of that build and `bouncy`** (SUMO-54).
+- **The `ridiculous` range belongs in a match as something you earn,** because it is very
+  funny and too much for normal play. The owner named combos or power-ups.
+- **The ring holds up to four players,** and the game works just as well with two.
+
+### Defaults
+
+- **The new standard feel is exactly halfway** between the numbers the owner played, with
+  bounce at 0.65, and `bouncy`. Bounce is 0.675 now, the smallest pop 2.1 and skid drag 23.5,
+  and the belly, hop and sound sit halfway too. The three presets play as they did.
+- **Rounds between equal bots now take 7.3 seconds on average with 9 hits.** 9.2% end after
+  one hit or none, and 50.1% are won from the left. The numbers under "First feel numbers"
+  are for bounce 0.55, which nobody has played. The spec aims for 10 to 20 seconds a round,
+  so the couch match playtest asks whether rounds are too short.
+- **Combos come before power-ups** (SUMO-57). They reward skill and put no new objects in the
+  ring. Power-ups wait as an outline (#58).
+
 ## 2026-12-28: First feel numbers (SUMO-10 to SUMO-17)
 
 ### Defaults
