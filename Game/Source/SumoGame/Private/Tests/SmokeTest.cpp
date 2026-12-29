@@ -243,6 +243,7 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	const FSumoTuning Tuning(FSumoTuning::DefaultFolder());
 	const sumo::SimTuning& Rules = Tuning.GetRules();
 	const TSharedRef<SSumoScreens> Widget = SNew(SSumoScreens);
+	TestTrue(TEXT("Every drawing and the letters are there"), Widget->GetInk().IsComplete());
 	FSumoWardrobe Wardrobe;
 	const auto Look = [&](const TCHAR* What, const sumo::Session& Session, const sumo::SimState& State)
 	{
@@ -312,20 +313,74 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("P4 has a controller"), Screen.Chips[3].Below, FString(TEXT("Belly: Bottom button\nBlock: Right button")));
 
 	State.countdown = 0;
+	State.clock = 60;
+	State.wrestlers[1].perfects = 1;
+	Screen = Look(TEXT("A perfect one right away"), Session, State);
+	TestTrue(TEXT("Its burst takes the place of the buttons"), Screen.Chips[1].Below.IsEmpty() && Screen.Chips[1].Bursts.Earned() == 1);
+	TestTrue(TEXT("The others still see theirs"), !Screen.Chips[0].Below.IsEmpty() && Screen.Chips[0].Bursts.Full.IsEmpty());
+	State.wrestlers[1].perfects = 0;
 	State.clock = 600;
 	Screen = Look(TEXT("In a round"), Session, State);
-	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("0:21"));
+	TestTrue(TEXT("Only the clock and the score"), Screen.Banner.IsEmpty() && Screen.BelowBanner.IsEmpty() && Screen.Clock == TEXT("21") && !Screen.bClockHot);
 
-	TestEqual(TEXT("A name"), FSumoScreen::OverTheHead(1, State.wrestlers[1]), FString(TEXT("P2")));
-	State.wrestlers[1].counter = 10;
-	TestEqual(TEXT("A perfect block shows"), FSumoScreen::OverTheHead(1, State.wrestlers[1]), FString(TEXT("Perfect!")));
+	// Little bursts say how far everyone is from a mega belly, and how much of it is left. No words.
 	State.wrestlers[1].perfects = 2;
+	State.wrestlers[1].wins = 1;
 	State.wrestlers[2].mega = 330;
 	Screen = Look(TEXT("Mega belly"), Session, State);
-	TestEqual(TEXT("How far they are"), Screen.Chips[1].Below, FString(TEXT("Perfect: 2 of 3")));
-	TestEqual(TEXT("How long it lasts"), Screen.Chips[2].Below, FString(TEXT("Mega belly! 6")));
+	const auto Bursts = [](const FSumoScreen::FBursts& Shown)
+	{
+		return TArray<float>(Shown.Full);
+	};
+	TestTrue(TEXT("None yet"), Bursts(Screen.Chips[0].Bursts) == TArray<float>({0.0f, 0.0f, 0.0f}));
+	TestTrue(TEXT("Two of three"), Bursts(Screen.Chips[1].Bursts) == TArray<float>({1.0f, 1.0f, 0.0f}) && !Screen.Chips[1].Bursts.bMega);
+	TestTrue(TEXT("The last one runs out first"), Screen.Chips[2].Bursts.bMega && Screen.Chips[2].Bursts.Full[1] == 1.0f &&
+		FMath::IsNearlyEqual(Screen.Chips[2].Bursts.Full[2], 0.75f, 0.01f));
+	TestTrue(TEXT("Nothing in words"), Screen.Chips[1].Below.IsEmpty() && Screen.Chips[2].Below.IsEmpty());
 	TestTrue(TEXT("Everyone can read who"), Screen.Banner.Contains(TEXT("P3")));
-	TestEqual(TEXT("Over the head"), FSumoScreen::OverTheHead(2, State.wrestlers[2]), FString(TEXT("P3 !!!")));
+	TestTrue(TEXT("One round won, of three"), Screen.Chips[1].Wins == 1 && Screen.Chips[1].Goal == 3 && Screen.Chips[0].Wins == 0);
+	{
+		sumo::SimTuning Many = Rules;
+		Many.perfects_needed = sumo::Fixed::FromInt(12);
+		Many.wins_needed = sumo::Fixed::FromInt(9);
+		const FSumoScreen Long = FSumoScreen::Describe(Session, State, Many, &Wardrobe);
+		TestTrue(TEXT("Too many for a row"), Long.Chips[1].Bursts.Full.Num() == 1 && Long.Chips[1].Bursts.Count == TEXT("2/12") &&
+			Long.Chips[1].Goal == 0 && Long.Chips[1].Score == TEXT("1/9"));
+		Many.perfects_needed = sumo::Fixed();
+		State.wrestlers[1].mega = 0;
+		TestTrue(TEXT("Turned off"), FSumoScreen::Describe(Session, State, Many, &Wardrobe).Chips[1].Bursts.Full.IsEmpty());
+	}
+
+	// Over each head, wherever the camera is.
+	{
+		const FSumoCameraPose Camera = FSumoShow::RestingCamera();
+		FVector2f Spot;
+		TestTrue(TEXT("What the camera looks at is in the middle"),
+			FSumoScreen::Project(Camera.Location + 900.0 * Camera.Rotation.Vector(), Camera, 16.0 / 9.0, Spot) &&
+			FVector2f::Distance(Spot, FVector2f(960.0f, 540.0f)) < 0.5f);
+		TestFalse(TEXT("Behind it is nowhere"),
+			FSumoScreen::Project(Camera.Location - 900.0 * Camera.Rotation.Vector(), Camera, 16.0 / 9.0, Spot));
+		const FVector Edge = Camera.Location + 1000.0 * (Camera.Rotation.Vector() +
+			FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView)) * FRotationMatrix(Camera.Rotation).GetUnitAxis(EAxis::Y));
+		for (const double Aspect : {4.0 / 3.0, 16.0 / 9.0, 21.0 / 9.0})
+		{
+			FSumoScreen::Project(Edge, Camera, Aspect, Spot);
+			TestTrue(TEXT("The right edge of the picture"), FMath::IsNearlyEqual(static_cast<double>(Spot.X), 960.0 + 0.5 * FMath::Max(1920.0, 1080.0 * Aspect), 1.0));
+		}
+
+		State.wrestlers[0].counter = 10;
+		State.wrestlers[0].perfects = 1;
+		Screen.AddTag(0, State, Rules, FVector::ZeroVector, Camera, 16.0 / 9.0);
+		Screen.AddTag(1, State, Rules, FVector::ZeroVector, Camera, 16.0 / 9.0);
+		State.wrestlers[1].grown = 15;
+		const FVector2f Usual = Screen.Tags[1].Spot;
+		TestTrue(TEXT("A name"), Screen.Tags[1].bShow && Screen.Tags[1].Name == TEXT("P2") && Screen.Tags[1].Bursts.Full.IsEmpty());
+		TestTrue(TEXT("A perfect block shows"), Bursts(Screen.Tags[0].Bursts) == TArray<float>({1.0f, 0.0f, 0.0f}));
+		Screen.AddTag(1, State, Rules, FVector::ZeroVector, Camera, 16.0 / 9.0);
+		TestTrue(TEXT("Higher over someone bigger"), Screen.Tags[1].Spot.Y < Usual.Y - 20.0f);
+		Screen.AddTag(1, State, Rules, FVector(0.0, 0.0, -400.0), Camera, 16.0 / 9.0);
+		TestFalse(TEXT("Not on the way down"), Screen.Tags[1].bShow);
+	}
 
 	// Whoever is out stands at the top in the middle, so the scores and the clock keep to the sides.
 	for (const uint32 Players : {3u, 4u})
@@ -335,7 +390,7 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 		State.clock = 600;
 		for (sumo::Wrestler& Wrestler : State.wrestlers)
 		{
-			// The widest thing that can stand under the scores.
+			// Nothing stands wider under the scores.
 			Wrestler.mega = 360;
 		}
 		Screen = Look(TEXT("With a bench"), Session, State);

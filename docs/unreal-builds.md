@@ -32,8 +32,8 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
 
 ### Two to four players on one screen
 
-Press the belly button to join. The first to join is P1. The match starts by itself 4 seconds
-after the last one joins, and until then you can bump around. The first to
+Press the belly button to join. The first to join is P1. The match starts by itself
+4 seconds after the last one is ready, and until then you can bump around. The first to
 win three rounds wins the match. With three or four, the last one standing wins the round, and
 whoever is out can jump on the bench with the belly button.
 
@@ -54,8 +54,8 @@ moment it is a perfect one, and the next press of belly is a full launch at once
 nothing comes leaves you open.
 
 Three perfect blocks, dodges or bumps earn a mega belly. You grow by 30% and reach that much
-further, and every launch goes 2.5 times as hard. Its 6 seconds start with your next launch. Your
-count stands under your score.
+further, and every launch goes 2.5 times as hard. Its 6 seconds start with your next launch. The
+little bursts under your score fill in as you earn them, and run out with it.
 
 Every hit you take makes the next one send you further, until the next round. Clean hits and perfect
 timing cost you nothing.
