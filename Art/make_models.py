@@ -21,7 +21,7 @@ import bpy
 import numpy as np
 
 from words import words
-from wrestler import bodies, heads, shoes
+from wrestler import bodies, heads, mark, shoes
 
 OUT = pathlib.Path(__file__).resolve().parent / "out"
 # Every model by name, with what builds it.
@@ -29,6 +29,7 @@ MODELS = {
     **{f"Word_{name}": lambda name=name: words.build(name) for name in words.WORDS},
     **{f"Head_{name}": lambda name=name: heads.build(name, thin) for name in heads.HEADS},
     **{f"Body_{name}": lambda name=name: bodies.build(name, thin) for name in bodies.BODIES},
+    "Mark": mark.build,
     **{f"Shoes_{name}": lambda name=name: shoes.build(name, thin) for name in shoes.SHOES},
 }
 

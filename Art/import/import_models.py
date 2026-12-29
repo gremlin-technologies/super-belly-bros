@@ -20,17 +20,20 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 nodes = unreal.MaterialEditingLibrary
 
 
-def make_word_material():
-    """Paper and ink: the model's own colors, whatever the light does. make_models.py says where
-    they travel."""
-    path = f"{FOLDER}/M_Word"
-    if assets.does_asset_exist(path):
-        assets.delete_asset(path)
-    material = tools.create_asset("M_Word", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
-    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+class Graph:
+    """A new material, and the nodes in it."""
 
-    def add(kind, inputs=(), **properties):
-        node = nodes.create_material_expression(material, kind)
+    def __init__(self, name):
+        path = f"{FOLDER}/{name}"
+        if assets.does_asset_exist(path):
+            assets.delete_asset(path)
+        self.material = tools.create_asset(name, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+        self.count = 0
+
+    def add(self, kind, inputs=(), **properties):
+        self.count += 1
+        spot = (-2400 + 150 * self.count, 120 * (self.count % 5))
+        node = nodes.create_material_expression(self.material, kind, *spot)
         for name, value in properties.items():
             node.set_editor_property(name, value)
         for slot, source in inputs:
@@ -38,18 +41,87 @@ def make_word_material():
                 raise RuntimeError(f"Couldn't connect {source.get_name()} to {slot} of {node.get_name()}")
         return node
 
-    red_green, last = (add(unreal.MaterialExpressionTextureCoordinate, coordinate_index=index) for index in range(2))
-    blue = add(unreal.MaterialExpressionComponentMask, [("", last)], r=True, g=False, b=False, a=False)
-    color = add(unreal.MaterialExpressionAppendVector, [("A", red_green), ("B", blue)])
-    if not nodes.connect_material_property(color, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
-        raise RuntimeError("Couldn't use the color")
+    def numbers(self, *names):
+        """What a point brings along, two numbers for each pair. make_models.py says which is which."""
+        result = []
+        for index in range(len(names) // 2):
+            pair = self.add(unreal.MaterialExpressionTextureCoordinate, coordinate_index=index)
+            for second in (False, True):
+                mask = dict(r=not second, g=second, b=False, a=False)
+                result.append(self.add(unreal.MaterialExpressionComponentMask, [("", pair)], **mask))
+        return dict(zip(names, result))
 
-    # The packaged game can't add this later. Without it the word would turn gray. It comes last,
-    # because a changed value also makes Unreal look at the new nodes. It can't compile the
-    # material here, without a screen. Packaging does that.
-    material.set_editor_property("used_with_skeletal_mesh", True)
-    assets.save_loaded_asset(material)
-    return material
+    def color(self, red, green, blue):
+        both = self.add(unreal.MaterialExpressionAppendVector, [("A", red), ("B", green)])
+        return self.add(unreal.MaterialExpressionAppendVector, [("A", both), ("B", blue)])
+
+    def value(self, name, value):
+        """One that the game can change while it runs: a number, or a color of three."""
+        if isinstance(value, tuple):
+            value = unreal.LinearColor(*value, 1.0)
+            return self.add(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=value)
+        return self.add(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value)
+
+    def multiply(self, a, b):
+        return self.add(unreal.MaterialExpressionMultiply, [("A", a), ("B", b)])
+
+    def sum(self, a, b):
+        return self.add(unreal.MaterialExpressionAdd, [("A", a), ("B", b)])
+
+    def mix(self, a, b, share):
+        return self.add(unreal.MaterialExpressionLinearInterpolate, [("A", a), ("B", b), ("Alpha", share)])
+
+    def finish(self, outputs, shapes):
+        for kind, node in outputs.items():
+            if not nodes.connect_material_property(node, "", kind):
+                raise RuntimeError(f"Couldn't use {node.get_name()} for {kind}")
+        # The packaged game can't add these later. Without them the model would turn gray. They
+        # come last, because a changed value also makes Unreal look at the new nodes. It can't
+        # compile the material here, without a screen. Packaging does that.
+        self.material.set_editor_property("used_with_skeletal_mesh", True)
+        self.material.set_editor_property("used_with_morph_targets", shapes)
+        assets.save_loaded_asset(self.material)
+        return self.material
+
+
+def make_word_material():
+    """Paper and ink: the model's own colors, whatever the light does."""
+    graph = Graph("M_Word")
+    graph.material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    point = graph.numbers("red", "green", "blue", "player")
+    color = graph.color(point["red"], point["green"], point["blue"])
+    return graph.finish({unreal.MaterialProperty.MP_EMISSIVE_COLOR: color}, shapes=False)
+
+
+def make_wrestler_material():
+    """The model's own colors, plus what the player picked: Player, Skin and Hair.
+
+    Rainbow and RainbowAmount dye the skin in ridiculous mode, and Glow and GlowAmount are for a
+    flash.
+    """
+    graph = Graph("M_Wrestler")
+    point = graph.numbers("red", "green", "blue", "player", "skin", "hair", "rough", "blush")
+    color = graph.color(point["red"], point["green"], point["blue"])
+    color = graph.sum(color, graph.multiply(graph.value("Player", (0.8, 0.12, 0.08)), point["player"]))
+    color = graph.sum(color, graph.multiply(graph.value("Hair", (0.07, 0.02, 0.01)), point["hair"]))
+    skin = graph.mix(
+        graph.value("Skin", (0.92, 0.51, 0.31)), graph.value("Rainbow", (1.0, 0.5, 0.5)), graph.value("RainbowAmount", 0.0)
+    )
+    # A blush is the skin itself, a little redder, so it suits every skin.
+    white = graph.add(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+    redder = graph.add(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.1, 0.66, 0.6, 1.0))
+    skin = graph.multiply(skin, graph.mix(white, redder, point["blush"]))
+    color = graph.sum(color, graph.multiply(skin, point["skin"]))
+    final = graph.mix(color, graph.value("Glow", (1.0, 1.0, 1.0)), graph.value("GlowAmount", 0.0))
+    # A little light of its own, as if it came from all around. The game has no such light, and
+    # black shadows make a face hard to read.
+    around = graph.multiply(final, graph.value("Around", 0.16))
+    outputs = {
+        unreal.MaterialProperty.MP_BASE_COLOR: final,
+        unreal.MaterialProperty.MP_ROUGHNESS: point["rough"],
+        unreal.MaterialProperty.MP_EMISSIVE_COLOR: around,
+    }
+    return graph.finish(outputs, shapes=True)
 
 
 def import_model(file, material):
@@ -104,7 +176,14 @@ def import_model(file, material):
 if not MODELS:
     raise RuntimeError("Art/out has no models. Run tools/ci/build_models.sh first.")
 # Which material goes on which models, by the start of their names.
-MATERIALS = {"SK_Word_": make_word_material()}
+WRESTLER = make_wrestler_material()
+MATERIALS = {
+    "SK_Word_": make_word_material(),
+    "SK_Head_": WRESTLER,
+    "SK_Body_": WRESTLER,
+    "SK_Shoes_": WRESTLER,
+    "SK_Mark": WRESTLER,
+}
 for model_file in MODELS:
     paint = next((paint for start, paint in MATERIALS.items() if model_file.name.startswith(start)), None)
     if not paint:
