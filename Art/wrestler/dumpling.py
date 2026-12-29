@@ -236,18 +236,23 @@ def add_belt(model):
     here = {bone: share[0] for bone, share in body_weights(knot[None]).items()}
     moves = belly_shapes(knot[None])
 
-    def bow(mesh, player, bone=None):
+    def bow(mesh, player, tail=None, loose=0.0):
         count = len(mesh[0])
+        weights = {name: share * (1 - loose) * np.ones(count) for name, share in here.items()}
+        if tail:
+            weights[tail] = loose
         shapes = {name: np.repeat(move, count, 0) for name, move in moves.items()}
-        model.add(mesh, 0.0, bone or {name: np.full(count, share) for name, share in here.items()}, player, 0.8, shapes=shapes)
+        model.add(mesh, 0.0, weights, player, 0.8, shapes=shapes)
 
     turn = lambda tilt: np.stack([aside * np.cos(tilt) + vec(0, 0, np.sin(tilt)), way, vec(0, 0, np.cos(tilt)) - aside * np.sin(tilt)], -1)
     for side, name in ((1, "l"), (-1, "r")):
         bow(ball(knot + 11.5 * side * aside + 3 * way + vec(0, 0, 3), (11.5, 6, 7.5), 20, turn(0.38 * side)), 1.0)
-        model.bone(f"tail_{name}", "belly", knot + 3 * way, 6 * side * aside - vec(0, 0, 20))
+        model.bone(f"tail_{name}", "pelvis", knot + 3 * way, 6 * side * aside - vec(0, 0, 20))
         share = np.linspace(0, 1, 10)[:, None]
         path = knot + (3 - 1.5 * share) * way + side * (3 + 7.5 * share) * aside - vec(0, 0, 1) * (2 + 20 * share)
-        bow(tube(path, 3.2 + 1.6 * share[:, 0], 12), 0.9, f"tail_{name}")
+        tail = tube(path, 3.2 + 1.6 * share[:, 0], 12)
+        # The top stays with the knot, wherever the belly takes it. The rest swings.
+        bow(tail, 0.9, f"tail_{name}", smooth(knot[2] - tail[0][:, 2], 2, 13))
     bow(ball(knot + 5.5 * way, (5.5, 5.5, 6), 18), 0.75)
 
     # The cord around the top.
