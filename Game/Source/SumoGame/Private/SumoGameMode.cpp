@@ -304,8 +304,7 @@ sumo::SimTuning ASumoGameMode::GetRules() const
 	if (Session.GetStage() == sumo::Session::Stage::kJoin)
 	{
 		// Bumping around until the match starts. There's nothing to win and no hurry.
-		Rules.wins_for_two = sumo::Fixed();
-		Rules.wins_for_more = sumo::Fixed();
+		Rules.wins_needed = sumo::Fixed();
 		Rules.countdown_time = sumo::Fixed();
 		Rules.countdown_first = sumo::Fixed();
 		Rules.shrink_after = sumo::Fixed();

@@ -689,7 +689,7 @@ void EndRound(SimState& state, const SimTuning& tuning, const Report& report) {
             continue;
         }
         wrestler.wins += 1;
-        const std::uint32_t needed = WinsNeeded(state.players, tuning);
+        const std::uint32_t needed = WinsNeeded(tuning);
         if (needed > 0 && wrestler.wins >= needed) {
             state.won_by = static_cast<std::uint32_t>(i) + 1;
             report(SimEvent::Type::kMatchWon, i, Fixed::FromInt(1), wrestler.position, {});
@@ -737,9 +737,7 @@ void AskForRematch(SimState& state, const SimInputs& inputs, const SimTuning& tu
 
 }  // namespace
 
-std::uint32_t WinsNeeded(std::uint32_t players, const SimTuning& tuning) {
-    return ToCount(players > 2 ? tuning.wins_for_more : tuning.wins_for_two);
-}
+std::uint32_t WinsNeeded(const SimTuning& tuning) { return ToCount(tuning.wins_needed); }
 
 Fixed RingRadius(std::uint32_t players, const SimTuning& tuning) {
     const std::uint32_t more = players > 2 ? players - 2 : 0;
