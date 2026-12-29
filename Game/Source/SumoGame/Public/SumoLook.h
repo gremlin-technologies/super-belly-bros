@@ -41,11 +41,17 @@ struct SUMOGAME_API FSumoLook
 	void Change(ESumoPick Pick, int32 By);
 	FLinearColor GetSkin() const;
 	FLinearColor GetHair() const;
+	bool operator==(const FSumoLook& Other) const;
 	ESumoDance GetDance() const { return static_cast<ESumoDance>(Get(ESumoPick::Dance)); }
 
 	// How the player in this seat looks until they pick something.
 	static FSumoLook Starting(int32 Seat);
 	static int32 CountOf(ESumoPick Pick);
+	// What it's called on the screen, like "Tutu". Colors have a number.
+	static FString NameOf(ESumoPick Pick, int32 Choice);
+	static FString TitleOf(ESumoPick Pick);
+	// What it's called in a file. It never changes.
+	static FString IdOf(ESumoPick Pick, int32 Choice);
 	// Only heads, bodies and shoes have a model.
 	static FString ModelPath(ESumoPick Pick, int32 Choice);
 };

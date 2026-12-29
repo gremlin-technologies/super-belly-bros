@@ -26,7 +26,7 @@ void ASumoHUD::DrawHUD()
 	}
 	const sumo::SimState& State = Game->GetMatchState();
 
-	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
+	for (int32 Player = 0; Player < static_cast<int32>(State.players) && !Game->IsDressing(); ++Player)
 	{
 		// A name over each head, for anyone who can't tell the colors apart.
 		const FVector Feet = Game->GetFeet(Player);

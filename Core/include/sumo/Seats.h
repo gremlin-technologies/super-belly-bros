@@ -15,7 +15,8 @@ public:
     static constexpr std::size_t kSeats = kMostPlayers;
 
     // The belly button went down on this device. It takes the seat of an unplugged device
-    // first, or else the first free one, so the first to join plays the left wrestler.
+    // first, or else the first free one, so the first to join plays the left wrestler. Whoever
+    // takes over is as ready as the one who left, and someone new isn't ready yet.
     // Returns true when that seated it. Seated devices keep their seat.
     bool Join(std::int32_t device) {
         const std::size_t seated = SeatOf(device);
@@ -27,7 +28,7 @@ public:
         for (const bool replaces : {true, false}) {
             for (Seat& seat : seats_) {
                 if (replaces ? seat.unplugged : seat.device == kNobody) {
-                    seat = {device, false};
+                    seat = {device, false, replaces && seat.ready};
                     return true;
                 }
             }
@@ -44,6 +45,23 @@ public:
 
     void Unplug(std::int32_t device) { SetUnplugged(device, true); }
     void PlugIn(std::int32_t device) { SetUnplugged(device, false); }
+
+    // Ready is done dressing, and set for a match.
+    void SetReady(std::size_t player, bool ready) { seats_[player].ready = ready; }
+    void SetAllReady(bool ready) {
+        for (Seat& seat : seats_) {
+            seat.ready = ready && seat.device != kNobody;
+        }
+    }
+    bool IsReady(std::size_t player) const { return seats_[player].ready; }
+    bool AllReady() const {
+        for (const Seat& seat : seats_) {
+            if (seat.device != kNobody && !seat.ready) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     // The device a player uses, or kNobody.
     std::int32_t DeviceOf(std::size_t player) const { return seats_[player].device; }
@@ -79,6 +97,7 @@ private:
     struct Seat {
         std::int32_t device = kNobody;
         bool unplugged = false;
+        bool ready = false;
     };
 
     void SetUnplugged(std::int32_t device, bool unplugged) {

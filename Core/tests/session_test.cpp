@@ -21,10 +21,17 @@ Action Wait(Session& session, std::uint32_t frames) {
     return last;
 }
 
+// One press to join, and one when they're done dressing. Returns what the second one did.
+Action GetIn(Session& session, std::int32_t device, const SimState& match = StartState()) {
+    CHECK(session.PressBelly(device, match) == Action::kWarmUp);
+    CHECK(session.IsDressing());
+    return session.PressBelly(device, match);
+}
+
 Session Playing(std::int32_t players) {
     Session session;
     for (std::int32_t device = 1; device <= players; ++device) {
-        session.PressBelly(device, StartState());
+        GetIn(session, device);
     }
     CHECK(Wait(session, Session::kTicksToStart) == Action::kStartMatch);
     CHECK(session.GetStage() == Stage::kMatch);
@@ -39,12 +46,18 @@ SimState Over(std::uint32_t players) {
 
 }  // namespace
 
-TEST(Session, OnePressEachIsEnoughToStart) {
+TEST(Session, TwoPressesEachAreEnoughToStart) {
     Session session;
     CHECK(session.GetStage() == Stage::kJoin);
-    CHECK(session.PressBelly(5, StartState()) == Action::kWarmUp);
+    CHECK(!session.IsDressing());
+    CHECK(GetIn(session, 5) == Action::kWarmUp);
+    CHECK(!session.IsDressing());
     CHECK(Wait(session, 2000) == Action::kNone);
     CHECK_EQ(session.StartsIn(), 0U);
+    CHECK(session.PressBelly(8, StartState()) == Action::kWarmUp);
+    // Nothing starts while someone still picks their shoes.
+    CHECK_EQ(session.StartsIn(), 0U);
+    CHECK(Wait(session, 2000) == Action::kNone);
     CHECK(session.PressBelly(8, StartState()) == Action::kWarmUp);
     CHECK_EQ(session.StartsIn(), Session::kTicksToStart);
     CHECK(Wait(session, Session::kTicksToStart - 1) == Action::kNone);
@@ -52,28 +65,80 @@ TEST(Session, OnePressEachIsEnoughToStart) {
     CHECK(session.GetStage() == Stage::kMatch);
 }
 
-TEST(Session, EveryoneWhoJoinsGetsTheFullWaitAndFourStartSooner) {
+TEST(Session, EveryoneDressesAtOnceAndTheLastOneStartsTheClock) {
     Session session;
-    session.PressBelly(1, StartState());
-    session.PressBelly(2, StartState());
+    for (std::int32_t device = 1; device <= 3; ++device) {
+        CHECK(session.PressBelly(device, StartState()) == Action::kWarmUp);
+    }
+    CHECK(session.PressBelly(2, StartState()) == Action::kNone);
+    CHECK(session.GetSeats().IsReady(1));
+    CHECK(session.PressBelly(2, StartState()) == Action::kNone);
+    CHECK(session.PressBelly(3, StartState()) == Action::kNone);
+    CHECK(session.IsDressing());
+    CHECK(session.PressBelly(1, StartState()) == Action::kWarmUp);
+    CHECK(!session.IsDressing());
+    CHECK_EQ(session.StartsIn(), Session::kTicksToStart);
+}
+
+TEST(Session, SomeoneNewStopsTheClockAndFourStartSooner) {
+    Session session;
+    GetIn(session, 1);
+    GetIn(session, 2);
     Wait(session, 200);
+    CHECK(session.PressBelly(3, StartState()) == Action::kWarmUp);
+    CHECK_EQ(session.StartsIn(), 0U);
     CHECK(session.PressBelly(3, StartState()) == Action::kWarmUp);
     CHECK_EQ(session.StartsIn(), Session::kTicksToStart);
     // Bumping around while waiting changes nothing.
     Wait(session, 100);
     CHECK(session.PressBelly(1, StartState()) == Action::kNone);
     CHECK_EQ(session.StartsIn(), Session::kTicksToStart - 100);
-    session.PressBelly(4, StartState());
+    GetIn(session, 4);
     CHECK_EQ(session.StartsIn(), Session::kTicksToStartFull);
     CHECK(session.PressBelly(5, StartState()) == Action::kNone);
     CHECK_EQ(session.GetSeats().Count(), 4U);
 }
 
-TEST(Session, LeavingBeforeTheMatchStopsTheClock) {
+TEST(Session, TheMenuButtonGoesBackToDressingAndThenLeaves) {
     Session session;
+    GetIn(session, 1);
+    GetIn(session, 2);
+    Wait(session, 60);
+    CHECK(session.PressMenu(1) == Action::kWarmUp);
+    CHECK(session.IsDressing());
+    CHECK(session.GetSeats().IsReady(1));
+    CHECK_EQ(session.StartsIn(), 0U);
+    CHECK(session.PressMenu(1) == Action::kWarmUp);
+    CHECK_EQ(session.GetSeats().Count(), 1U);
+    CHECK(!session.IsDressing());
+    // When someone who was dressing leaves two who are ready, those two can start.
+    GetIn(session, 3);
+    session.PressBelly(4, StartState());
+    CHECK_EQ(session.StartsIn(), 0U);
+    session.PressMenu(4);
+    CHECK_EQ(session.StartsIn(), Session::kTicksToStart);
+}
+
+TEST(Session, EveryoneCanDressAgain) {
+    Session session = Playing(2);
+    session.PressMenu(1);
+    session.Move(2);
+    CHECK(session.GetChoice() == Choice::kDress);
+    CHECK(session.PressBelly(1, StartState()) == Action::kWarmUp);
+    CHECK(session.GetStage() == Stage::kJoin);
+    CHECK(session.IsDressing());
+    CHECK_EQ(session.GetSeats().Count(), 2U);
     session.PressBelly(1, StartState());
     session.PressBelly(2, StartState());
+    CHECK(Wait(session, Session::kTicksToStart) == Action::kStartMatch);
+}
+
+TEST(Session, LeavingBeforeTheMatchStopsTheClock) {
+    Session session;
+    GetIn(session, 1);
+    GetIn(session, 2);
     CHECK(session.PressMenu(9) == Action::kNone);
+    session.PressMenu(1);
     CHECK(session.PressMenu(1) == Action::kWarmUp);
     CHECK_EQ(session.GetSeats().DeviceOf(0), 2);
     CHECK_EQ(session.StartsIn(), 0U);
@@ -108,14 +173,14 @@ TEST(Session, AnyoneCanPauseAndPick) {
     CHECK(session.GetStage() == Stage::kMatch);
 
     session.PressMenu(1);
-    session.Move(3);
+    session.Move(4);
     CHECK(session.PressBelly(2, StartState()) == Action::kQuit);
 }
 
 TEST(Session, BackToTheTitleEmptiesTheSeats) {
     Session session = Playing(3);
     session.PressMenu(1);
-    session.Move(2);
+    session.Move(3);
     CHECK(session.PressBelly(3, StartState()) == Action::kWarmUp);
     CHECK(session.GetStage() == Stage::kJoin);
     CHECK_EQ(session.GetSeats().Count(), 0U);
@@ -134,6 +199,9 @@ TEST(Session, NobodyGetsIntoTheMiddleOfAMatch) {
     CHECK(session.PressBelly(1, match) == Action::kNone);
     CHECK(session.PressBelly(7, match) == Action::kWarmUp);
     CHECK(session.GetStage() == Stage::kJoin);
+    // The other two keep what they wear and only wait.
+    CHECK(session.GetSeats().IsReady(0) && session.GetSeats().IsReady(1) && !session.GetSeats().IsReady(2));
+    CHECK(session.PressBelly(7, match) == Action::kWarmUp);
     CHECK(Wait(session, Session::kTicksToStart) == Action::kStartMatch);
     CHECK_EQ(session.GetSeats().Count(), 3U);
 }
@@ -155,14 +223,14 @@ TEST(Session, AnUnpluggedPlayerStopsTheMatchUntilSomeoneTakesOver) {
 TEST(Session, TheRestCanGoOnWithoutSomeoneWhoLeft) {
     Session session = Playing(3);
     session.PressMenu(1);
-    CHECK_EQ(session.Choices(), 4);
+    CHECK_EQ(session.Choices(), 5);
     session.Move(1);
     CHECK(session.GetChoice() == Choice::kRestart);
     session.PressMenu(1);
 
     session.Unplug(2);
     session.PressMenu(1);
-    CHECK_EQ(session.Choices(), 5);
+    CHECK_EQ(session.Choices(), 6);
     session.Move(1);
     CHECK(session.GetChoice() == Choice::kWithout);
     CHECK(session.PressBelly(3, StartState()) == Action::kStartMatch);
@@ -182,9 +250,9 @@ TEST(Session, TheRestCanGoOnWithoutSomeoneWhoLeft) {
 TEST(Session, TheMarkStaysOnItsChoiceWhenAControllerGoesOrComesBack) {
     Session session = Playing(2);
     session.PressMenu(1);
-    session.Move(2);
+    session.Move(3);
     session.Unplug(2);
-    CHECK_EQ(session.ChosenLine(), 3);
+    CHECK_EQ(session.ChosenLine(), 4);
     CHECK(session.GetChoice() == Choice::kTitle);
     session.PlugIn(2);
     CHECK(session.GetChoice() == Choice::kTitle);

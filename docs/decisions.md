@@ -4,6 +4,24 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: Dressing up (SUMO-80)
+
+### Settled
+
+- **Players make their own wrestler,** the way Fall Guys does it: parts, colors and a victory dance.
+  Only how it works is borrowed.
+
+### Defaults
+
+- **Everyone dresses at once,** in a row close to the camera, each with their own list and their own
+  controller. Belly is ready, block picks something at random, and the menu button leaves.
+- **The match waits for everyone.** Once all are ready they bump around as before, and it starts 4
+  seconds later, or 1.5 when all four seats are taken. Two presses of one button are still enough.
+- **Someone new after a match only dresses themselves.** The others keep what they wear and wait.
+  "Change wrestlers" in the pause menu lets everyone pick again.
+- **A look belongs to a controller,** and is there again the next time the game starts.
+- **All parts are free from the start.** Earning some by playing can come later.
+
 ## 2026-12-29: Silly people (SUMO-79)
 
 ### Settled

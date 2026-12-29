@@ -1,6 +1,7 @@
 #include "SumoScreen.h"
 
 #include "SumoControls.h"
+#include "SumoWardrobe.h"
 #include "SumoWrestler.h"
 
 namespace
@@ -30,12 +31,68 @@ FString ChoiceName(sumo::Session::Choice Choice)
 		return TEXT("Go on without whoever left");
 	case sumo::Session::Choice::kRestart:
 		return TEXT("Start the match over");
+	case sumo::Session::Choice::kDress:
+		return TEXT("Change wrestlers");
 	case sumo::Session::Choice::kTitle:
 		return TEXT("Back to the title");
 	case sumo::Session::Choice::kQuit:
 		return TEXT("Quit the game");
 	}
 	return FString();
+}
+
+// The buttons that can still join, the keys first.
+FString WaysToJoin(const sumo::Seats& Seats, const TCHAR* Between)
+{
+	FString Buttons;
+	for (const int32 Keys : {FSumoControls::LeftKeys, FSumoControls::RightKeys})
+	{
+		if (Seats.SeatOf(Keys) == sumo::Seats::kSeats)
+		{
+			Buttons += FSumoScreen::ButtonName(Keys) + Between;
+		}
+	}
+	return Buttons;
+}
+
+void DescribeDressing(FSumoScreen& Screen, const sumo::Seats& Seats, const FSumoWardrobe& Wardrobe)
+{
+	const int32 Here = static_cast<int32>(Seats.Count());
+	Screen.Heading = TEXT("Dress your wrestler");
+	for (int32 Player = 0; Player < Here; ++Player)
+	{
+		FSumoScreen::FColumn& Column = Screen.Columns[Player];
+		Column.bShow = true;
+		Column.Name = Screen.Chips[Player].Name;
+		Column.Color = Screen.Chips[Player].Color;
+		const int32 Device = Seats.DeviceOf(Player);
+		if (Seats.IsReady(Player))
+		{
+			Column.Name += TEXT("  Ready!");
+			Column.Below = FString::Printf(TEXT("%s: change it"), *FSumoScreen::MenuName(Device));
+			continue;
+		}
+		const FSumoLook& Look = Wardrobe.LookOf(Device);
+		for (int32 Index = 0; Index < FSumoLook::PickCount; ++Index)
+		{
+			const ESumoPick Pick = static_cast<ESumoPick>(Index);
+			FSumoScreen::FLine& Line = Column.Lines.AddDefaulted_GetRef();
+			Line.Title = FSumoLook::TitleOf(Pick);
+			Line.Choice = FSumoLook::NameOf(Pick, Look.Get(Pick));
+			Line.bChosen = Wardrobe.LineOf(Device) == Pick;
+			Line.bSwatch = Pick == ESumoPick::Skin || Pick == ESumoPick::Hair;
+			Line.Swatch = Pick == ESumoPick::Skin ? Look.GetSkin() : Look.GetHair();
+		}
+		Column.Below = FString::Printf(TEXT("%s: ready\n%s: surprise me"), *FSumoScreen::ButtonName(Device),
+			*FSumoScreen::GuardName(Device));
+	}
+	if (Here < static_cast<int32>(sumo::Seats::kSeats))
+	{
+		FSumoScreen::FColumn& Next = Screen.Columns[Here];
+		Next.bShow = true;
+		Next.Name = TEXT("Join in");
+		Next.Below = WaysToJoin(Seats, TEXT("\n")) + TEXT("Bottom button\non a controller");
+	}
 }
 
 void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
@@ -67,20 +124,12 @@ void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 	{
 		return;
 	}
-	// Only the buttons that can still join.
-	FString Buttons;
-	for (const int32 Keys : {FSumoControls::LeftKeys, FSumoControls::RightKeys})
-	{
-		if (Seats.SeatOf(Keys) == sumo::Seats::kSeats)
-		{
-			Buttons += FSumoScreen::ButtonName(Keys) + TEXT(", ");
-		}
-	}
+	const FString Buttons = WaysToJoin(Seats, TEXT(", "));
 	Screen.Hint = Buttons.IsEmpty() ? FString(TEXT("Join: the bottom button on a controller"))
 		: FString::Printf(TEXT("Join: %sor the bottom button on a controller"), *Buttons);
 	if (Here > 0)
 	{
-		Screen.Hint += TEXT(".   Leave: Esc, Backspace or Menu");
+		Screen.Hint += TEXT(".   Change your wrestler: Esc, Backspace or Menu");
 	}
 }
 
@@ -192,13 +241,19 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 }
 }
 
-FSumoScreen FSumoScreen::Describe(const sumo::Session& Session, const sumo::SimState& State, const sumo::SimTuning& Rules)
+FSumoScreen FSumoScreen::Describe(const sumo::Session& Session, const sumo::SimState& State, const sumo::SimTuning& Rules,
+	const FSumoWardrobe* Wardrobe)
 {
 	FSumoScreen Screen;
 	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
 	{
 		Screen.Chips[Player].Name = FString::Printf(TEXT("P%d"), Player + 1);
 		Screen.Chips[Player].Color = TextColor(Player);
+	}
+	if (Session.IsDressing() && Wardrobe)
+	{
+		DescribeDressing(Screen, Session.GetSeats(), *Wardrobe);
+		return Screen;
 	}
 	if (Session.GetStage() == sumo::Session::Stage::kJoin)
 	{
@@ -257,6 +312,19 @@ FString FSumoScreen::ButtonName(int32 Device)
 		return TEXT("Right Ctrl");
 	}
 	return Device >= FSumoControls::FirstController ? FString(TEXT("Bottom button")) : FString();
+}
+
+FString FSumoScreen::MenuName(int32 Device)
+{
+	if (Device == FSumoControls::LeftKeys)
+	{
+		return TEXT("Esc");
+	}
+	if (Device == FSumoControls::RightKeys)
+	{
+		return TEXT("Backspace");
+	}
+	return Device >= FSumoControls::FirstController ? FString(TEXT("Menu")) : FString();
 }
 
 FString FSumoScreen::GuardName(int32 Device)

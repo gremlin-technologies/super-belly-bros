@@ -13,6 +13,9 @@ namespace
 constexpr float Width = 1920.0f;
 constexpr float Height = 1080.0f;
 constexpr float Side = 40.0f;
+// The wrestlers stand this far apart while they dress. FSumoWardrobe has the camera for it.
+constexpr float ColumnWidth = 436.0f;
+constexpr float ColumnInside = 408.0f;
 
 FSlateFontInfo Font(int32 Size)
 {
@@ -64,6 +67,18 @@ void SSumoScreens::Construct(const FArguments& Args)
 					[
 						MakeLine(32, [this]() { return Screen.BelowBanner; })
 					]
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, 28.0f)
+				[
+					MakeLine(48, [this]() { return Screen.Heading; }, []() { return FLinearColor(1.0f, 0.80f, 0.25f); })
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 0.0f, 22.0f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)[MakeColumn(0)]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)[MakeColumn(1)]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)[MakeColumn(2)]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)[MakeColumn(3)]
 				]
 				+ SOverlay::Slot()[MakePauseMenu()]
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 0.0f, 70.0f)
@@ -166,6 +181,98 @@ TSharedRef<SWidget> SSumoScreens::MakePauseMenu()
 		[
 			Items
 		];
+}
+
+TSharedRef<SWidget> SSumoScreens::MakeColumn(int32 Seat)
+{
+	static_assert(sumo::kMostPlayers == 4, "The row of columns has four");
+	const TSharedRef<SVerticalBox> Items = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 4.0f)
+		[
+			MakeLine(28, [this, Seat]() { return Screen.Columns[Seat].Name; }, [this, Seat]() { return Screen.Columns[Seat].Color; })
+		];
+	for (int32 Index = 0; Index < FSumoLook::PickCount; ++Index)
+	{
+		Items->AddSlot().AutoHeight()[MakePick(Seat, Index)];
+	}
+	Items->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 4.0f, 0.0f, 0.0f)
+	[
+		MakeLine(18, [this, Seat]() { return Screen.Columns[Seat].Below; }, []() { return FLinearColor(0.8f, 0.8f, 0.8f); })
+	];
+	const TSharedRef<SWidget> Column = SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
+		.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.55f))
+		.Padding(FMargin(12.0f, 8.0f))
+		.HAlign(HAlign_Fill)
+		.Visibility_Lambda([this, Seat]() { return VisibleIf(Screen.Columns[Seat].bShow); })
+		[
+			Items
+		];
+	Columns.Add(Column);
+	// An empty one keeps its place, or the others would no longer be under their wrestlers.
+	return SNew(SBox)
+		.WidthOverride(ColumnWidth)
+		.Padding(FMargin(0.5f * (ColumnWidth - ColumnInside), 0.0f))
+		.Visibility_Lambda([this]() { return VisibleIf(!Screen.Heading.IsEmpty()); })
+		[
+			Column
+		];
+}
+
+TSharedRef<SWidget> SSumoScreens::MakePick(int32 Seat, int32 Index)
+{
+	const auto Line = [this, Seat, Index]() -> const FSumoScreen::FLine*
+	{
+		const FSumoScreen::FColumn& Column = Screen.Columns[Seat];
+		return Column.Lines.IsValidIndex(Index) ? &Column.Lines[Index] : nullptr;
+	};
+	const auto Color = [Line]()
+	{
+		return Line() && Line()->bChosen ? FLinearColor(1.0f, 0.80f, 0.25f) : FLinearColor(0.85f, 0.85f, 0.85f);
+	};
+	return SNew(SHorizontalBox)
+		.Visibility_Lambda([Line]() { return VisibleIf(Line() != nullptr); })
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBox)
+			.WidthOverride(96.0f)
+			[
+				MakeLine(18, [Line]() { return Line() ? Line()->Title : FString(); }, Color)
+			]
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox"))
+				.BorderBackgroundColor_Lambda([Line]() { return FSlateColor(Line() ? Line()->Swatch : FLinearColor::White); })
+				.Visibility_Lambda([Line]() { return VisibleIf(Line() && Line()->bSwatch); })
+				[
+					SNew(SBox).WidthOverride(44.0f).HeightOverride(16.0f)
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.0f, 0.0f, 0.0f, 0.0f)
+			[
+				// The arrows help anyone who can't see the color, and say which way to push.
+				MakeLine(22, [Line]()
+				{
+					return !Line() ? FString() : Line()->bChosen ? FString::Printf(TEXT("< %s >"), *Line()->Choice) : Line()->Choice;
+				}, Color)
+			]
+		];
+}
+
+FVector2f SSumoScreens::MeasureColumns()
+{
+	SlatePrepass(1.0f);
+	FVector2f Most(0.0f, 0.0f);
+	for (const TSharedRef<SWidget>& Column : Columns)
+	{
+		Most = FVector2f::Max(Most, FVector2f(Column->GetDesiredSize()));
+	}
+	return Most;
 }
 
 float SSumoScreens::MeasureCorner()
