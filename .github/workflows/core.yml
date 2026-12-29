@@ -55,10 +55,16 @@ jobs:
           tool=$(find build/core -type f \( -name sumo_hashes -o -name sumo_hashes.exe \) | head -n 1)
           "$tool" 10000 > "hashes-${{ matrix.name }}.txt"
           tail -n 1 "hashes-${{ matrix.name }}.txt"
+      - name: Print the feel report
+        run: |
+          tool=$(find build/core -type f \( -name sumo_feel_report -o -name sumo_feel_report.exe \) | head -n 1)
+          "$tool" Tuning | tee "feel-${{ matrix.name }}.txt"
       - uses: actions/upload-artifact@v6
         with:
           name: hashes-${{ matrix.name }}
-          path: hashes-${{ matrix.name }}.txt
+          path: |
+            hashes-${{ matrix.name }}.txt
+            feel-${{ matrix.name }}.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -77,3 +83,35 @@ jobs:
           merge-multiple: true
           path: hashes
       - run: tools/ci/compare_hashes.sh 100 hashes/hashes-gcc.txt hashes/hashes-clang.txt hashes/hashes-msvc.txt hashes/hashes-sanitizers.txt
+      - run: tools/ci/compare_hashes.sh 17 hashes/feel-gcc.txt hashes/feel-clang.txt hashes/feel-msvc.txt hashes/feel-sanitizers.txt
+
+  # What a change does to the pace, next to main. It shows on the run's page and as a note
+  # on the pull request, so it needs no permission to write anywhere.
+  feel:
+    name: Feel report
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: after
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+      - name: Compare with main
+        run: |
+          for side in before after; do
+            touch "$side.txt"
+            if [ -f "$side/Core/tools/feel_report.cpp" ]; then
+              cmake -S "$side/Core" -B "build-$side" -DSUMO_TESTS=OFF > /dev/null
+              cmake --build "build-$side" --parallel --target sumo_feel_report > /dev/null
+              "build-$side/sumo_feel_report" "$side/Tuning" > "$side.txt" || echo "::warning title=Feel report::The $side report found a problem."
+            fi
+          done
+          after/tools/ci/compare_feel.py before.txt after.txt | tee "$GITHUB_STEP_SUMMARY" > table.md
+          changed=$(grep '| changed |$' table.md | cut --delimiter='|' --fields=2-4 || true)
+          echo "::notice title=Feel report::${changed:-Nothing changed, or main has no report yet. The table is on the summary page.}" | sed --null-data 's/\n\(.\)/%0A\1/g'
