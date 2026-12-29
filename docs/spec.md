@@ -38,7 +38,7 @@ The risk is built in: a full charge that misses carries you toward the edge.
 ### What stops a stalemate
 
 1. **Wobble:** every hit you take makes the next one send you further, like damage in Smash Bros. It fades slowly.
-2. **Shrinking ring:** after 15 seconds with two players, 20 with three and 25 with four, the edge flashes and drops piece by piece until someone falls.
+2. **Shrinking ring:** after 15 seconds with two players, 20 with three and 25 with four, the edge shakes and drops piece by piece until someone falls.
 
 ### Close neighbors
 
