@@ -245,7 +245,8 @@ void ASumoWrestler::ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act)
 	const double Air = FMath::Max(Pose.Location.Z, 0.0);
 	Mark->SetVisibility(Pose.Location.Z > -5.0 && Air < 45.0);
 	Mark->SetWorldLocationAndRotation(FVector(Pose.Location.X, Pose.Location.Y, 0.3), FQuat::Identity);
-	Mark->SetWorldScale3D(FVector(1.0 - 0.01 * Air, 1.0 - 0.01 * Air, 1.0));
+	const double Wide = Pose.Size * (1.0 + 0.25 * Pose.Mega) * (1.0 - 0.01 * Air);
+	Mark->SetWorldScale3D(FVector(Wide, Wide, 1.0));
 }
 
 void ASumoWrestler::ShowPose(const FSumoPose& Pose, const FSumoAct& Act)
@@ -257,7 +258,7 @@ void ASumoWrestler::ShowPose(const FSumoPose& Pose, const FSumoAct& Act)
 		return;
 	}
 	Belly->SetRelativeLocation(BellyMiddle + Pose.BellyShift);
-	Belly->SetRelativeScale3D(FVector(2.0 * BellyRadius * Pose.BellySize / BasicShapeSize));
+	Belly->SetRelativeScale3D(FVector(2.0 * BellyRadius * (Pose.BellySize + 0.2 * Pose.Mega) / BasicShapeSize));
 	const float Flash = static_cast<float>(Pose.Flash);
 	for (UMaterialInstanceDynamic* Coat : Paints)
 	{

@@ -6,7 +6,7 @@ centimeters. Its left is +X."""
 import numpy as np
 
 from shared.parts import Parts
-from shared.shapes import blend, egg, linear, sausage, smooth, vec
+from shared.shapes import blend, egg, linear, onto, sausage, smooth, vec
 
 INK = vec(0.035, 0.014, 0.016)
 PAPER = linear("#fff6e6")
@@ -102,18 +102,29 @@ def body_weights(points, sleeves=True):
     return weights
 
 
-def belly_shapes(points):
-    """How far each point goes when the belly swells or gets pressed flat. Clothes go along with
-    the skin under them, so nothing sinks in or comes loose."""
+def belly_shapes(points, weights=None):
+    """How far each point goes when the belly swells, gets mega or is pressed flat. Clothes go along
+    with the skin right under them, so nothing sinks in or comes loose, and arms and legs stay."""
+    weights = body_weights(points) if weights is None else weights
+    limbs = sum(share for bone, share in weights.items() if bone[-2:] in ("_l", "_r"))
+    away = (1 - np.minimum(limbs, 1)) * (1 - smooth(torso(points), 16, 30))
+    points = onto(torso, points, 8)
     aside, depth, height = points.T
-    away = 1 - smooth(torso(points), 5, 12)
     here = away * smooth(height, 18, 62) * (1 - smooth(height, 66, 128))
     out = (points - vec(0, 0, 74)) * vec(1, 1, 0.45)
     out /= np.linalg.norm(out, axis=1, keepdims=True)
     swell = 15.0 * here * (0.45 + 0.55 * smooth(-depth, -30, 35))
+    # A mega belly is wide, round and low. MegaReach in SumoShow.cpp is how far it comes forward.
+    lower = smooth(80 - height, 0, 30)
+    ahead = smooth(-depth, -30, 30)
+    mega = away[:, None] * np.stack([
+        0.40 * aside * smooth(height, 20, 50) * (1 - smooth(height, 84, 126)),
+        0.25 * (depth + 19) * ahead * smooth(height, 24, 56) * (1 - smooth(height, 88, 130)),
+        0.30 * (height - 80) * (lower * smooth(height, 20, 36) + 0.45 * (1 - lower) * ahead * (1 - smooth(height, 104, 130))),
+    ], -1)
     flat = here * smooth(-depth, -20, 40)
     pressed = np.stack([0.14 * flat * aside, -0.30 * flat * np.minimum(depth, 0), 0.10 * flat * (height - 80)], -1)
-    return {"belly_bulge": swell[:, None] * out, "belly_squash": pressed}
+    return {"belly_bulge": swell[:, None] * out, "belly_mega": mega, "belly_squash": pressed}
 
 
 def add_limb_bones(model, names):

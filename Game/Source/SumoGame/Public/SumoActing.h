@@ -148,6 +148,9 @@ private:
 		FVector LastSpeed = FVector::ZeroVector;
 		bool bKnowsSpot = false;
 		FDangle Hair;
+		// Where each arm pointed in the last frame, the upper and the lower half, seen from the body.
+		FVector ArmWays[2][2];
+		bool bKnowsArms = false;
 
 		FSumoAct Act;
 	};
@@ -159,7 +162,7 @@ private:
 	static void SetFace(FActor& Actor, EMouth Mouth, EEyes Eyes = EEyes::Open);
 	// Puts them in the middle of a dance. Returns how far the body is turned to the left.
 	static double Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, double Own);
-	static void Bend(FActor& Actor, const FSumoPose& Pose);
+	static void Bend(FActor& Actor, const FSumoPose& Pose, double Seconds);
 
 	FActor Actors[sumo::kMostPlayers];
 	double Time = 0.0;
