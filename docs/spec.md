@@ -31,17 +31,17 @@ The risk is built in. A full charge that misses carries you toward the edge, and
 - **Teeter:** at low speed on the rope you windmill your arms for a moment and can still save yourself. A hard hit skips it.
 - **Both out:** whoever crossed last wins. If it's the same instant, replay the round.
 
-### Ridiculous mode
+### Mega belly
 
 - **Earning it:** three perfect blocks, dodges or bumps, in any mix. The count stays from round to round and starts over with a new match. Plain hits don't count.
-- **Seeing it coming:** the belly grows, trembles and runs through all colors, so everyone knows.
+- **Seeing it coming:** the whole wrestler grows by 30% in a quarter of a second and gets a much bigger belly, with a silly face, so everyone knows. They reach that much further too.
 - **Using it:** the 6 seconds start with your first launch, and every launch until then goes 2.5 times as hard. A new round ends it, but one you haven't used yet stays.
 - **Living with it:** a sidestep dodges it, and a perfect block or bump sends all of it back.
-- **Turning it off:** press F2, or View on a controller, until it says `no-ridiculous`.
+- **Turning it off:** press F2, or View on a controller, until it says `no-mega`.
 
 ### What stops a stalemate
 
-1. **Wobble:** every hit you take makes the next one send you further, like damage in Smash Bros. It fades slowly.
+1. **Damage:** every hit you take makes the next one send you further, and you look more beat up. Behind the scenes it is a percentage. It starts over with every round, and there is no number on the screen.
 2. **Shrinking ring:** after 15 seconds with two players, 23 with three and 31 with four, the edge shakes and drops piece by piece until someone falls.
 
 ### Close neighbors
@@ -57,22 +57,22 @@ The bounce is designed, not simulated: a short formula decides each hit, and eve
 1. **Contact:** the game measures how fast the two bellies are closing and who brought the speed.
 2. **Hit pause:** both wrestlers freeze for 3 to 11 frames, longer for bigger hits. Smash does the same, [up to 30 frames](https://ssbwiki.com/Hitlag).
 3. **Squash:** during the pause the bellies flatten against each other and the camera punches in.
-4. **Launch:** both fly apart. The wrestler who drove the hit keeps more ground, and wobble multiplies the distance.
+4. **Launch:** both fly apart. The wrestler who drove the hit keeps more ground, and damage makes the knock harder: at 50% it is half as hard again, and sends you more than twice as far.
 5. **Stun:** the one who got hit has no control for a moment and skids.
 6. **Settle:** the belly jiggles like a spring until it calms down.
 
 ### Values you can change while the game runs
 
-They live in one text file that reloads on save. The standard feel is halfway between the first build you played and its bouncy preset, as you asked after that playtest. The ridiculous range is earned with three perfects.
+They live in one text file that reloads on save. The standard feel is halfway between the first build you played and its bouncy preset, as you asked after that playtest, with damage on top since then. The really silly range is earned with three perfects.
 
 | Value | Start | Turn it up for |
 | --- | --- | --- |
 | Walk speed | 4.2 m/s | A faster, more slippery game |
 | Launch speed, tap to full charge | 3.3 to 9.5 m/s | Bigger commitment and bigger misses |
 | Time to full charge | 0.7 s | More reading of the other player |
-| Bounce strength | 0.675 × closing speed | Longer flights |
+| Bounce strength | 0.55 × closing speed | Longer flights |
 | Smallest pop | 2.1 m/s | Funnier light bumps |
-| Wobble gained per hit | 1.2% per m/s of launch | Shorter rounds |
+| Damage per hit | 2.5% per m/s of knock, so about 22% for a full launch | Shorter rounds |
 | Stun | 0.04 s per m/s of launch | More helpless skidding |
 | Hit pause | 3 to 11 frames | Heavier hits |
 | Perfect bump window | 5 frames | An easier counter |
@@ -229,9 +229,9 @@ Each milestone ends with something you play, and the next one's tickets wait unt
 | --- | --- | --- | --- |
 | **0. It runs** (passed December 28) | A Linux build with two capsules on a disc, moving in step on two copies | Does it start on your machine? Is getting a build easy? | Build setup, engine version |
 | **1. First bounce** (passed December 28) | Two gray capsules on one screen, with charge, launch, hit pause, squash and one thud sound, and sliders for the feel | Do you laugh? Do you want another go? | Every bounce value, the one-button idea |
-| **2. Couch match** (played December 28, one more round on the feel) | A full match for two to four on one couch: title screen, joining with controllers, best of three, round clock, shrinking ring, blocks and sidesteps, and a ridiculous mode to earn | Round length, the shrinking ring, blocking and dodging, ridiculous mode, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
+| **2. Couch match** (played December 28, one more round on the feel) | A full match for two to four on one couch: title screen, joining with controllers, best of three, round clock, shrinking ring, blocks and sidesteps, and a mega belly to earn | Round length, the shrinking ring, blocking and dodging, the mega belly, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
 | **3. The look** | One finished wrestler, a ring, camera work and real sound | Style, telling the players apart, and whether big hits read clearly | Art direction, belly motion, camera |
-| **4. Reasons to replay** | Four different wrestlers and more to do on one couch, with power-ups if ridiculous mode isn't enough | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
+| **4. Reasons to replay** | Four different wrestlers and more to do on one couch, with power-ups if mega belly isn't enough | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
 | **5. Online** | The finished match against a friend in another house, joined by room code | Where lag stops feeling fair, and whether drops make sense | Input delay, how corrections are hidden, whether rollback stays |
 | **6. Ready for strangers** | A Steam test build with settings, controller prompts and crash reports, and a try of Steam Remote Play Together, where a friend joins your couch match from another house | Would you hand this to someone you don't know? | Launch scope, price, platforms |
 

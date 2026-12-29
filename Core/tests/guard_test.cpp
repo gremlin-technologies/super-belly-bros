@@ -57,10 +57,10 @@ struct Met {
 };
 
 // Blue taps, and red arrives this many ticks later. Stops on the tick they meet.
-Met Meet(int ticks, SimInput tap, const SimTuning& tuning = OpenGround(), Fixed speed = kFull, bool super = false) {
+Met Meet(int ticks, SimInput tap, const SimTuning& tuning = OpenGround(), Fixed speed = kFull, bool mega = false) {
     Met met;
     SimState state = Coming(ticks, speed);
-    state.wrestlers[0].super = super ? 1 : 0;
+    state.wrestlers[0].mega_launch = mega ? 1 : 0;
     state = Run(state, {SimInput{}, tap}, 1, tuning, &met.seen);
     met.after = ticks > 1 ? Run(state, {}, ticks - 1, tuning, &met.seen) : state;
     return met;
@@ -327,13 +327,27 @@ TEST(Guard, WalkingIntoABlockIsNoPerfectOne) {
     CHECK_EQ(state.wrestlers[1].counter, 0U);
 }
 
-TEST(Guard, ARidiculousLaunchGetsThroughABlockButNotAPerfectOne) {
+TEST(Guard, AMegaLaunchGetsThroughABlockButNotAPerfectOne) {
     const Fixed calm = Flight(Meet(12, Guard()), 1);
     const Met block = Meet(12, Guard(), OpenGround(), kFull, true);
     CHECK(Flight(block, 1) > calm * Fixed::FromRatio(3, 2));
     const Met perfect = Meet(4, Guard(), OpenGround(), kFull, true);
     CHECK_EQ(Speed(perfect.after.wrestlers[1]), Fixed());
     CHECK(Flight(perfect, 0) > Flight(Meet(4, Guard()), 0) * Fixed::FromRatio(3, 2));
+}
+
+TEST(Guard, APerfectOneHurtsOnlyTheLauncher) {
+    const Fixed open = Damage(Meet(12, {}).after.wrestlers[1]);
+    const Met block = Meet(12, Guard());
+    CHECK(Damage(block.after.wrestlers[1]) > Fixed());
+    CHECK(Damage(block.after.wrestlers[1]) * Fixed::FromInt(3) < open);
+    CHECK(Damage(block.after.wrestlers[0]) > Fixed());
+    const Met perfect = Meet(4, Guard());
+    CHECK_EQ(Damage(perfect.after.wrestlers[1]), Fixed());
+    CHECK(Damage(perfect.after.wrestlers[0]) > Damage(block.after.wrestlers[0]));
+    // Nobody touches anyone in a dodge.
+    const Met dodge = Meet(4, Guard(0, 127));
+    CHECK_EQ(Damage(dodge.after.wrestlers[0]) + Damage(dodge.after.wrestlers[1]), Fixed());
 }
 
 // Nobody loses by the step alone, however close to the rope.

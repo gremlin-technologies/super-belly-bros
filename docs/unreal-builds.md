@@ -53,8 +53,12 @@ or tap it with a direction to step out of the way. Right at them it stays a bloc
 moment it is a perfect one, and the next press of belly is a full launch at once. A tap when
 nothing comes leaves you open.
 
-Three perfect blocks, dodges or bumps earn ridiculous mode. Its 6 seconds start with your next
-launch, and every launch in it goes 2.5 times as hard. Your count stands under your score.
+Three perfect blocks, dodges or bumps earn a mega belly. You grow by 30% and reach that much
+further, and every launch goes 2.5 times as hard. Its 6 seconds start with your next launch. Your
+count stands under your score.
+
+Every hit you take makes the next one send you further, until the next round. Clean hits and perfect
+timing cost you nothing.
 
 Any of these work together. A keyboard has room for two, so a third and a fourth player need
 controllers. If a controller comes unplugged, the match waits until it's
@@ -66,9 +70,9 @@ without that player.
 All of this works while you play.
 
 - **F2, or View on a controller:** the next preset: `bouncy`, `no-blocks`,
-  `no-ridiculous`, `ridiculous`, `roomy` and `soft`, and then the values without a preset. `roomy` is the
-  standard feel in a wider ring, for longer rounds. `no-ridiculous` is the standard feel
-  without ridiculous mode, and `no-blocks` is the one without the second button.
+  `no-mega`, `ridiculous`, `roomy` and `soft`, and then the values without a preset. `roomy` is the
+  standard feel in a wider ring, for longer rounds. `no-mega` is the standard feel
+  without mega bellies, and `no-blocks` is the one without the second button.
 - **F1 or Tab:** a slider for every value. Hover over one to see what it does. **Save** keeps
   your values as a preset of your own, and **Copy** gives you the changes as text for an issue.
 - **A text editor:** the files are in `Sumo/Tuning`. The game picks up a saved file right

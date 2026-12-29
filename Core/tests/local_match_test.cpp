@@ -69,7 +69,7 @@ TEST(LocalMatch, PassesOnEveryEventOnce) {
     }
     CHECK_EQ(HashState(match.Current()), kScriptedMatchHash);
     // The same count as the separate Python version of the rules.
-    CHECK_EQ(hits, 7);
+    CHECK_EQ(hits, 8);
 }
 
 TEST(LocalMatch, ANewRoundStartsOnTheMarksWithoutASlide) {

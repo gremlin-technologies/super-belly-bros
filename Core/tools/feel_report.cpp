@@ -45,7 +45,8 @@ struct Totals {
     // Hits at least 0.8 strong, and how far the other one flew before getting control back.
     std::int64_t full_hits = 0;
     std::int64_t full_flight = 0;
-    std::int64_t wobble = 0;
+    // Of everyone who went out, at that moment.
+    std::int64_t damage = 0;
 };
 
 void PlayRound(const SimTuning& tuning, const std::vector<bots::Skill>& skills, std::uint64_t seed,
@@ -94,6 +95,7 @@ void PlayRound(const SimTuning& tuning, const std::vector<bots::Skill>& skills, 
             case SimEvent::Type::kRingOut:
                 ++totals.outs;
                 totals.credits += event.other != SimEvent::kNobody ? 1 : 0;
+                totals.damage += Damage(state.wrestlers[event.player]).Raw();
                 totals.first_out += anyone_out ? 0 : state.tick;
                 anyone_out = true;
                 break;
@@ -104,13 +106,10 @@ void PlayRound(const SimTuning& tuning, const std::vector<bots::Skill>& skills, 
     totals.hits += hits;
     totals.one_hit += hits <= 1 ? 1 : 0;
     totals.ticks.push_back(state.tick);
-    Fixed wobble;
     std::size_t winner = kMostPlayers;
     for (std::size_t i = 0; i < state.players; ++i) {
-        wobble = Max(wobble, state.wrestlers[i].wobble);
         winner = state.wrestlers[i].out == 0 ? i : winner;
     }
-    totals.wobble += wobble.Raw();
     totals.shrunk += RingNow(state, tuning).radius < RingRadius(state.players, tuning) ? 1 : 0;
     if (state.reset == 0) {
         ++totals.stuck;
@@ -148,13 +147,18 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
     int perfect = 0;
     int earned = 0;
     int used = 0;
-    // Matches with ridiculous mode in them, and those that the first one to get it won.
+    // Matches with a mega belly in them, and those that the first one to get it won.
     int with_mode = 0;
     int first_won = 0;
     // Only launches during a round. After it, nobody can be hit.
     int launched = 0;
     int landed = 0;
     int ended = 0;
+    // Rounds with a ring-out, those with at most one hit in them, and the ring-outs.
+    int decided = 0;
+    int one_hit = 0;
+    int outs = 0;
+    std::int64_t damage = 0;
     for (int match = 0; match < matches; ++match) {
         std::vector<bots::Bot> bots;
         for (std::size_t i = 0; i < players; ++i) {
@@ -162,17 +166,19 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
         }
         SimState state = StartMatch(static_cast<std::uint32_t>(players), tuning);
         int played = 1;
-        // Who is on their way from a ridiculous hit, with no other hit since.
+        // Who is on their way from a hit by one, with no other hit since.
         std::array<bool, kMostPlayers> flying{};
-        std::uint8_t super_hit = SimEvent::kNobody;
+        std::uint8_t mega_hit = SimEvent::kNobody;
         std::uint8_t first = SimEvent::kNobody;
         std::array<bool, kMostPlayers> unused{};
+        int hits = 0;
         while (state.won_by == 0 && state.tick < 20 * kLongestRound) {
             SimInputs inputs;
             for (std::size_t i = 0; i < players; ++i) {
                 inputs[i] = bots[i].Press(state, tuning);
             }
             EventList events;
+            const SimState before = state;
             state = Step(state, inputs, tuning, &events);
             for (const SimEvent& event : events) {
                 played += event.type == SimEvent::Type::kRoundStarted ? 1 : 0;
@@ -180,28 +186,36 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
                                    event.type == SimEvent::Type::kPerfectBump
                                ? 1
                                : 0;
-                if (event.type == SimEvent::Type::kSuperStarted) {
+                if (event.type == SimEvent::Type::kMegaStarted) {
                     ++earned;
                     unused[event.player] = true;
                     first = first == SimEvent::kNobody ? event.player : first;
-                } else if (event.type == SimEvent::Type::kSuperLaunched && state.reset == 0 && state.won_by == 0) {
+                } else if (event.type == SimEvent::Type::kMegaLaunched && state.reset == 0 && state.won_by == 0) {
                     ++launched;
                     used += unused[event.player] ? 1 : 0;
                     unused[event.player] = false;
                 }
-                if (event.type == SimEvent::Type::kSuperHit) {
+                if (event.type == SimEvent::Type::kMegaHit) {
                     ++landed;
-                    super_hit = event.other;
+                    mega_hit = event.other;
                 } else if (event.type == SimEvent::Type::kBellyHit) {
-                    // kSuperHit comes right before the kBellyHit it belongs to.
-                    flying[event.player] = super_hit == event.player;
-                    flying[event.other] = super_hit == event.other;
-                    super_hit = SimEvent::kNobody;
+                    // kMegaHit comes right before the kBellyHit it belongs to.
+                    flying[event.player] = mega_hit == event.player;
+                    flying[event.other] = mega_hit == event.other;
+                    mega_hit = SimEvent::kNobody;
+                    ++hits;
                 } else if (event.type == SimEvent::Type::kRingOut) {
                     ended += flying[event.player] ? 1 : 0;
+                    ++outs;
+                    damage += Damage(state.wrestlers[event.player]).Raw();
                 } else if (event.type == SimEvent::Type::kRoundStarted) {
                     flying.fill(false);
+                    hits = 0;
                 }
+            }
+            if (state.reset > 0 && before.reset == 0 && before.won_by == 0) {
+                ++decided;
+                one_hit += hits <= 1 ? 1 : 0;
             }
         }
         with_mode += first != SimEvent::kNobody ? 1 : 0;
@@ -227,13 +241,16 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
     Row("Rounds in the longest match", std::to_string(most));
     Row("Matches where everyone won a round", Share(shared * 100, matches) + "%");
     Row("Perfect blocks, dodges and bumps per match", Share(perfect, matches));
-    Row("Matches with ridiculous mode in them", Share(with_mode * 100, matches) + "%");
-    Row("Ridiculous modes earned per match", Share(earned, matches));
+    Row("Matches with a mega belly in them", Share(with_mode * 100, matches) + "%");
+    Row("Mega bellies earned per match", Share(earned, matches));
     Row("Earned ones that get used", Share(used * 100, earned) + "%");
     Row("Matches won by the first one who gets it", Share(first_won * 100, with_mode) + "%");
-    Row("Ridiculous launches made per match", Share(launched, matches));
-    Row("Ridiculous launches that land", Share(landed * 100, launched) + "%");
+    Row("Launches in it per match", Share(launched, matches));
+    Row("Launches in it that land", Share(landed * 100, launched) + "%");
     Row("Landed ones that send someone out", Share(ended * 100, landed) + "%");
+    Row("Ring-outs that a mega belly caused", Share(ended * 100, outs) + "%");
+    Row("Rounds over after one hit or none", Share(one_hit * 100, decided) + "%");
+    Row("Damage of whoever goes out", Share(damage * 100, static_cast<std::int64_t>(outs) * Fixed::kOneRaw) + "%");
 }
 
 // How styles of playing do against someone who only attacks, and against someone who does a bit
@@ -327,7 +344,7 @@ int main(int count, char** words) {
     Row("Launches that miss", Share(even.misses * 100, even.launches) + "%");
     Row("Hits that are perfect bumps", Share(even.perfect * 100, even.hits) + "%");
     Row("Flight after a hard hit", Share(even.full_flight, even.full_hits * Fixed::kOneRaw) + " m");
-    Row("Wobble at the end of a round", Share(even.wobble, static_cast<std::int64_t>(rounds) * Fixed::kOneRaw));
+    Row("Damage of whoever goes out", Share(even.damage * 100, static_cast<std::int64_t>(even.outs) * Fixed::kOneRaw) + "%");
     Row("Teeters per round", Share(even.teeters, rounds));
     Row("Teeters saved", Share(even.saves * 100, even.teeters) + "%");
     const int decided = std::accumulate(even.wins.begin(), even.wins.end(), 0);

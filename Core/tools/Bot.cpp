@@ -67,12 +67,13 @@ void Bot::Decide(const SimState& seen, const SimTuning& tuning) {
     const std::uint32_t roll = random_.Below(100);
     side_ = random_.Below(2) == 0 ? 1 : -1;
     const Fixed apart = Length(seen.wrestlers[player_].position - seen.wrestlers[target_].position);
-    const Fixed close = tuning.belly_radius * Percent(330);
+    const Fixed close = tuning.belly_radius * Percent(130) + BellyReach(seen.wrestlers[player_], tuning) +
+                        BellyReach(seen.wrestlers[target_], tuning);
     // Up close there's no time for a full charge, so they go for quick ones.
-    // In ridiculous mode every launch counts, so they only attack.
-    const bool super = seen.wrestlers[player_].ridiculous > 0;
+    // With a mega belly every launch counts, so they only attack.
+    const bool mega = seen.wrestlers[player_].mega > 0;
     const bool open = seen.wrestlers[target_].recover > 0;
-    if (!open && !super && apart < close && random_.Below(100) < skill_.guard) {
+    if (!open && !mega && apart < close && random_.Below(100) < skill_.guard) {
         // This close a quick launch is likely, and it comes too fast to see.
         plan_ = Plan::kGuard;
         steps_ = random_.Below(2) == 0;
@@ -80,7 +81,7 @@ void Bot::Decide(const SimState& seen, const SimTuning& tuning) {
         return;
     }
     const bool attacks = open || skill_.attack >= 100 || random_.Below(100) < skill_.attack;
-    if (attacks && (super || roll < (apart < close ? 75U : 60U))) {
+    if (attacks && (mega || roll < (apart < close ? 75U : 60U))) {
         plan_ = Plan::kCharge;
         const std::uint32_t full =
             static_cast<std::uint32_t>((tuning.charge_time * Fixed::FromInt(kTicksPerSecond)).Raw() / Fixed::kOneRaw);
@@ -115,6 +116,8 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
     const Wrestler& other = seen.wrestlers[target_];
     const Vec2 to_other = other.position - me.position;
     const Fixed apart = Length(to_other);
+    // How far apart they are when the bellies meet.
+    const Fixed touch = BellyReach(me, tuning) + BellyReach(other, tuning);
     const Vec2 ahead = Normalized(to_other);
     const Vec2 aside = Vec2{-ahead.y, ahead.x} * Fixed::FromInt(side_);
     const Fixed from_middle = Length(me.position);
@@ -138,7 +141,7 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
         answered_ = true;
         if (random_.Below(100) < skill_.alert) {
             // Contact is this many ticks away, counting from what it sees.
-            const Fixed gap = Max(apart - tuning.belly_radius * Fixed::FromInt(2), Fixed());
+            const Fixed gap = Max(apart - touch, Fixed());
             const Fixed ticks = gap / Max(Length(their_way), Fixed::FromInt(1)) * Fixed::FromInt(kTicksPerSecond);
             const std::int32_t contact = ticks.Raw() / Fixed::kOneRaw - static_cast<std::int32_t>(late);
             const std::int32_t slip = static_cast<std::int32_t>(random_.Below(2 * skill_.timing_error + 1)) -
@@ -157,7 +160,7 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
     }
 
     // Someone in reach charges. Most launches come before anyone can react, so it guesses when.
-    const Fixed reach = tuning.belly_radius * Fixed::FromInt(2) + tuning.launch_full * tuning.launch_time;
+    const Fixed reach = touch + tuning.launch_full * tuning.launch_time;
     if (other.charge == 0) {
         guessed_ = false;
     } else if (!guessed_ && apart < reach && plan_ != Plan::kGuard) {
@@ -172,7 +175,7 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
     if (skill_.guard > 0 && really.launch == 1 && random_.Below(100) < skill_.reads) {
         const Vec2 between = me.position - really.position;
         const Fixed speed = Dot(really.velocity, Normalized(between));
-        const Fixed gap = Max(Length(between) - tuning.belly_radius * Fixed::FromInt(2), Fixed());
+        const Fixed gap = Max(Length(between) - touch, Fixed());
         if (speed > Length(really.velocity) * Percent(80) && gap < speed * tuning.launch_time) {
             const std::int32_t contact = (gap / speed * Fixed::FromInt(kTicksPerSecond)).Raw() / Fixed::kOneRaw;
             const std::int32_t slip = static_cast<std::int32_t>(random_.Below(2 * skill_.timing_error + 1)) -

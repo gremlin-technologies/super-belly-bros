@@ -31,7 +31,7 @@ struct SUMOGAME_API FSumoPose
 	FVector BellyShift = FVector::ZeroVector;
 	// 0 is their own color, 1 is white.
 	double Flash = 0.0;
-	// How much of the belly is in the colors of a ridiculous launch, and which one, in degrees
+	// How much of the belly is in the colors of a mega belly, and which one, in degrees
 	// around the color wheel.
 	double Rainbow = 0.0;
 	double Hue = 0.0;

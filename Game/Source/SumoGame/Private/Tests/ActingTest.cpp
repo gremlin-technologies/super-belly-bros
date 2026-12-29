@@ -96,7 +96,7 @@ bool FSumoActingTest::RunTest(const FString& Parameters)
 	Check(TEXT("blocks"), EMouth::Pressed, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.guard = 5; It.step = sumo::Wrestler::kBlock; });
 	Check(TEXT("steps aside"), EMouth::Smug, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.guard = 5; It.step = sumo::Wrestler::kStep; });
 	Check(TEXT("did it perfectly"), EMouth::Smug, EEyes::Happy, [](sumo::SimState&, sumo::Wrestler&) {}, {{EType::kPerfectBlock, 0}});
-	Check(TEXT("is ridiculous"), EMouth::Mad, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.ridiculous = 200; });
+	Check(TEXT("has a mega belly"), EMouth::Mad, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.mega = 200; });
 	Check(TEXT("falls"), EMouth::Shock, EEyes::Open, [](sumo::SimState&, sumo::Wrestler& It) { It.out = 1; });
 	const double Facing = Check(TEXT("wins"), EMouth::Laugh, EEyes::Happy,
 		[](sumo::SimState& State, sumo::Wrestler& It) { State.reset = 60; State.wrestlers[1].out = 1; It.launch = 5; });

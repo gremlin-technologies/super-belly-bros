@@ -18,6 +18,74 @@ owner can still change it.
   the body lets them. Close to the belly the hands lie flat on it.
 - **The arms of a model start away from the belly,** or the two would melt together.
 - **`Sumo.Arms` measures it** on the real models, and a build stops at 1.5 cm.
+## 2026-12-29: Damage (SUMO-85)
+
+This replaces wobble, which added about 13% to the next knock for a full launch and faded.
+
+### Settled
+
+- **Whoever takes hits gets easier to knock off,** and looks more beat up. Behind the scenes it is
+  a percentage.
+- **There is no HP.** A round is still only won by a ring-out.
+
+### Defaults
+
+- **At 100% a knock is twice as hard,** and 150% is the most. On open ground a full launch sends someone fresh
+  1.7 m, 3.9 m at 50% and 6.8 m at 100%. The ring of two is 4.55 m from the middle to the rope.
+- **2.5% for each m/s of knock.** A full launch into someone standing costs 22%, a quick tap 10%. What a hit costs
+  doesn't grow with the damage they already have.
+- **Landing a clean hit costs nothing,** and neither does a perfect block, dodge or bump. Whoever runs into
+  one pays for it. A normal block costs a little, and a clash costs both.
+- **It never fades, and starts at 0% in every round.** There is no number on the screen.
+- **`bounce` goes from 0.675 to 0.55,** so the first hits send you less far than before and the later
+  ones further. From about 15% on, a full launch hits harder than it used to. The presets `bouncy` and
+  `soft` move along with it.
+- **What it does, in 1,000 bot rounds each,** together with mega belly's size where a match has one:
+
+  | | Two | Three | Four |
+  | --- | --- | --- | --- |
+  | Round length | 8.2 s, was 8.8 | 14.3 s, was 15.7 | 19.3 s, was 21.1 |
+  | Hits in a round | 10, was 10 | 22, was 25 | 38, was 43 |
+  | Rounds over after one hit | 3%, was 6% | 0%, was 0% | 0%, was 0% |
+  | Rounds that reach the shrinking ring | 5%, was 10% | 3%, was 10% | 2%, was 5% |
+  | Damage of whoever goes out | 88% | 115% | 132% |
+
+- **In a match, a mega belly causes 28% of the ring-outs with two,** 37% with three and 39% with four.
+  7% of the rounds of two end on the first hit there. The first one who gets a mega belly wins 81%
+  of the matches of two, 54% with three and 35% with four.
+- **Good timing still beats only attacking,** and blocking blindly still loses to it. Never attacking
+  first got better: with good timing it wins 57% to 62% against someone who only attacks.
+- **`damage_gain` and `damage_most` change it,** and 0 for the first turns it off.
+
+## 2026-12-29: Mega belly (SUMO-84)
+
+This replaces ridiculous mode, in name and in looks. How it is earned and how long it lasts stay the
+same, so SUMO-68 below still counts for that.
+
+### Settled
+
+- **It is called mega belly.** The fighter gets a bigger belly and grows by 30%. The funny face stays.
+
+### Defaults
+
+- **The huge launches stay:** 2.5 times as hard and 1.2 times as fast.
+- **Size is part of the rules,** so a hit lands where the drawing says it does. The belly of
+  someone 30% bigger reaches 30% further: 0.98 m instead of 0.75. `MegaSize` in the core gives the
+  size, and whoever draws a wrestler scales it by that.
+- **They grow in a quarter of a second,** softly, and shrink the same way. It stands still in a hit
+  pause. Growing next to someone pushes both away and never counts as a hit.
+- **The rope still goes by the middle of the body,** so being big doesn't make you fall sooner.
+- **The size hardly changes who wins.** In 400 bot matches each, with ridiculous mode before it:
+
+  | | Two | Three | Four |
+  | --- | --- | --- | --- |
+  | Matches won by the first one who gets it | 79%, was 77% | 54%, was 49% | 37%, was 37% |
+  | Launches in it that land | 67%, was 64% | 63%, was 62% | 64%, was 61% |
+  | Of those, that send someone out | 92%, was 97% | 81%, was 83% | 72%, was 73% |
+  | Match length | 26 s, was 26 | 78 s, was 80 | 122 s, was 116 |
+
+- **`mega_size`, `mega_grow`, `mega_power` and `mega_time` change it,** and the preset `no-mega` turns
+  it off. The preset `ridiculous` keeps its name, because it is only about how bouncy everything is.
 
 ## 2026-12-29: Dressing up (SUMO-80)
 
@@ -50,8 +118,8 @@ owner can still change it.
 
 - **8 heads, 6 bodies and 6 pairs of shoes,** each a model of its own on the same joints, so all of
   them go together. Hair comes with the head.
-- **The player's color is on the clothes and on a ring on the floor,** whatever they wear. In
-  ridiculous mode the skin runs through the rainbow, and the clothes keep their color.
+- **The player's color is on the clothes and on a ring on the floor,** whatever they wear. With
+  a mega belly the skin runs through the rainbow, and the clothes keep their color.
 - **Eight skin colors, two of them silly ones,** and eight for hair. A face makes its own blush and
   lips from the skin, so every color works on every head.
 - **Four victory dances.** The winner turns to the camera for it.
