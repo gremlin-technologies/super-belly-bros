@@ -776,9 +776,9 @@ void FSumoActing::Hurt(FActor& Actor, double Damage, double Seconds)
 		const double Drag = Wanted > 0.0 ? 14.0 : 60.0;
 		double& Value = Actor.Bruise[Stage];
 		double& Speed = Actor.BruiseSpeed[Stage];
-		for (double Left = FMath::Min(Seconds, 0.25); Left > 0.0; Left -= 1.0 / 120.0)
+		for (double Rest = FMath::Min(Seconds, 0.25); Rest > 0.0; Rest -= 1.0 / 120.0)
 		{
-			const double Step = FMath::Min(Left, 1.0 / 120.0);
+			const double Step = FMath::Min(Rest, 1.0 / 120.0);
 			Speed += Step * (Pull * (Wanted - Value) - Drag * Speed);
 			Value += Step * Speed;
 		}
