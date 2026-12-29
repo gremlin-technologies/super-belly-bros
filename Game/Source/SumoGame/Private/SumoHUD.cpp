@@ -33,7 +33,7 @@ void ASumoHUD::DrawHUD()
 		if (Feet.Z > -100.0)
 		{
 			const FVector Head = Project(Feet + FVector(0.0, 0.0, MarkerHeight), false);
-			const FString Name = FSumoScreen::OverTheHead(Player, State.wrestlers[Player], Game->GetRules());
+			const FString Name = FSumoScreen::OverTheHead(Player, State.wrestlers[Player]);
 			DrawCentered(Name, Head.Y, Head.X, FSumoScreen::TextColor(Player));
 		}
 	}

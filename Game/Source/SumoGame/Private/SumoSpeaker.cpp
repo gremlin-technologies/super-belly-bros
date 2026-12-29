@@ -80,8 +80,12 @@ void ASumoSpeaker::OnEvent(const sumo::SimEvent& Event, const sumo::ShowTuning& 
 	case EType::kPerfectDodge:
 		PlayNext(SumoSynth::Chirp(1.3 * Volume, 1.25 * Pitch));
 		break;
-	case EType::kSuperEarned:
+	case EType::kSuperStarted:
 		PlayNext(SumoSynth::Charge(0.5, Volume, 1.6 * Pitch));
+		PlayNext(SumoSynth::Chirp(Volume, 1.5 * Pitch));
+		break;
+	case EType::kSuperEnded:
+		PlayNext(SumoSynth::Fall(0.5 * Volume, 0.6 * Pitch));
 		break;
 	case EType::kSuperLaunched:
 		PlayNext(SumoSynth::Launch(1.0, Volume, 0.6 * Pitch));

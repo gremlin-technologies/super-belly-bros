@@ -98,6 +98,20 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 		Rounds += State.wrestlers[Player].wins;
 		Standing = State.wrestlers[Player].out == 0 ? Player : Standing;
 	}
+	const uint32 Needed = static_cast<uint32>(FMath::Max(Rules.perfects_needed.Raw() / sumo::Fixed::kOneRaw, 0));
+	const uint32 Whole = static_cast<uint32>(FMath::Max(Rules.super_time.Raw() / sumo::Fixed::kOneRaw, 0)) * sumo::kTicksPerSecond;
+	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
+	{
+		const sumo::Wrestler& Wrestler = State.wrestlers[Player];
+		if (Wrestler.ridiculous > 0)
+		{
+			Screen.Chips[Player].Below = FString::Printf(TEXT("Ridiculous! %u"), ToSeconds(Wrestler.ridiculous));
+		}
+		else if (Needed > 0)
+		{
+			Screen.Chips[Player].Below = FString::Printf(TEXT("Perfect: %u of %u"), Wrestler.perfects, Needed);
+		}
+	}
 	const bool bFirstRound = Goal > 0 && Rounds == 0;
 	if (bFirstRound && State.reset == 0 && State.clock < HintTicks)
 	{
@@ -106,6 +120,14 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 			Screen.Chips[Player].Below = BothButtons(Seats.DeviceOf(Player));
 		}
 		Screen.BelowBanner = HowToPlay;
+	}
+
+	// For a second from the first launch of it.
+	int32 Unleashed = INDEX_NONE;
+	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
+	{
+		const uint32 Left = State.wrestlers[Player].ridiculous;
+		Unleashed = Left < Whole && Left + sumo::kTicksPerSecond > Whole ? Player : Unleashed;
 	}
 
 	const sumo::Ring Ring = sumo::RingNow(State, Rules);
@@ -149,6 +171,11 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	else if (Goal > 0 && State.clock < GoTicks)
 	{
 		Screen.Banner = TEXT("Bump!");
+	}
+	else if (Unleashed != INDEX_NONE)
+	{
+		Screen.Banner = FString::Printf(TEXT("P%d is ridiculous!"), Unleashed + 1);
+		Screen.BannerColor = FSumoScreen::TextColor(Unleashed);
 	}
 	else if (Ring.warns && Ring.radius == sumo::RingRadius(State.players, Rules))
 	{
@@ -209,14 +236,14 @@ bool FSumoScreen::IsOnTheLeft(int32 Player) const
 	return Player < (PlayersShown() + 1) / 2;
 }
 
-FString FSumoScreen::OverTheHead(int32 Player, const sumo::Wrestler& Wrestler, const sumo::SimTuning& Rules)
+FString FSumoScreen::OverTheHead(int32 Player, const sumo::Wrestler& Wrestler)
 {
 	if (Wrestler.counter > 0)
 	{
 		// For as long as it gives them a full charge at once.
 		return TEXT("Perfect!");
 	}
-	return FString::Printf(TEXT("P%d%s"), Player + 1, sumo::HasSuper(Wrestler, Rules) ? TEXT(" !!!") : TEXT(""));
+	return FString::Printf(TEXT("P%d%s"), Player + 1, Wrestler.ridiculous > 0 ? TEXT(" !!!") : TEXT(""));
 }
 
 FString FSumoScreen::ButtonName(int32 Device)

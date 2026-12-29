@@ -122,12 +122,11 @@ struct SimTuning {
     Fixed stumble_time = Fixed::FromRatio(50, 100);
     Fixed stumble_drag = Fixed::FromRatio(5, 10);
 
-    // Clean hits in a row that earn one ridiculous launch. A perfect bump counts double. With 0
-    // there are no combos.
-    Fixed combo_needed = Fixed();
-    // How strong a hit has to be to count, and to end the other one's row. 1 is a full launch
-    // into someone who stands still.
-    Fixed combo_strength = Fixed::FromRatio(45, 100);
+    // Perfect blocks, dodges and bumps that earn ridiculous mode. With 0 nobody ever gets it.
+    Fixed perfects_needed = Fixed();
+    // How long it lasts, in seconds from their first launch. The time stands still in a hit
+    // pause, and a new round ends it.
+    Fixed super_time = Fixed::FromInt(6);
     // How much further a ridiculous launch sends them, and how much faster it goes.
     Fixed super_power = Fixed::FromRatio(25, 10);
     Fixed super_speed = Fixed::FromRatio(12, 10);
@@ -208,8 +207,8 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("counter_time", tuning.counter_time);
     visit("stumble_time", tuning.stumble_time);
     visit("stumble_drag", tuning.stumble_drag);
-    visit("combo_needed", tuning.combo_needed);
-    visit("combo_strength", tuning.combo_strength);
+    visit("perfects_needed", tuning.perfects_needed);
+    visit("super_time", tuning.super_time);
     visit("super_power", tuning.super_power);
     visit("super_speed", tuning.super_speed);
     visit("ring_radius", tuning.ring_radius);
@@ -264,9 +263,12 @@ struct Wrestler {
     // Who hit them last this round, counting from 1. 0 is nobody. They get the credit for a
     // ring-out.
     std::uint32_t hit_by = 0;
-    // Clean hits in a row this round, up to combo_needed. Then the next full launch is
-    // ridiculous.
-    std::uint32_t combo = 0;
+    // Perfect blocks, dodges and bumps so far. perfects_needed of them start ridiculous mode, and
+    // the count is back at 0. It stays from round to round.
+    std::uint32_t perfects = 0;
+    // Ticks left of ridiculous mode, in which every launch is a ridiculous one. They start to
+    // run at the first launch, and until then it stays from round to round too.
+    std::uint32_t ridiculous = 0;
     // 1 during a ridiculous launch.
     std::uint32_t super = 0;
     // Rounds won.
@@ -334,7 +336,8 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.out);
         visit(wrestler.pause);
         visit(wrestler.hit_by);
-        visit(wrestler.combo);
+        visit(wrestler.perfects);
+        visit(wrestler.ridiculous);
         visit(wrestler.super);
         visit(wrestler.wins);
     }
@@ -364,8 +367,9 @@ struct SimEvent {
         // A launch by other went past player.
         kDodged,
         kPerfectDodge,
-        // player has earned a ridiculous launch.
-        kSuperEarned,
+        // Ridiculous mode starts for player, and it ends.
+        kSuperStarted,
+        kSuperEnded,
         // Comes with kLaunched.
         kSuperLaunched,
         // Comes with kBellyHit. player sent other flying with all of it, by launching or by a
@@ -420,9 +424,6 @@ private:
     std::array<SimEvent, kMost> events_;
     std::size_t count_ = 0;
 };
-
-// Whether their next full launch is ridiculous.
-SUMO_API bool HasSuper(const Wrestler& wrestler, const SimTuning& tuning);
 
 // How full a charge is, from 0 to 1.
 SUMO_API Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning);
