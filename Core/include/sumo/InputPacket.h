@@ -14,6 +14,8 @@ namespace sumo {
 
 struct InputPacket {
     static constexpr std::uint8_t kVersion = 1;
+    // Two copies share a match, with one player each.
+    static constexpr std::uint8_t kPlayers = 2;
     static constexpr std::size_t kMostInputs = 64;
     static constexpr std::size_t kHeaderSize = 26;
     static constexpr std::size_t kInputSize = 3;

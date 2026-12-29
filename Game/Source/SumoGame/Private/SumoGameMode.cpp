@@ -57,7 +57,7 @@ void ASumoGameMode::StartPlay()
 	Speaker = World->SpawnActor<ASumoSpeaker>();
 	StartTuning();
 
-	const FLinearColor Colors[sumo::kPlayerCount] = {
+	const FLinearColor Colors[] = {
 		FLinearColor(0.80f, 0.12f, 0.08f),
 		FLinearColor(0.05f, 0.25f, 0.80f),
 	};
@@ -342,7 +342,7 @@ FVector ASumoGameMode::GetShownLocation(int32 Player) const
 
 void ASumoGameMode::ShowMatch(double Seconds)
 {
-	const FVector Shown[sumo::kPlayerCount] = {GetShownLocation(0), GetShownLocation(1)};
+	const FVector Shown[] = {GetShownLocation(0), GetShownLocation(1)};
 	Show.Update(Seconds, GetMatchState(), Shown);
 	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
 	{

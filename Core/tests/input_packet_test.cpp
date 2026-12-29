@@ -95,7 +95,7 @@ TEST(InputPacket, SurvivesRandomBytes) {
         }
         InputPacket read;
         if (ReadPacket(bytes.data(), bytes.size(), read)) {
-            CHECK(read.player < kPlayerCount);
+            CHECK(read.player < InputPacket::kPlayers);
             CHECK(read.input_count <= InputPacket::kMostInputs);
         }
     }

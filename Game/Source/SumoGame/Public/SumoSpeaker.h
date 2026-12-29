@@ -25,7 +25,7 @@ public:
 
 private:
 	// One charge for each player, which stops when they let go, and the rest in turns.
-	static constexpr int32 FirstSharedVoice = sumo::kPlayerCount;
+	static constexpr int32 FirstSharedVoice = sumo::kMostPlayers;
 	static constexpr int32 VoiceCount = FirstSharedVoice + 5;
 
 	void Play(int32 Voice, const TArray<int16>& Samples);

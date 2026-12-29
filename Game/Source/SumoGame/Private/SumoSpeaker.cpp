@@ -57,10 +57,9 @@ void ASumoSpeaker::OnEvent(const sumo::SimEvent& Event, const sumo::ShowTuning& 
 		PlayNext(SumoSynth::Launch(Strength, Volume, Pitch));
 		break;
 	case EType::kBellyHit:
-		for (int32 Player = 0; Player < FirstSharedVoice; ++Player)
-		{
-			Play(Player, {});
-		}
+		// Their charge sounds stop. Everyone else goes on charging.
+		Play(Event.player, {});
+		Play(Event.other, {});
 		PlayNext(SumoSynth::Hit(Strength, Volume, Pitch, Number(Tuning.boing)));
 		break;
 	case EType::kPerfectBump:

@@ -48,7 +48,7 @@ void ASumoHUD::DrawHUD()
 	}
 
 	const FLinearColor Colors[] = {FLinearColor(1.0f, 0.35f, 0.3f), FLinearColor(0.35f, 0.6f, 1.0f)};
-	for (int32 Player = 0; Player < static_cast<int32>(sumo::kPlayerCount); ++Player)
+	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 	{
 		// A name over each head, for anyone who can't tell the colors apart.
 		const FVector Head = Project(Game->GetShownLocation(Player) + FVector(0.0, 0.0, MarkerHeight), false);

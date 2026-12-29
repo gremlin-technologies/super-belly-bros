@@ -78,7 +78,7 @@ void FSumoShow::OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State
 		Zoom = FMath::Max(Zoom, FMath::Min(Size, 1.2));
 		Shake = FMath::Max(Shake, Size);
 		HitSpot = SumoUnits::ToWorld(Event.position);
-		for (int32 Player = 0; Player < static_cast<int32>(sumo::kPlayerCount); ++Player)
+		for (const uint8 Player : {Event.player, Event.other})
 		{
 			FBody& Hit = Bodies[Player];
 			const double Knock = Flat(State.wrestlers[Player].velocity).Size();
@@ -101,11 +101,16 @@ void FSumoShow::OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State
 	}
 }
 
-void FSumoShow::Update(double Seconds, const sumo::SimState& State, const FVector (&Shown)[sumo::kPlayerCount])
+void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayView<FVector> Shown)
 {
 	Time += Seconds;
-	const bool bPaused = State.pause > 0;
-	if (!bPaused)
+	const int32 Players = static_cast<int32>(State.players);
+	bool bAnyonePaused = false;
+	for (int32 Player = 0; Player < Players; ++Player)
+	{
+		bAnyonePaused = bAnyonePaused || State.wrestlers[Player].pause > 0;
+	}
+	if (!bAnyonePaused)
 	{
 		Zoom = Toward(Zoom, 0.0, 6.0, Seconds);
 	}
@@ -113,10 +118,19 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, const FVecto
 	Shake = FMath::Max(Shake - Seconds / ShakeTime, 0.0);
 
 	InPicture.Reset();
-	for (int32 Player = 0; Player < static_cast<int32>(sumo::kPlayerCount); ++Player)
+	const double RingRadius = SumoUnits::ToCentimeters(sumo::RingRadius(State.players, Rules));
+	for (int32 Player = 0; Player < Players; ++Player)
 	{
 		const sumo::Wrestler& Wrestler = State.wrestlers[Player];
-		UpdateBody(Bodies[Player], Seconds, Wrestler, Shown[Player], Shown[1 - Player], bPaused);
+		FBody& Body = Bodies[Player];
+		Body.Rival = PickRival(Player, Body.Rival, State, Shown);
+		FVector LookAt = Shown[Body.Rival];
+		if (Players > 2 && Wrestler.launch > 0)
+		{
+			// With more than one to go for, the launch shows who it is.
+			LookAt = Shown[Player] + 100.0 * Flat(Wrestler.velocity).GetSafeNormal2D();
+		}
+		UpdateBody(Body, Seconds, Wrestler, Shown[Player], LookAt, RingRadius);
 		if (Wrestler.out == 0)
 		{
 			InPicture.Add(Shown[Player]);
@@ -125,16 +139,40 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, const FVecto
 	}
 }
 
-void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& Shown,
-	const FVector& Other, bool bPaused) const
+int32 FSumoShow::PickRival(int32 Player, int32 Now, const sumo::SimState& State, TConstArrayView<FVector> Shown)
 {
+	constexpr double ClearlyNearer = 60.0;
+	int32 Best = INDEX_NONE;
+	double Least = 0.0;
+	for (int32 Other = 0; Other < static_cast<int32>(State.players); ++Other)
+	{
+		if (Other == Player)
+		{
+			continue;
+		}
+		// Whoever is out only counts when nobody else is left.
+		const double Far = FVector::Dist2D(Shown[Player], Shown[Other]) - (Other == Now ? ClearlyNearer : 0.0) +
+			(State.wrestlers[Other].out != 0 ? 1.0e6 : 0.0);
+		if (Best == INDEX_NONE || Far < Least)
+		{
+			Best = Other;
+			Least = Far;
+		}
+	}
+	return Best;
+}
+
+void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& Shown,
+	const FVector& LookAt, double RingRadius) const
+{
+	const bool bPaused = Wrestler.pause > 0;
 	const FVector Velocity = Flat(Wrestler.velocity);
 	const double Speed = Velocity.Size();
 	const FVector Way = Speed > 0.1 ? Velocity / Speed : FVector::ZeroVector;
-	const FVector Ahead = (Other - Shown).GetSafeNormal2D(1.0, FVector(1.0, 0.0, 0.0));
+	const FVector Ahead = (LookAt - Shown).GetSafeNormal2D(1.0, FVector(1.0, 0.0, 0.0));
 	const bool bShow = Tuning.show > sumo::Fixed();
 
-	// They always face each other, belly first. Someone who's out has other worries.
+	// Belly first, always. Someone who's out has other worries.
 	if (Wrestler.out == 0)
 	{
 		const double WantedYaw = FMath::RadiansToDegrees(FMath::Atan2(Ahead.Y, Ahead.X));
@@ -166,7 +204,7 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 
 		// Up in the air after a hit, or down past the edge of the ring.
 		const bool bOverEdge = Wrestler.out != 0 &&
-			Shown.Size2D() > SumoUnits::ToCentimeters(Rules.ring_radius) + 30.0;
+			Shown.Size2D() > RingRadius + 30.0;
 		if (Body.Height != 0.0 || Body.ClimbSpeed != 0.0 || bOverEdge)
 		{
 			Body.ClimbSpeed -= Gravity * Seconds;

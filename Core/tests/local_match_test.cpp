@@ -82,7 +82,7 @@ TEST(LocalMatch, ANewRoundStartsOnTheMarksWithoutASlide) {
         if (started) {
             started = false;
             ++rounds;
-            for (std::size_t player = 0; player < kPlayerCount; ++player) {
+            for (std::size_t player = 0; player < 2; ++player) {
                 CHECK(match.ShownPosition(player) == StartState().wrestlers[player].position);
             }
         }

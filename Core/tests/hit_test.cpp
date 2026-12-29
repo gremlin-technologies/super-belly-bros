@@ -54,6 +54,9 @@ const Fixed kFull = SimTuning().launch_full;
 
 SimState Swapped(SimState state) {
     std::swap(state.wrestlers[0], state.wrestlers[1]);
+    for (Wrestler& wrestler : state.wrestlers) {
+        wrestler.hit_by = wrestler.hit_by == 0 ? 0 : 3 - wrestler.hit_by;
+    }
     return state;
 }
 
@@ -125,7 +128,7 @@ TEST(Hit, MoreClosingSpeedNeverGivesAShorterLaunch) {
         for (int tenths = 18; tenths <= 200; ++tenths) {
             const Met met = Meet(Fixed::FromRatio(tenths, 10), launch, Fixed(), 0);
             CHECK(met.hit);
-            for (std::size_t player = 0; player < kPlayerCount; ++player) {
+            for (std::size_t player = 0; player < 2; ++player) {
                 const Fixed speed = Speed(met.after.wrestlers[player]);
                 CHECK(speed >= last[player]);
                 last[player] = speed;
@@ -164,16 +167,17 @@ TEST(Hit, WobbleStopsGrowingAtItsMost) {
 TEST(Hit, BothFreezeForLongerAfterABiggerHit) {
     const Met light = Meet(Fixed::FromInt(2), 0, Fixed(), 0);
     const Met full = Meet(kFull, 9, Fixed(), 0);
-    CHECK(light.after.pause >= 3 && light.after.pause <= 4);
-    CHECK_EQ(full.after.pause, 11U);
-    CHECK_EQ(Meet(kFull, 9, kFull, 9).after.pause, 11U);
+    CHECK(light.after.wrestlers[0].pause >= 3 && light.after.wrestlers[0].pause <= 4);
+    CHECK_EQ(full.after.wrestlers[1].pause, 11U);
+    CHECK_EQ(Meet(kFull, 9, kFull, 9).after.wrestlers[0].pause, 11U);
 
     // Frozen means nothing but the clock changes, whatever anyone presses.
     SimState state = full.after;
     for (std::uint32_t left = 11; left > 0; --left) {
         const SimState before = state;
         state = Step(state, {Stick(127, 0, true), Stick(0, 127, true)}, OpenGround());
-        CHECK_EQ(state.pause, left - 1);
+        CHECK_EQ(state.wrestlers[0].pause, left - 1);
+        CHECK_EQ(state.wrestlers[1].pause, left - 1);
         CHECK(state.wrestlers[1].position == before.wrestlers[1].position);
         CHECK(state.wrestlers[1].velocity == before.wrestlers[1].velocity);
         CHECK_EQ(state.wrestlers[1].recover, before.wrestlers[1].recover);
@@ -186,7 +190,7 @@ TEST(Hit, TheOneWhoGotHitHasNoControlForAWhile) {
     const Met met = Meet(kFull, 9, Fixed(), 0);
     const std::uint32_t helpless = met.after.wrestlers[1].recover - 1;
     CHECK(helpless > 15 && helpless < 40);
-    const int until = static_cast<int>(met.after.pause + helpless);
+    const int until = static_cast<int>(met.after.wrestlers[0].pause + helpless);
     CHECK(Run(met.after, {Stick(0, 0), Stick(0, 127, true)}, until, OpenGround()).wrestlers[1].position ==
           Run(met.after, {}, until, OpenGround()).wrestlers[1].position);
     CHECK(Run(met.after, {Stick(0, 0), Stick(0, 127)}, until + 2, OpenGround()).wrestlers[1].position.y > Fixed());
@@ -199,7 +203,7 @@ TEST(Hit, AHitEndsACharge) {
     state.wrestlers[0].velocity.x = Fixed::FromInt(5);
     state.wrestlers[0].launch = 3;
     state = Run(state, {Stick(0, 0), Stick(0, 0, true)}, 1);
-    CHECK(state.pause > 0);
+    CHECK(state.wrestlers[0].pause > 0);
     CHECK_EQ(state.wrestlers[1].charge, 0U);
 }
 

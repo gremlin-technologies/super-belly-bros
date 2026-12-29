@@ -20,10 +20,53 @@ Fixed Percent(std::int32_t value) { return Fixed::FromRatio(value, 100); }
 
 }  // namespace
 
+void Bot::PickTarget(const SimState& seen) {
+    if (seen.players == 2) {
+        return;
+    }
+    const auto stands = [&](std::size_t i) { return i != player_ && seen.wrestlers[i].out == 0; };
+    std::uint32_t others = 0;
+    for (std::size_t i = 0; i < seen.players; ++i) {
+        others += stands(i) ? 1U : 0U;
+    }
+    if (others == 0) {
+        return;
+    }
+    if (random_.Below(4) == 0) {
+        std::uint32_t skip = random_.Below(others);
+        for (std::size_t i = 0; i < seen.players; ++i) {
+            if (stands(i) && skip-- == 0) {
+                target_ = i;
+                return;
+            }
+        }
+    }
+    // People can't see a difference of less than about 10 cm.
+    const auto far = [&](std::size_t i) {
+        const Vec2 between = seen.wrestlers[i].position - seen.wrestlers[player_].position;
+        return (Length(between) * Fixed::FromInt(8)).Raw() / Fixed::kOneRaw;
+    };
+    // Two who are just as far get an even chance, or the lower number would be picked on.
+    std::uint32_t ties = 0;
+    target_ = player_;
+    for (std::size_t i = 0; i < seen.players; ++i) {
+        if (!stands(i)) {
+            continue;
+        }
+        if (target_ == player_ || far(i) < far(target_)) {
+            target_ = i;
+            ties = 1;
+        } else if (far(i) == far(target_) && random_.Below(++ties) == 0) {
+            target_ = i;
+        }
+    }
+}
+
 void Bot::Decide(const SimState& seen, const SimTuning& tuning) {
+    PickTarget(seen);
     const std::uint32_t roll = random_.Below(100);
     side_ = random_.Below(2) == 0 ? 1 : -1;
-    const Fixed apart = Length(seen.wrestlers[0].position - seen.wrestlers[1].position);
+    const Fixed apart = Length(seen.wrestlers[player_].position - seen.wrestlers[target_].position);
     const Fixed close = tuning.belly_radius * Percent(330);
     // Up close there's no time for a full charge, so they go for quick ones.
     if (roll < (apart < close ? 75U : 60U)) {
@@ -46,15 +89,28 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
 
     // A wrestler knows where they are themselves, and sees the other one late.
     const Wrestler& me = now.wrestlers[player_];
-    const Wrestler& other = seen.wrestlers[1 - player_];
+    if (seen.wrestlers[target_].out != 0) {
+        PickTarget(seen);
+    }
+    // A launch that comes this way matters more than whoever it was after.
+    for (std::size_t i = 0; i < seen.players; ++i) {
+        const Wrestler& danger = seen.wrestlers[i];
+        const Vec2 to_me = Normalized(me.position - danger.position);
+        if (i != player_ && i != target_ && danger.out == 0 && seen.wrestlers[target_].launch == 0 &&
+            danger.launch > 0 && Dot(Normalized(danger.velocity), to_me) > Percent(80)) {
+            target_ = i;
+        }
+    }
+    const Wrestler& other = seen.wrestlers[target_];
     const Vec2 to_other = other.position - me.position;
     const Fixed apart = Length(to_other);
     const Vec2 ahead = Normalized(to_other);
     const Vec2 aside = Vec2{-ahead.y, ahead.x} * Fixed::FromInt(side_);
     const Fixed from_middle = Length(me.position);
+    const Fixed ring = RingRadius(now.players, tuning);
 
     // In trouble: get back in.
-    if (seen.wrestlers[player_].teeter > 0 || from_middle > tuning.ring_radius * Percent(90)) {
+    if (seen.wrestlers[player_].teeter > 0 || from_middle > ring * Percent(90)) {
         plan_ = Plan::kWait;
         ticks_left_ = 0;
         return Toward(-me.position, false);
@@ -87,7 +143,7 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
     --ticks_left_;
 
     // Drift back to the middle a little, whatever the plan.
-    const Vec2 home = -(me.position / tuning.ring_radius);
+    const Vec2 home = -(me.position / ring);
     switch (plan_) {
     case Plan::kBump:
         return Toward(ahead, ticks_left_ > 0);

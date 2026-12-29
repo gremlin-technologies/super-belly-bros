@@ -4,6 +4,27 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-28: Up to four in the ring (SUMO-55)
+
+### Defaults
+
+- **The last one standing wins the round.** Whoever is out stays out until the next one. If
+  the last ones fall in the same tick, nobody wins it and it is played again.
+- **The rope is 0.5 m further out for each player above two,** so 5.05 m for three and 5.55 m
+  for four. `ring_extra` in `Tuning/default.json` changes it. Equal bots take 7.3 seconds a
+  round with two, 13.1 with three and 17.0 with four, and with three or four the first one is
+  out after about 9.
+- **A ring-out counts for whoever hit that wrestler last in the round,** however long ago.
+  Someone who was never hit gives nobody the credit. Nothing shows the credit yet.
+- **Only the wrestlers in a hit freeze.** The others play on, and a third belly can hit
+  someone in the freeze. Then both knocks add up.
+- **All hits in a tick count at once,** so someone between two bellies gets both, and the
+  order of the players never matters.
+- **Letting go without the stick goes for the nearest one who still stands.** On the marks
+  that picks everyone exactly once. With the stick, aim help goes to whoever is closest to
+  the line.
+- **Online stays at two players** until its milestone.
+
 ## 2026-12-28: The first bounce passed its playtest
 
 ### Settled

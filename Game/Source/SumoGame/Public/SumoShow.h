@@ -22,7 +22,7 @@ struct SUMOGAME_API FSumoSpring
 struct SUMOGAME_API FSumoPose
 {
 	FVector Location = FVector::ZeroVector;
-	// Turned toward the other wrestler, and tipped.
+	// Turned toward another wrestler, and tipped.
 	FQuat Rotation = FQuat::Identity;
 	// Along the way they face, 1 is normal, less is flat. The other two make up for it.
 	FVector Scale = FVector::OneVector;
@@ -50,7 +50,7 @@ public:
 	void Reset();
 	void OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State);
 	// Shown is where each wrestler is right now, between two ticks.
-	void Update(double Seconds, const sumo::SimState& State, const FVector (&Shown)[sumo::kPlayerCount]);
+	void Update(double Seconds, const sumo::SimState& State, TConstArrayView<FVector> Shown);
 
 	const FSumoPose& GetPose(int32 Player) const { return Bodies[Player].Pose; }
 	// Aspect is the width of the picture over its height.
@@ -80,14 +80,20 @@ private:
 		// How flat to stay for as long as the hit pause lasts.
 		double PressedFlat = 0.0;
 		FVector LastVelocity = FVector::ZeroVector;
+		// Who they look at.
+		int32 Rival = INDEX_NONE;
 	};
 
+	// The nearest one who still stands. It takes someone clearly nearer to change that, so
+	// nobody's head goes back and forth.
+	static int32 PickRival(int32 Player, int32 Now, const sumo::SimState& State, TConstArrayView<FVector> Shown);
+
 	void UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& Shown,
-		const FVector& Other, bool bPaused) const;
+		const FVector& LookAt, double RingRadius) const;
 
 	sumo::ShowTuning Tuning;
 	sumo::SimTuning Rules;
-	FBody Bodies[sumo::kPlayerCount];
+	FBody Bodies[sumo::kMostPlayers];
 
 	double Time = 0.0;
 	double Zoom = 0.0;
