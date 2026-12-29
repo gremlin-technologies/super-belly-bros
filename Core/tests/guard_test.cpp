@@ -57,10 +57,10 @@ struct Met {
 };
 
 // Blue taps, and red arrives this many ticks later. Stops on the tick they meet.
-Met Meet(int ticks, SimInput tap, const SimTuning& tuning = OpenGround(), Fixed speed = kFull, bool super = false) {
+Met Meet(int ticks, SimInput tap, const SimTuning& tuning = OpenGround(), Fixed speed = kFull, bool mega = false) {
     Met met;
     SimState state = Coming(ticks, speed);
-    state.wrestlers[0].super = super ? 1 : 0;
+    state.wrestlers[0].mega_launch = mega ? 1 : 0;
     state = Run(state, {SimInput{}, tap}, 1, tuning, &met.seen);
     met.after = ticks > 1 ? Run(state, {}, ticks - 1, tuning, &met.seen) : state;
     return met;
@@ -327,7 +327,7 @@ TEST(Guard, WalkingIntoABlockIsNoPerfectOne) {
     CHECK_EQ(state.wrestlers[1].counter, 0U);
 }
 
-TEST(Guard, ARidiculousLaunchGetsThroughABlockButNotAPerfectOne) {
+TEST(Guard, AMegaLaunchGetsThroughABlockButNotAPerfectOne) {
     const Fixed calm = Flight(Meet(12, Guard()), 1);
     const Met block = Meet(12, Guard(), OpenGround(), kFull, true);
     CHECK(Flight(block, 1) > calm * Fixed::FromRatio(3, 2));

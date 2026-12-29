@@ -148,13 +148,13 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 		Standing = State.wrestlers[Player].out == 0 ? Player : Standing;
 	}
 	const uint32 Needed = sumo::PerfectsNeeded(Rules);
-	const uint32 Whole = sumo::RidiculousTicks(Rules);
+	const uint32 Whole = sumo::MegaTicks(Rules);
 	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 	{
 		const sumo::Wrestler& Wrestler = State.wrestlers[Player];
-		if (Wrestler.ridiculous > 0)
+		if (Wrestler.mega > 0)
 		{
-			Screen.Chips[Player].Below = FString::Printf(TEXT("Ridiculous! %u"), ToSeconds(Wrestler.ridiculous));
+			Screen.Chips[Player].Below = FString::Printf(TEXT("Mega belly! %u"), ToSeconds(Wrestler.mega));
 		}
 		else if (Needed > 0)
 		{
@@ -175,7 +175,7 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	int32 Unleashed = INDEX_NONE;
 	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 	{
-		const uint32 Left = State.wrestlers[Player].ridiculous;
+		const uint32 Left = State.wrestlers[Player].mega;
 		Unleashed = Left < Whole && Left + sumo::kTicksPerSecond > Whole ? Player : Unleashed;
 	}
 
@@ -223,7 +223,7 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	}
 	else if (Unleashed != INDEX_NONE)
 	{
-		Screen.Banner = FString::Printf(TEXT("P%d is ridiculous!"), Unleashed + 1);
+		Screen.Banner = FString::Printf(TEXT("P%d has a mega belly!"), Unleashed + 1);
 		Screen.BannerColor = FSumoScreen::TextColor(Unleashed);
 	}
 	else if (Ring.warns && Ring.radius == sumo::RingRadius(State.players, Rules))
@@ -298,7 +298,7 @@ FString FSumoScreen::OverTheHead(int32 Player, const sumo::Wrestler& Wrestler)
 		// For as long as it gives them a full charge at once.
 		return TEXT("Perfect!");
 	}
-	return FString::Printf(TEXT("P%d%s"), Player + 1, Wrestler.ridiculous > 0 ? TEXT(" !!!") : TEXT(""));
+	return FString::Printf(TEXT("P%d%s"), Player + 1, Wrestler.mega > 0 ? TEXT(" !!!") : TEXT(""));
 }
 
 FString FSumoScreen::ButtonName(int32 Device)

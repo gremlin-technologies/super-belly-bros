@@ -148,7 +148,7 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
     int perfect = 0;
     int earned = 0;
     int used = 0;
-    // Matches with ridiculous mode in them, and those that the first one to get it won.
+    // Matches with a mega belly in them, and those that the first one to get it won.
     int with_mode = 0;
     int first_won = 0;
     // Only launches during a round. After it, nobody can be hit.
@@ -162,9 +162,9 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
         }
         SimState state = StartMatch(static_cast<std::uint32_t>(players), tuning);
         int played = 1;
-        // Who is on their way from a ridiculous hit, with no other hit since.
+        // Who is on their way from a hit by one, with no other hit since.
         std::array<bool, kMostPlayers> flying{};
-        std::uint8_t super_hit = SimEvent::kNobody;
+        std::uint8_t mega_hit = SimEvent::kNobody;
         std::uint8_t first = SimEvent::kNobody;
         std::array<bool, kMostPlayers> unused{};
         while (state.won_by == 0 && state.tick < 20 * kLongestRound) {
@@ -180,23 +180,23 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
                                    event.type == SimEvent::Type::kPerfectBump
                                ? 1
                                : 0;
-                if (event.type == SimEvent::Type::kSuperStarted) {
+                if (event.type == SimEvent::Type::kMegaStarted) {
                     ++earned;
                     unused[event.player] = true;
                     first = first == SimEvent::kNobody ? event.player : first;
-                } else if (event.type == SimEvent::Type::kSuperLaunched && state.reset == 0 && state.won_by == 0) {
+                } else if (event.type == SimEvent::Type::kMegaLaunched && state.reset == 0 && state.won_by == 0) {
                     ++launched;
                     used += unused[event.player] ? 1 : 0;
                     unused[event.player] = false;
                 }
-                if (event.type == SimEvent::Type::kSuperHit) {
+                if (event.type == SimEvent::Type::kMegaHit) {
                     ++landed;
-                    super_hit = event.other;
+                    mega_hit = event.other;
                 } else if (event.type == SimEvent::Type::kBellyHit) {
-                    // kSuperHit comes right before the kBellyHit it belongs to.
-                    flying[event.player] = super_hit == event.player;
-                    flying[event.other] = super_hit == event.other;
-                    super_hit = SimEvent::kNobody;
+                    // kMegaHit comes right before the kBellyHit it belongs to.
+                    flying[event.player] = mega_hit == event.player;
+                    flying[event.other] = mega_hit == event.other;
+                    mega_hit = SimEvent::kNobody;
                 } else if (event.type == SimEvent::Type::kRingOut) {
                     ended += flying[event.player] ? 1 : 0;
                 } else if (event.type == SimEvent::Type::kRoundStarted) {
@@ -227,12 +227,12 @@ void ReportMatches(const SimTuning& tuning, std::size_t players, int matches, st
     Row("Rounds in the longest match", std::to_string(most));
     Row("Matches where everyone won a round", Share(shared * 100, matches) + "%");
     Row("Perfect blocks, dodges and bumps per match", Share(perfect, matches));
-    Row("Matches with ridiculous mode in them", Share(with_mode * 100, matches) + "%");
-    Row("Ridiculous modes earned per match", Share(earned, matches));
+    Row("Matches with a mega belly in them", Share(with_mode * 100, matches) + "%");
+    Row("Mega bellies earned per match", Share(earned, matches));
     Row("Earned ones that get used", Share(used * 100, earned) + "%");
     Row("Matches won by the first one who gets it", Share(first_won * 100, with_mode) + "%");
-    Row("Ridiculous launches made per match", Share(launched, matches));
-    Row("Ridiculous launches that land", Share(landed * 100, launched) + "%");
+    Row("Launches in it per match", Share(launched, matches));
+    Row("Launches in it that land", Share(landed * 100, launched) + "%");
     Row("Landed ones that send someone out", Share(ended * 100, landed) + "%");
 }
 

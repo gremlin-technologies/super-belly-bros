@@ -145,13 +145,14 @@ bool HasPassed(const Wrestler& wrestler, std::size_t player) { return (wrestler.
 
 // Whether a launch would hit this wrestler if they stood still.
 bool IsInTheWay(const SimState& state, std::size_t player, const SimTuning& tuning) {
-    const Fixed reach = tuning.belly_radius * Fixed::FromInt(2);
+    const Fixed mine = BellyReach(state.wrestlers[player], tuning);
     const std::uint32_t lasts = ToTicks(tuning.launch_time);
     for (std::size_t i = 0; i < state.players; ++i) {
         const Wrestler& other = state.wrestlers[i];
         if (i == player || other.launch == 0 || other.launch > lasts || other.out != 0 || HasPassed(other, player)) {
             continue;
         }
+        const Fixed reach = mine + BellyReach(other, tuning);
         const Vec2 to_me = state.wrestlers[player].position - other.position;
         const Vec2 way = Normalized(other.velocity);
         const Fixed ahead = Dot(way, to_me);
@@ -166,10 +167,10 @@ bool IsInTheWay(const SimState& state, std::size_t player, const SimTuning& tuni
 
 // Whether the stick points at someone who is close enough to launch at them.
 bool FacesSomeone(const SimState& state, std::size_t player, Vec2 stick, const SimTuning& tuning) {
-    const Fixed near = tuning.belly_radius * Fixed::FromInt(2) + tuning.launch_full * tuning.launch_time;
+    const Fixed near = BellyReach(state.wrestlers[player], tuning) + tuning.launch_full * tuning.launch_time;
     for (std::size_t i = 0; i < state.players; ++i) {
         const Vec2 to_other = state.wrestlers[i].position - state.wrestlers[player].position;
-        if (i != player && state.wrestlers[i].out == 0 && Length(to_other) < near &&
+        if (i != player && state.wrestlers[i].out == 0 && Length(to_other) < near + BellyReach(state.wrestlers[i], tuning) &&
             Dot(Normalized(stick), Normalized(to_other)) >= tuning.block_aim) {
             return true;
         }
@@ -222,7 +223,7 @@ void Act(SimState& state, const SimState& before, std::size_t player, const SimI
             return;
         }
         wrestler.launch = 0;
-        wrestler.super = 0;
+        wrestler.mega_launch = 0;
         wrestler.recover = ToTicks(tuning.miss_time + (wrestler.stumble != 0 ? tuning.stumble_time : Fixed())) + 1;
         report(SimEvent::Type::kMissed, player, Fixed(), wrestler.position, Normalized(wrestler.velocity));
     }
@@ -271,10 +272,10 @@ void Act(SimState& state, const SimState& before, std::size_t player, const SimI
         wrestler.charge = 0;
         wrestler.launch = 1;
         report(SimEvent::Type::kLaunched, player, share, wrestler.position, direction);
-        if (wrestler.ridiculous > 0) {
-            wrestler.super = 1;
-            wrestler.velocity = wrestler.velocity * tuning.super_speed;
-            report(SimEvent::Type::kSuperLaunched, player, share, wrestler.position, direction);
+        if (wrestler.mega > 0) {
+            wrestler.mega_launch = 1;
+            wrestler.velocity = wrestler.velocity * tuning.mega_speed;
+            report(SimEvent::Type::kMegaLaunched, player, share, wrestler.position, direction);
         }
         return;
     }
@@ -329,7 +330,8 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
             both[i].velocity = {};
         }
     }
-    const Fixed overlap = tuning.belly_radius * Fixed::FromInt(2) - Length(both[1].position - both[0].position);
+    const std::array<Fixed, 2> reach = {BellyReach(both[0], tuning), BellyReach(both[1], tuning)};
+    const Fixed overlap = reach[0] + reach[1] - Length(both[1].position - both[0].position);
     const bool steps = both[0].Steps() || both[1].Steps();
     if (overlap + (steps ? tuning.step_reach : Fixed()) <= Fixed()) {
         return;
@@ -351,7 +353,7 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
         // All that is left of the dodged one is someone in the way.
         both[i].velocity -= ahead[i] * Max(Dot(both[i].velocity, ahead[i]), Fixed());
         both[i].launch = 0;
-        both[i].super = 0;
+        both[i].mega_launch = 0;
     }
     const std::uint32_t perfect = ToTicks(tuning.perfect_time);
     if (steps) {
@@ -401,8 +403,9 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
     const Fixed power = closing * (counts[0] + counts[1]);
     const Fixed pop = tuning.smallest_pop + power * tuning.bounce;
 
-    // Where the bellies met, the same seen from either side.
-    const Vec2 middle = both[0].position + (both[1].position - both[0].position) * Fixed::FromRatio(1, 2);
+    // Where the bellies met, the same seen from either side. A bigger one gets further.
+    const Vec2 middle = both[0].position + (both[1].position - both[0].position) * Fixed::FromRatio(1, 2) +
+                        line * ((reach[0] - reach[1]) * Fixed::FromRatio(1, 2));
     std::size_t driver = brought[1] > brought[0] ? 1 : 0;
     // Who hit cleanly, or 2 for nobody. Two who bring exactly the same are even.
     std::size_t clean = brought[0] == brought[1] || both[driver].launch == 0 ? 2 : driver;
@@ -439,23 +442,23 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
         }
     }
     Fixed strength = tuning.launch_full > Fixed() ? power / tuning.launch_full : one;
-    // A ridiculous launch hits that much harder. Whoever launched it only feels that when it
+    // A launch with a mega belly hits that much harder. Whoever launched it only feels that when it
     // comes back at them.
     std::array<Fixed, 2> times = {one, one};
     for (std::size_t i = 0; i < 2; ++i) {
-        if (both[i].super != 0 && both[1 - i].Blocks()) {
-            // The rest of a ridiculous launch gets through a block. A perfect one sends it back.
-            times[perfectly[1 - i] ? i : 1 - i] = tuning.super_power;
-            strength = strength * Max(tuning.super_power, one);
+        if (both[i].mega_launch != 0 && both[1 - i].Blocks()) {
+            // The rest of such a launch gets through a block. A perfect one sends it back.
+            times[perfectly[1 - i] ? i : 1 - i] = tuning.mega_power;
+            strength = strength * Max(tuning.mega_power, one);
         }
-        if (both[i].super == 0 || clean == 2) {
+        if (both[i].mega_launch == 0 || clean == 2) {
             continue;
         }
         const std::size_t flies = 1 - clean;
         if (clean == i || bumped) {
-            times[flies] = tuning.super_power;
-            strength = strength * Max(tuning.super_power, one);
-            report(SimEvent::Type::kSuperHit, who[clean], strength, middle, ahead[clean], who[flies]);
+            times[flies] = tuning.mega_power;
+            strength = strength * Max(tuning.mega_power, one);
+            report(SimEvent::Type::kMegaHit, who[clean], strength, middle, ahead[clean], who[flies]);
             break;
         }
     }
@@ -477,6 +480,20 @@ void Bump(const SimState& state, const std::array<bool, kMostPlayers>& frozen, s
         mine.recover = std::max(mine.recover, ToTicks(knock * tuning.stun) + 1);
         mine.pause = std::max(
             mine.pause, ToCount(tuning.pause_least + (tuning.pause_most - tuning.pause_least) * Min(strength, one)));
+    }
+}
+
+std::uint32_t GrowTicks(const SimTuning& tuning) { return std::max(ToTicks(tuning.mega_grow), 1U); }
+
+// Bigger while the mega belly lasts, also for a launch that is still on its way, and then back.
+void Grow(Wrestler& wrestler, bool frozen, const SimTuning& tuning) {
+    if (frozen || wrestler.out != 0) {
+        return;
+    }
+    if (wrestler.mega > 0 || wrestler.mega_launch != 0) {
+        wrestler.grown = std::min(wrestler.grown + 1, GrowTicks(tuning));
+    } else if (wrestler.grown > 0) {
+        wrestler.grown -= 1;
     }
 }
 
@@ -507,12 +524,12 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
             wrestler.counter = ToTicks(tuning.counter_time);
         }
         const std::uint32_t needed = PerfectsNeeded(tuning);
-        if (needed > 0 && wrestler.ridiculous == 0) {
+        if (needed > 0 && wrestler.mega == 0) {
             wrestler.perfects += mine.perfects;
             if (wrestler.perfects >= needed) {
                 wrestler.perfects = 0;
-                wrestler.ridiculous = RidiculousTicks(tuning);
-                report(SimEvent::Type::kSuperStarted, i, Fixed::FromInt(1), wrestler.position, {});
+                wrestler.mega = MegaTicks(tuning);
+                report(SimEvent::Type::kMegaStarted, i, Fixed::FromInt(1), wrestler.position, {});
             }
         }
         if (!mine.hit) {
@@ -525,7 +542,7 @@ void BumpAll(SimState& state, const std::array<bool, kMostPlayers>& frozen, cons
         wrestler.velocity = frozen[i] ? wrestler.velocity + mine.knock : mine.knock;
         wrestler.charge = 0;
         wrestler.launch = 0;
-        wrestler.super = 0;
+        wrestler.mega_launch = 0;
         wrestler.guard = 0;
         wrestler.step = 0;
         wrestler.stumble = 0;
@@ -591,7 +608,7 @@ bool WatchRope(SimState& state, std::size_t player, bool frozen, bool dropped, c
             wrestler.velocity = {};
             wrestler.charge = 0;
             wrestler.launch = 0;
-            wrestler.super = 0;
+            wrestler.mega_launch = 0;
             wrestler.guard = 0;
             wrestler.step = 0;
             wrestler.counter = 0;
@@ -679,7 +696,7 @@ void EndRound(SimState& state, const SimTuning& tuning, const Report& report) {
 }
 
 // Back to the marks, with only the clock, the players, the score and what they have of
-// ridiculous mode kept. After a won match those last two go as well.
+// mega belly kept. After a won match those last two go as well.
 void StartRound(SimState& state, const SimTuning& tuning, const Report& report) {
     SimState fresh = StartMatch(state.players, tuning);
     fresh.tick = state.tick;
@@ -689,8 +706,9 @@ void StartRound(SimState& state, const SimTuning& tuning, const Report& report) 
             fresh.wrestlers[i].wins = state.wrestlers[i].wins;
             fresh.wrestlers[i].perfects = state.wrestlers[i].perfects;
             // Only one that nobody has seen in use yet.
-            const bool unused = state.wrestlers[i].ridiculous >= RidiculousTicks(tuning);
-            fresh.wrestlers[i].ridiculous = unused ? state.wrestlers[i].ridiculous : 0;
+            const bool unused = state.wrestlers[i].mega >= MegaTicks(tuning);
+            fresh.wrestlers[i].mega = unused ? state.wrestlers[i].mega : 0;
+            fresh.wrestlers[i].grown = unused ? state.wrestlers[i].grown : 0;
         }
     }
     state = fresh;
@@ -781,7 +799,20 @@ SimState StartMatch(std::uint32_t players, const SimTuning& tuning) {
 
 std::uint32_t PerfectsNeeded(const SimTuning& tuning) { return ToCount(tuning.perfects_needed); }
 
-std::uint32_t RidiculousTicks(const SimTuning& tuning) { return std::max(ToTicks(tuning.super_time), 1U); }
+std::uint32_t MegaTicks(const SimTuning& tuning) { return std::max(ToTicks(tuning.mega_time), 1U); }
+
+Fixed MegaSize(const Wrestler& wrestler, const SimTuning& tuning) {
+    const Fixed one = Fixed::FromInt(1);
+    const std::uint32_t full = GrowTicks(tuning);
+    const Fixed share = Fixed::FromRatio(static_cast<std::int32_t>(std::min(wrestler.grown, full)), static_cast<std::int32_t>(full));
+    // Starts and ends softly.
+    const Fixed eased = share * share * (Fixed::FromInt(3) - share * Fixed::FromInt(2));
+    return one + (tuning.mega_size - one) * eased;
+}
+
+Fixed BellyReach(const Wrestler& wrestler, const SimTuning& tuning) {
+    return tuning.belly_radius * MegaSize(wrestler, tuning);
+}
 
 Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning) {
     const std::uint32_t full = ToTicks(tuning.charge_time);
@@ -828,10 +859,11 @@ SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& t
     if (next.reset == 0 && next.won_by == 0) {
         for (std::size_t i = 0; i < next.players; ++i) {
             Wrestler& wrestler = next.wrestlers[i];
-            const bool runs = wrestler.super != 0 || wrestler.ridiculous < RidiculousTicks(tuning);
-            if (runs && wrestler.ridiculous > 0 && wrestler.out == 0 && !frozen[i] && --wrestler.ridiculous == 0) {
-                report(SimEvent::Type::kSuperEnded, i, Fixed(), wrestler.position, {});
+            const bool runs = wrestler.mega_launch != 0 || wrestler.mega < MegaTicks(tuning);
+            if (runs && wrestler.mega > 0 && wrestler.out == 0 && !frozen[i] && --wrestler.mega == 0) {
+                report(SimEvent::Type::kMegaEnded, i, Fixed(), wrestler.position, {});
             }
+            Grow(wrestler, frozen[i], tuning);
         }
         const bool dropped = MoveEdge(next, tuning, report);
         BumpAll(next, frozen, tuning, report);

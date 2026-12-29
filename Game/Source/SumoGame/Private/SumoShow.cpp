@@ -350,9 +350,9 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 		Pose.Rotation = FQuat(Axis, FMath::DegreesToRadians(Angle)) * Facing;
 	}
 
-	// Everyone has to see a ridiculous launch coming.
-	const bool bSuper = Wrestler.ridiculous > 0 || Wrestler.super != 0;
-	Body.Rainbow = Toward(Body.Rainbow, bSuper && Wrestler.out == 0 ? 1.0 : 0.0, 10.0, Seconds);
+	// Everyone has to see a mega belly coming.
+	const bool bMega = Wrestler.mega > 0 || Wrestler.mega_launch != 0;
+	Body.Rainbow = Toward(Body.Rainbow, bMega && Wrestler.out == 0 ? 1.0 : 0.0, 10.0, Seconds);
 	Pose.Rainbow = Body.Rainbow;
 	Pose.Hue = FMath::Fmod(Time * 300.0, 360.0);
 
