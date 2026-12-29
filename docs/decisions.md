@@ -156,7 +156,8 @@ same, so SUMO-68 below still counts for that.
 - **The match waits for everyone.** Once all are ready they bump around as before, and it starts 4
   seconds later, or 1.5 when all four seats are taken. Two presses of one button are still enough.
 - **Someone new after a match only dresses themselves.** The others keep what they wear and wait.
-  "Change wrestlers" in the pause menu lets everyone pick again.
+  "Change wrestlers" in the pause menu lets everyone pick again. Whoever is unplugged then loses their seat,
+  and joins again once they're back.
 - **A look belongs to a controller,** and is there again the next time the game starts.
 - **All parts are free from the start.** Earning some by playing can come later.
 

@@ -32,7 +32,7 @@ public:
         // Only there while someone is unplugged: they went home, and the rest go on.
         kWithout,
         kRestart,
-        // Everyone dresses again, and then a new match starts.
+        // Everyone who is still there dresses again, and then a new match starts.
         kDress,
         kTitle,
         kQuit,
@@ -170,15 +170,13 @@ private:
             stage_ = Stage::kMatch;
             return Action::kNone;
         case Choice::kWithout:
-            for (std::size_t i = Seats::kSeats; i-- > 0;) {
-                if (seats_.IsUnplugged(i)) {
-                    seats_.Leave(seats_.DeviceOf(i));
-                }
-            }
+            LeaveUnplugged();
             return seats_.Count() < 2 ? GatherAgain() : StartMatch();
         case Choice::kRestart:
             return StartMatch();
         case Choice::kDress:
+            // Nobody can dress someone without a controller, so the rest don't wait for them.
+            LeaveUnplugged();
             seats_.SetAllReady(false);
             return GatherAgain();
         case Choice::kTitle:
@@ -188,6 +186,14 @@ private:
             return Action::kQuit;
         }
         return Action::kNone;
+    }
+
+    void LeaveUnplugged() {
+        for (std::size_t i = Seats::kSeats; i-- > 0;) {
+            if (seats_.IsUnplugged(i)) {
+                seats_.Leave(seats_.DeviceOf(i));
+            }
+        }
     }
 
     Action StartMatch() {
