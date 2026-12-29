@@ -507,6 +507,11 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 		Wanted.Face = 0.0;
 	}
 
+	Settle(Actor, Wanted, Quickness, Seconds, Own);
+}
+
+void FSumoActing::Settle(FActor& Actor, const FSumoFigure& Wanted, double Quickness, double Seconds, double Own) const
+{
 	// A blink now and then, but not in the middle of something.
 	Actor.BlinkIn -= Seconds;
 	if (Actor.BlinkIn < -0.12)
@@ -522,6 +527,49 @@ void FSumoActing::Play(FActor& Actor, double Seconds, const sumo::SimState& Stat
 	else
 	{
 		Actor.Figure.MoveToward(Wanted, 1.0 - FMath::Exp(-Quickness * Seconds));
+	}
+}
+
+void FSumoActing::Admire(int32 Player)
+{
+	Actors[Player].Proud = 0.7;
+	Actors[Player].Hair.Speed += FVector(220.0, 60.0, 0.0);
+}
+
+void FSumoActing::Dress(double Seconds, TConstArrayView<const FSumoPose*> Poses, TConstArrayView<bool> Dancing)
+{
+	Time += Seconds;
+	for (int32 Player = 0; Player < Poses.Num(); ++Player)
+	{
+		FActor& Actor = Actors[Player];
+		const double Own = 0.37 * Player;
+		Actor.FaceFor += Seconds;
+		Actor.Proud = FMath::Max(Actor.Proud - Seconds, 0.0);
+		Actor.Hair.Update(Seconds, FVector::ZeroVector, 3.4, 0.16, 30.0);
+
+		FSumoFigure Wanted;
+		if (Dancing[Player])
+		{
+			SetFace(Actor, EMouth::Laugh, EEyes::Happy);
+			Wanted.Turn = Dance(Wanted, Dances[Player], Time, Own);
+		}
+		else
+		{
+			const double Breath = Wave(Time, 0.55, Own);
+			Wanted.Rise = 1.2 * Breath;
+			Wanted.LookLeft = 0.35 * FMath::RoundToDouble(1.4 * Wave(Time, 0.31, 2.0 * Own));
+			SetFace(Actor, Actor.Proud > 0.0 ? EMouth::Laugh : EMouth::Calm);
+			if (Actor.Proud > 0.0)
+			{
+				// Shows off the new thing, with a little hop.
+				SetArms(Wanted, FVector(0.9, 0.2, 0.25), FVector(0.55, 0.3, 0.75));
+				Wanted.Rise = 14.0 * FMath::Max(FMath::Sin(2.2 * UE_DOUBLE_PI * Actor.Proud), 0.0);
+				Wanted.Foot[0].Z = Wanted.Foot[1].Z = 0.6 * Wanted.Rise;
+				Wanted.EyeSize = 1.08;
+			}
+		}
+		Settle(Actor, Wanted, 16.0, Seconds, Own);
+		Bend(Actor, *Poses[Player]);
 	}
 }
 

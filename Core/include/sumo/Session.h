@@ -1,5 +1,5 @@
-// Everything around the matches: who has joined, when a match starts, and the pause menu. Plain
-// logic without a screen. The game tells it what people press, does what it answers, and shows
+// Everything around the matches: who has joined, who is still dressing, when a match starts, and the
+// pause menu. Plain logic without a screen. The game tells it what people press, does what it answers, and shows
 // what it says.
 #pragma once
 
@@ -13,7 +13,8 @@ namespace sumo {
 class Session {
 public:
     enum class Stage : std::uint8_t {
-        // The title, and people joining. Whoever has joined can already bump around.
+        // The title, and people joining. Everyone who joins dresses their wrestler first. Once all
+        // of them are ready, they can bump around until the match starts.
         kJoin,
         kMatch,
         kPaused,
@@ -31,12 +32,14 @@ public:
         // Only there while someone is unplugged: they went home, and the rest go on.
         kWithout,
         kRestart,
+        // Everyone dresses again, and then a new match starts.
+        kDress,
         kTitle,
         kQuit,
     };
-    static constexpr int kMostChoices = 5;
+    static constexpr int kMostChoices = 6;
 
-    // From the last one joining to the first countdown. Once four are in, nobody else can come.
+    // From the last one getting ready to the first countdown. Once four are in, nobody else can come.
     static constexpr std::uint32_t kTicksToStart = 4 * kTicksPerSecond;
     static constexpr std::uint32_t kTicksToStartFull = 3 * kTicksPerSecond / 2;
 
@@ -44,6 +47,14 @@ public:
     Action PressBelly(std::int32_t device, const SimState& match) {
         if (stage_ == Stage::kPaused) {
             return Choose();
+        }
+        const std::size_t seat = seats_.SeatOf(device);
+        if (stage_ == Stage::kJoin && seat < Seats::kSeats) {
+            if (seats_.IsReady(seat)) {
+                return Action::kNone;
+            }
+            seats_.SetReady(seat, true);
+            return seats_.AllReady() ? GatherAgain() : Action::kNone;
         }
         const bool over = match.won_by > 0 && match.reset == 0;
         if (stage_ == Stage::kMatch && !over && !seats_.AnyoneUnplugged()) {
@@ -56,14 +67,19 @@ public:
         return seats_.Count() > before ? GatherAgain() : Action::kNone;
     }
 
-    // The menu button went down: leaves the seat before a match, and pauses during one.
+    // The menu button went down. Before a match someone who is ready goes back to dressing, and
+    // someone who is dressing leaves their seat. During one it pauses.
     Action PressMenu(std::int32_t device) {
         switch (stage_) {
         case Stage::kJoin:
             if (seats_.SeatOf(device) == Seats::kSeats) {
                 return Action::kNone;
             }
-            seats_.Leave(device);
+            if (seats_.IsReady(seats_.SeatOf(device))) {
+                seats_.SetReady(seats_.SeatOf(device), false);
+            } else {
+                seats_.Leave(device);
+            }
             return GatherAgain();
         case Stage::kMatch:
             stage_ = Stage::kPaused;
@@ -132,7 +148,9 @@ public:
     int ChosenLine() const { return choice_; }
     Choice GetChoice() const { return ChoiceAt(choice_); }
     const Seats& GetSeats() const { return seats_; }
-    // Ticks until the match starts by itself, or 0 while it needs more people.
+    // Someone here is still picking what they wear. Nobody moves until they're done.
+    bool IsDressing() const { return stage_ == Stage::kJoin && !seats_.AllReady(); }
+    // Ticks until the match starts by itself, or 0 while it needs more people or someone dresses.
     std::uint32_t StartsIn() const { return starts_in_; }
     // Nothing moves during a pause, or while someone's controller is unplugged.
     bool IsHeld() const { return stage_ == Stage::kPaused || seats_.AnyoneUnplugged(); }
@@ -160,6 +178,9 @@ private:
             return seats_.Count() < 2 ? GatherAgain() : StartMatch();
         case Choice::kRestart:
             return StartMatch();
+        case Choice::kDress:
+            seats_.SetAllReady(false);
+            return GatherAgain();
         case Choice::kTitle:
             seats_ = Seats();
             return GatherAgain();
@@ -171,6 +192,7 @@ private:
 
     Action StartMatch() {
         stage_ = Stage::kMatch;
+        seats_.SetAllReady(true);
         return Action::kStartMatch;
     }
 
@@ -178,7 +200,7 @@ private:
         stage_ = Stage::kJoin;
         clock_ = TickClock();
         const std::uint32_t here = seats_.Count();
-        starts_in_ = here < 2 ? 0 : (seats_.IsFull() ? kTicksToStartFull : kTicksToStart);
+        starts_in_ = here < 2 || !seats_.AllReady() ? 0 : (seats_.IsFull() ? kTicksToStartFull : kTicksToStart);
         return Action::kWarmUp;
     }
 

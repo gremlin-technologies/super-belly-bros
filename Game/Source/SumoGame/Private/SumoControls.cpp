@@ -101,6 +101,25 @@ int32 FSumoControls::TakeMenuSteps()
 	return Steps;
 }
 
+TArray<FSumoControls::FSteps> FSumoControls::TakeSteps()
+{
+	return MoveTemp(Steps);
+}
+
+TArray<int32> FSumoControls::TakeGuardPresses()
+{
+	return MoveTemp(GuardPresses);
+}
+
+void FSumoControls::Step(int32 Device, int32 Right, int32 Down)
+{
+	MenuSteps += Down;
+	if (Right != 0 || Down != 0)
+	{
+		Steps.Add({Device, Right, Down});
+	}
+}
+
 void FSumoControls::LetGoOfButtons()
 {
 	for (TPair<int32, FDevice>& Device : Devices)
@@ -128,6 +147,8 @@ void FSumoControls::Forget(int32 Device)
 	Devices.Remove(Device);
 	BellyPresses.Remove(Device);
 	MenuPresses.Remove(Device);
+	GuardPresses.Remove(Device);
+	Steps.RemoveAll([Device](const FSteps& One) { return One.Device == Device; });
 }
 
 void FSumoControls::Release()
@@ -135,6 +156,8 @@ void FSumoControls::Release()
 	Devices.Reset();
 	BellyPresses.Reset();
 	MenuPresses.Reset();
+	GuardPresses.Reset();
+	Steps.Reset();
 	MenuSteps = 0;
 }
 
@@ -185,7 +208,12 @@ bool FSumoControls::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEv
 	{
 		BellyPresses.AddUnique(Device);
 	}
-	MenuSteps += (Map.Down.Contains(Key) ? 1 : 0) - (Map.Up.Contains(Key) ? 1 : 0);
+	if (Map.Guard.Contains(Key))
+	{
+		GuardPresses.AddUnique(Device);
+	}
+	Step(Device, (Map.Right.Contains(Key) ? 1 : 0) - (Map.Left.Contains(Key) ? 1 : 0),
+		(Map.Down.Contains(Key) ? 1 : 0) - (Map.Up.Contains(Key) ? 1 : 0));
 	if (Key == EKeys::Gamepad_Special_Right || Key == EKeys::Escape || Key == EKeys::BackSpace)
 	{
 		MenuPresses.AddUnique(Device);
@@ -204,24 +232,27 @@ bool FSumoControls::HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEven
 bool FSumoControls::HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& Event)
 {
 	const FKey Key = Event.GetKey();
-	if (Key == EKeys::Gamepad_LeftX)
+	if (Key != EKeys::Gamepad_LeftX && Key != EKeys::Gamepad_LeftY)
 	{
-		Devices.FindOrAdd(DeviceOf(Event, Key)).Stick.X = Event.GetAnalogValue();
+		return false;
 	}
-	else if (Key == EKeys::Gamepad_LeftY)
+	const int32 Id = DeviceOf(Event, Key);
+	FDevice& Device = Devices.FindOrAdd(Id);
+	const bool bSideways = Key == EKeys::Gamepad_LeftX;
+	(bSideways ? Device.Stick.X : Device.Stick.Y) = Event.GetAnalogValue();
+	const double Along = bSideways ? Device.Stick.X : Device.Stick.Y;
+	const double Across = bSideways ? Device.Stick.Y : Device.Stick.X;
+	bool& bStepped = bSideways ? Device.bSteppedX : Device.bSteppedY;
+	// Only the way it points most, or a push to the right would also go up or down a line.
+	if (FMath::Abs(Along) > StickStep && FMath::Abs(Along) > FMath::Abs(Across) && !bStepped)
 	{
-		FDevice& Device = Devices.FindOrAdd(DeviceOf(Event, Key));
-		Device.Stick.Y = Event.GetAnalogValue();
-		const double Far = FMath::Abs(Device.Stick.Y);
-		if (Far > StickStep && !Device.bStepped)
-		{
-			Device.bStepped = true;
-			MenuSteps += Device.Stick.Y < 0.0 ? 1 : -1;
-		}
-		else if (Far < 0.5 * StickStep)
-		{
-			Device.bStepped = false;
-		}
+		bStepped = true;
+		const int32 Way = Along > 0.0 ? 1 : -1;
+		Step(Id, bSideways ? Way : 0, bSideways ? 0 : -Way);
+	}
+	else if (FMath::Abs(Along) < 0.5 * StickStep)
+	{
+		bStepped = false;
 	}
 	return false;
 }

@@ -13,6 +13,7 @@
 #include "SumoSynth.h"
 #include "SumoTuning.h"
 #include "SumoUnits.h"
+#include "SumoWardrobe.h"
 #include "UdpTransport.h"
 
 #include "sumo/KnownHashes.h"
@@ -196,6 +197,27 @@ bool FSumoDevicesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Space no longer counts as held"),
 		static_cast<int32>(Controls.Read(FSumoControls::LeftKeys).buttons), 0);
 
+	// Steps on a menu, one for each push, and only the way the stick points most.
+	Controls.Release();
+	Controls.HandleKeyDownEvent(Slate, FKeyEvent(EKeys::Right, FModifierKeysState(), Device(0), false, 0, 0));
+	Controls.HandleKeyDownEvent(Slate, FKeyEvent(EKeys::W, FModifierKeysState(), Device(0), false, 0, 0));
+	Controls.HandleKeyDownEvent(Slate, FKeyEvent(EKeys::E, FModifierKeysState(), Device(0), false, 0, 0));
+	for (const float Push : {0.4f, 0.9f, 1.0f, 0.1f, -1.0f})
+	{
+		Controls.HandleAnalogInputEvent(Slate, FAnalogInputEvent(EKeys::Gamepad_LeftY, FModifierKeysState(), Device(1), false, 0, 0, 0.5f * Push));
+		Controls.HandleAnalogInputEvent(Slate, FAnalogInputEvent(EKeys::Gamepad_LeftX, FModifierKeysState(), Device(1), false, 0, 0, Push));
+	}
+	const TArray<FSumoControls::FSteps> Steps = Controls.TakeSteps();
+	if (TestEqual(TEXT("Steps"), Steps.Num(), 4))
+	{
+		TestTrue(TEXT("Right on the right half"), Steps[0].Device == FSumoControls::RightKeys && Steps[0].Right == 1 && Steps[0].Down == 0);
+		TestTrue(TEXT("Up on the left half"), Steps[1].Device == FSumoControls::LeftKeys && Steps[1].Right == 0 && Steps[1].Down == -1);
+		TestTrue(TEXT("Right and then left on a controller"), Steps[2].Device >= FSumoControls::FirstController && Steps[2].Right == 1 &&
+			Steps[3].Right == -1 && Steps[3].Down == 0);
+	}
+	TestTrue(TEXT("Taken once"), Controls.TakeSteps().IsEmpty());
+	TestTrue(TEXT("The block button"), Controls.TakeGuardPresses() == TArray<int32>{FSumoControls::LeftKeys});
+
 	Controls.Release();
 	TestTrue(TEXT("Everything let go"), Controls.ReadAny() == sumo::SimInput());
 	return true;
@@ -221,9 +243,10 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	const FSumoTuning Tuning(FSumoTuning::DefaultFolder());
 	const sumo::SimTuning& Rules = Tuning.GetRules();
 	const TSharedRef<SSumoScreens> Widget = SNew(SSumoScreens);
+	FSumoWardrobe Wardrobe;
 	const auto Look = [&](const TCHAR* What, const sumo::Session& Session, const sumo::SimState& State)
 	{
-		const FSumoScreen Screen = FSumoScreen::Describe(Session, State, Rules);
+		const FSumoScreen Screen = FSumoScreen::Describe(Session, State, Rules, &Wardrobe);
 		Widget->Show(Screen);
 		const float Widest = Widget->MeasureWidest();
 		TestTrue(FString::Printf(TEXT("%s: %.0f wide fits"), What, Widest), Widest > 50.0f && Widest < 1880.0f);
@@ -237,17 +260,50 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("It says how to join"), Screen.Hint.Contains(TEXT("Space")) && Screen.Hint.Contains(TEXT("Right Ctrl")));
 
 	Session.PressBelly(FSumoControls::LeftKeys, State);
+	Wardrobe.Enter(FSumoControls::LeftKeys, 0);
+	Screen = Look(TEXT("One dresses"), Session, State);
+	TestTrue(TEXT("P1 has a list"), Screen.Columns[0].bShow && Screen.Columns[0].Lines.Num() == FSumoLook::PickCount);
+	TestTrue(TEXT("Its first line is chosen"), Screen.Columns[0].Lines[0].bChosen && !Screen.Columns[0].Lines[1].bChosen);
+	TestTrue(TEXT("The next one can join"), Screen.Columns[1].Below.Contains(TEXT("Right Ctrl")) &&
+		!Screen.Columns[1].Below.Contains(TEXT("Space")) && !Screen.Columns[2].bShow);
+	TestTrue(TEXT("Nothing in the corners"), !Screen.Chips[0].bShow && Screen.Hint.IsEmpty());
+
+	Session.PressBelly(FSumoControls::LeftKeys, State);
 	Screen = Look(TEXT("One here"), Session, State);
 	TestTrue(TEXT("P1 has Space"), Screen.Chips[0].bShow && Screen.Chips[0].Below == TEXT("Belly: Space\nBlock: E"));
 	TestFalse(TEXT("Nobody else yet"), Screen.Chips[1].bShow);
 	TestFalse(TEXT("Space is taken"), Screen.Hint.Contains(TEXT("Join: Space")));
 
+	int32 Seat = 0;
 	for (const int32 Device : {FSumoControls::RightKeys, FSumoControls::FirstController, FSumoControls::FirstController + 1})
 	{
 		Session.PressBelly(Device, State);
+		Wardrobe.Enter(Device, ++Seat);
 		Look(TEXT("More here"), Session, State);
 	}
-	TestTrue(TEXT("Nobody else can join"), FSumoScreen::Describe(Session, State, Rules).Hint.IsEmpty());
+	// The widest and the highest the lists can get still leaves the wrestlers over them free.
+	FVector2f Most(0.0f, 0.0f);
+	for (int32 Pick = 0; Pick < FSumoLook::PickCount; ++Pick)
+	{
+		for (int32 Choice = 0; Choice < FSumoLook::CountOf(static_cast<ESumoPick>(Pick)); ++Choice)
+		{
+			Screen = Look(TEXT("Dressing"), Session, State);
+			Most = FVector2f::Max(Most, Widget->MeasureColumns());
+			Wardrobe.Move(FSumoControls::RightKeys, 1, 0);
+			Wardrobe.Move(FSumoControls::FirstController, 1, 0);
+		}
+		Wardrobe.Move(FSumoControls::RightKeys, 0, 1);
+		Wardrobe.Move(FSumoControls::FirstController, 0, 1);
+	}
+	TestTrue(FString::Printf(TEXT("The lists are %.0f by %.0f"), Most.X, Most.Y), Most.X < 409.0f && Most.Y < 385.0f);
+	TestTrue(TEXT("P1 is ready and P2 isn't"), Screen.Columns[0].Name.Contains(TEXT("Ready!")) && Screen.Columns[0].Lines.IsEmpty() &&
+		!Screen.Columns[1].Lines.IsEmpty());
+	for (const int32 Device : {FSumoControls::RightKeys, FSumoControls::FirstController, FSumoControls::FirstController + 1})
+	{
+		Session.PressBelly(Device, State);
+	}
+	Screen = Look(TEXT("All ready"), Session, State);
+	TestTrue(TEXT("Nobody else can join"), Screen.Hint.IsEmpty() && Screen.Heading.IsEmpty());
 
 	Session.SkipJoining();
 	State = sumo::StartMatch(4, Rules);
@@ -319,7 +375,7 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	Session.PressMenu(FSumoControls::RightKeys);
 	Session.Move(1);
 	Screen = Look(TEXT("Paused"), Session, State);
-	TestTrue(TEXT("The second choice"), Screen.Choices.Num() == 4 && Screen.Chosen == 1);
+	TestTrue(TEXT("The second choice"), Screen.Choices.Num() == 5 && Screen.Chosen == 1);
 	Session.PressMenu(FSumoControls::RightKeys);
 
 	State.won_by = 3;
@@ -333,7 +389,7 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Whose controller"), Screen.Banner.Contains(TEXT("P4")));
 	Session.PressMenu(FSumoControls::LeftKeys);
 	Screen = Look(TEXT("Paused without P4"), Session, State);
-	TestEqual(TEXT("One choice more"), Screen.Choices.Num(), 5);
+	TestEqual(TEXT("One choice more"), Screen.Choices.Num(), 6);
 	return true;
 }
 

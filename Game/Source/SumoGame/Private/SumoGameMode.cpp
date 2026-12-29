@@ -69,10 +69,6 @@ void ASumoGameMode::StartPlay()
 		if (ASumoWrestler* Wrestler = World->SpawnActor<ASumoWrestler>())
 		{
 			Wrestler->SetPlayer(Player);
-			if (!Options.bPlain)
-			{
-				Wrestler->Wear(FSumoLook::Starting(Player));
-			}
 			Wrestlers.Add(Wrestler);
 		}
 	}
@@ -143,6 +139,8 @@ void ASumoGameMode::StartControls()
 		// The check of the controls uses the keyboard for both.
 		Session.PressBelly(FSumoControls::LeftKeys, LocalMatch.Current());
 		Session.PressBelly(FSumoControls::RightKeys, LocalMatch.Current());
+		Wardrobe.Enter(FSumoControls::LeftKeys, 0);
+		Wardrobe.Enter(FSumoControls::RightKeys, 1);
 	}
 	if (!Options.HeldKeys.IsEmpty() || Options.bScripted || LinkedMatch)
 	{
@@ -172,31 +170,83 @@ void ASumoGameMode::HearButtons()
 {
 	const TArray<int32> Bellies = Controls->TakeBellyPresses();
 	const TArray<int32> Menus = Controls->TakeMenuPresses();
-	const int32 Steps = Controls->TakeMenuSteps();
+	const int32 MenuSteps = Controls->TakeMenuSteps();
+	const TArray<int32> Guards = Controls->TakeGuardPresses();
+	const TArray<FSumoControls::FSteps> Steps = Controls->TakeSteps();
 	if (LinkedMatch || Options.bScripted)
 	{
 		return;
 	}
-	Session.Move(Steps);
+	Session.Move(MenuSteps);
+	if (Session.IsDressing())
+	{
+		HearDressing(Guards, Steps);
+	}
 	for (const int32 Device : Menus)
 	{
 		Do(Session.PressMenu(Device));
 	}
 	for (const int32 Device : Bellies)
 	{
-		const bool bInMenu = Session.GetStage() == sumo::Session::Stage::kPaused;
+		// The press that picks something doesn't go on into the ring.
+		const bool bInMenu = Session.GetStage() == sumo::Session::Stage::kPaused || Session.IsDressing();
+		const bool bWasHere = Session.GetSeats().SeatOf(Device) < sumo::Seats::kSeats;
 		Do(Session.PressBelly(Device, LocalMatch.Current()));
+		const std::size_t Seat = Session.GetSeats().SeatOf(Device);
+		if (Session.GetStage() == sumo::Session::Stage::kJoin && Seat < sumo::Seats::kSeats)
+		{
+			if (!bWasHere)
+			{
+				Wardrobe.Enter(Device, static_cast<int32>(Seat));
+			}
+			else if (bInMenu)
+			{
+				Wardrobe.Save(Device);
+			}
+		}
 		if (bInMenu)
 		{
 			Controls->LetGoOfButtons();
 			continue;
 		}
-		const std::size_t Player = Session.GetSeats().SeatOf(Device);
-		if (Player < sumo::Seats::kSeats)
+		if (Seat < sumo::Seats::kSeats)
 		{
-			Show.Cheer(static_cast<int32>(Player));
+			Show.Cheer(static_cast<int32>(Seat));
 		}
 	}
+}
+
+void ASumoGameMode::HearDressing(const TArray<int32>& Guards, const TArray<FSumoControls::FSteps>& Steps)
+{
+	const auto SeatOf = [this](int32 Device)
+	{
+		const std::size_t Seat = Session.GetSeats().SeatOf(Device);
+		return Seat < sumo::Seats::kSeats && !Session.GetSeats().IsReady(Seat) ? static_cast<int32>(Seat) : INDEX_NONE;
+	};
+	for (const FSumoControls::FSteps& Step : Steps)
+	{
+		const int32 Seat = SeatOf(Step.Device);
+		if (Seat != INDEX_NONE && Wardrobe.Move(Step.Device, Step.Right, Step.Down))
+		{
+			Acting.Admire(Seat);
+		}
+	}
+	for (const int32 Device : Guards)
+	{
+		if (const int32 Seat = SeatOf(Device); Seat != INDEX_NONE)
+		{
+			Wardrobe.Shuffle(Device);
+			Acting.Admire(Seat);
+		}
+	}
+}
+
+FSumoLook ASumoGameMode::GetLook(int32 Player) const
+{
+	// Automatic checks and linked copies have nobody who picks.
+	const int32 Device = Session.GetSeats().DeviceOf(Player);
+	return LinkedMatch || Options.bScripted || Device == sumo::Seats::kNobody ? FSumoLook::Starting(Player)
+		: Wardrobe.LookOf(Device);
 }
 
 void ASumoGameMode::Do(sumo::Session::Action Action)
@@ -353,6 +403,10 @@ void ASumoGameMode::Advance(int64 Nanoseconds)
 			return sumo::ScriptedInputs(Tick);
 		}
 		sumo::SimInputs Inputs;
+		if (Session.IsDressing())
+		{
+			return Inputs;
+		}
 		for (std::size_t Player = 0; Player < sumo::Seats::kSeats; ++Player)
 		{
 			Inputs[Player] = Controls->Read(Session.GetSeats().DeviceOf(Player));
@@ -423,6 +477,43 @@ FVector ASumoGameMode::GetShownLocation(int32 Player) const
 
 void ASumoGameMode::ShowMatch(double Seconds)
 {
+	int32 Width = 0;
+	int32 Height = 0;
+	if (const APlayerController* Player = GetWorld()->GetFirstPlayerController())
+	{
+		Player->GetViewportSize(Width, Height);
+	}
+	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
+
+	const int32 Players = static_cast<int32>(GetMatchState().players);
+	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
+	{
+		Wrestlers[Index]->SetActorHiddenInGame(Index >= Players);
+		if (Index < Players && !Options.bPlain)
+		{
+			const FSumoLook Look = GetLook(Index);
+			Wrestlers[Index]->Wear(Look);
+			Acting.SetDance(Index, Look.GetDance());
+		}
+	}
+	const FSumoCameraPose Camera = Session.IsDressing() ? ShowDressing(Seconds, Aspect) : ShowPlaying(Seconds, Aspect);
+	Dust->Update(static_cast<float>(Seconds));
+
+	const sumo::SimTuning Rules = GetRules();
+	Arena->ShowRing(sumo::RingNow(GetMatchState(), Rules), GetWorld()->GetTimeSeconds());
+	Arena->ShowBench(Players > 2 && !Session.IsDressing(), sumo::RingRadius(GetMatchState().players, Rules));
+	Arena->Update(Seconds);
+	if (Screens)
+	{
+		// A linked match has no seats, so its screen only shows the score and the rounds.
+		Screens->Show(FSumoScreen::Describe(Session, GetMatchState(), Rules, &Wardrobe));
+	}
+	Arena->ShowCamera(Camera);
+	Words->Update(Seconds, Camera);
+}
+
+FSumoCameraPose ASumoGameMode::ShowPlaying(double Seconds, double Aspect)
+{
 	const int32 Players = static_cast<int32>(GetMatchState().players);
 	TArray<FVector, TInlineAllocator<sumo::kMostPlayers>> Shown;
 	for (int32 Player = 0; Player < Players; ++Player)
@@ -436,36 +527,33 @@ void ASumoGameMode::ShowMatch(double Seconds)
 		Poses.Add(&Show.GetPose(Player));
 	}
 	Acting.Update(Seconds, GetMatchState(), GetRules(), Poses);
-	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
+	for (int32 Index = 0; Index < FMath::Min(Players, Wrestlers.Num()); ++Index)
 	{
-		Wrestlers[Index]->SetActorHiddenInGame(Index >= Players);
-		if (Index < Players)
-		{
-			Wrestlers[Index]->ShowPose(Show.GetPose(Index), Acting.GetAct(Index));
-		}
+		Wrestlers[Index]->ShowPose(Show.GetPose(Index), Acting.GetAct(Index));
 	}
-	Dust->Update(static_cast<float>(Seconds));
+	return Show.GetCamera(Aspect);
+}
 
-	const sumo::SimTuning Rules = GetRules();
-	Arena->ShowRing(sumo::RingNow(GetMatchState(), Rules), GetWorld()->GetTimeSeconds());
-	Arena->ShowBench(Players > 2, sumo::RingRadius(GetMatchState().players, Rules));
-	Arena->Update(Seconds);
-	if (Screens)
+FSumoCameraPose ASumoGameMode::ShowDressing(double Seconds, double Aspect)
+{
+	const int32 Players = FMath::Min(static_cast<int32>(Session.GetSeats().Count()), Wrestlers.Num());
+	TArray<FSumoPose, TInlineAllocator<sumo::kMostPlayers>> Spots;
+	TArray<const FSumoPose*, TInlineAllocator<sumo::kMostPlayers>> Poses;
+	TArray<bool, TInlineAllocator<sumo::kMostPlayers>> Dancing;
+	for (int32 Player = 0; Player < Players; ++Player)
 	{
-		// A linked match has no seats, so its screen only shows the score and the rounds.
-		Screens->Show(FSumoScreen::Describe(Session, GetMatchState(), Rules));
+		Spots.Add(FSumoWardrobe::Spot(Player));
+		Poses.Add(&Spots[Player]);
+		// Whoever is ready shows their dance, and so does whoever picks one.
+		Dancing.Add(Session.GetSeats().IsReady(Player) ||
+			Wardrobe.LineOf(Session.GetSeats().DeviceOf(Player)) == ESumoPick::Dance);
 	}
-
-	int32 Width = 0;
-	int32 Height = 0;
-	if (const APlayerController* Player = GetWorld()->GetFirstPlayerController())
+	Acting.Dress(Seconds, Poses, Dancing);
+	for (int32 Player = 0; Player < Players; ++Player)
 	{
-		Player->GetViewportSize(Width, Height);
+		Wrestlers[Player]->ShowPose(Spots[Player], Acting.GetAct(Player));
 	}
-	const FSumoCameraPose Camera =
-		Show.GetCamera(Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0);
-	Arena->ShowCamera(Camera);
-	Words->Update(Seconds, Camera);
+	return FSumoWardrobe::Camera(Aspect);
 }
 
 void ASumoGameMode::ReportHashes()

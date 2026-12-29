@@ -32,7 +32,7 @@ public:
 	virtual void BeginPlay() override;
 
 	// Trades the capsule for the models that were made in Blender, dressed in this look. Without
-	// them it stays as it was and returns false. Call it after BeginPlay.
+	// them it stays as it was and returns false. Call it after BeginPlay, as often as you like.
 	bool Wear(const FSumoLook& Look);
 	// The head, the body or the shoes, or nothing for a capsule.
 	const USkeletalMeshComponent* GetPart(ESumoPick Pick) const;
@@ -76,6 +76,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> Mark;
+
+	FSumoLook Worn;
 
 	// One for all of it.
 	UPROPERTY(Transient)

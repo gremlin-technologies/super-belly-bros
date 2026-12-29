@@ -19,6 +19,8 @@ public:
 	void Show(const FSumoScreen& InScreen) { Screen = InScreen; }
 	// How wide the widest line is, out of 1920. For checking that everything fits.
 	float MeasureWidest();
+	// How high the lists under the wrestlers are, and how wide the widest one, out of 1080 and 1920.
+	FVector2f MeasureColumns();
 	// How far the wider corner at the top reaches in from the side, out of 1920.
 	float MeasureCorner();
 
@@ -28,8 +30,11 @@ private:
 	TSharedRef<SWidget> MakeCorner(bool bLeft);
 	TSharedRef<SWidget> MakeClock(bool bBench);
 	TSharedRef<SWidget> MakePauseMenu();
+	TSharedRef<SWidget> MakeColumn(int32 Seat);
+	TSharedRef<SWidget> MakePick(int32 Seat, int32 Index);
 
 	FSumoScreen Screen;
 	TArray<TSharedRef<STextBlock>> Lines;
 	TArray<TSharedRef<SWidget>> Corners;
+	TArray<TSharedRef<SWidget>> Columns;
 };

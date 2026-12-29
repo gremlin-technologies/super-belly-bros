@@ -4,9 +4,11 @@
 #include "GameFramework/GameModeBase.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "SumoActing.h"
+#include "SumoControls.h"
 #include "SumoLaunchOptions.h"
 #include "SumoShow.h"
 #include "SumoTuning.h"
+#include "SumoWardrobe.h"
 
 #include "sumo/LocalMatch.h"
 #include "sumo/LockstepMatch.h"
@@ -19,7 +21,6 @@ class ASumoArena;
 class ASumoDust;
 class ASumoSpeaker;
 class ASumoWords;
-class FSumoControls;
 class SSumoScreens;
 class SWidget;
 class ASumoWrestler;
@@ -49,6 +50,8 @@ public:
 	// What's wrong with the tuning files, or nothing.
 	FString GetTuningProblem() const;
 	FString GetPresetName() const;
+	// Everyone stands still and picks what they wear.
+	bool IsDressing() const { return Session.IsDressing(); }
 	// The numbers this match is played with.
 	sumo::SimTuning GetRules() const;
 
@@ -57,6 +60,7 @@ private:
 	void StartTuning();
 	void StartControls();
 	void HearButtons();
+	void HearDressing(const TArray<int32>& Guards, const TArray<FSumoControls::FSteps>& Steps);
 	void Do(sumo::Session::Action Action);
 	void OnDeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device);
 	void UseTuning();
@@ -66,6 +70,10 @@ private:
 	void Advance(int64 Nanoseconds);
 	void OnEvent(const sumo::SimEvent& Event);
 	void ShowMatch(double Seconds);
+	// Both say where the camera is.
+	FSumoCameraPose ShowPlaying(double Seconds, double Aspect);
+	FSumoCameraPose ShowDressing(double Seconds, double Aspect);
+	FSumoLook GetLook(int32 Player) const;
 	void ReportHashes();
 	void TakePicture();
 	void HoldKeys();
@@ -81,6 +89,7 @@ private:
 
 	TSharedPtr<FSumoControls> Controls;
 	sumo::Session Session;
+	FSumoWardrobe Wardrobe;
 	TSharedPtr<SSumoScreens> Screens;
 
 	// Play on this machine only.

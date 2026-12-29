@@ -96,3 +96,28 @@ TEST(Seats, UnpluggingAStrangerChangesNothing) {
     seats.Unplug(Seats::kNobody - 1);
     CHECK(!seats.AnyoneUnplugged());
 }
+
+TEST(Seats, EveryoneGetsReadyForThemselves) {
+    Seats seats;
+    CHECK(seats.AllReady());
+    seats.Join(7);
+    seats.Join(3);
+    CHECK(!seats.AllReady());
+    seats.SetReady(1, true);
+    CHECK(!seats.IsReady(0));
+    CHECK(!seats.AllReady());
+    // It goes along when someone moves up.
+    seats.Leave(7);
+    CHECK(seats.IsReady(0));
+    CHECK(seats.AllReady());
+    // Taking over for someone means nothing has to be picked again.
+    seats.Unplug(3);
+    seats.Join(5);
+    CHECK(seats.IsReady(0));
+    seats.SetAllReady(false);
+    CHECK(!seats.AllReady());
+    seats.SetAllReady(true);
+    CHECK(seats.AllReady());
+    seats.Join(4);
+    CHECK(!seats.IsReady(1));
+}

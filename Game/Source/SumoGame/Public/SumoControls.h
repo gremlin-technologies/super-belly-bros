@@ -34,6 +34,16 @@ public:
 	TArray<int32> TakeMenuPresses();
 	// Steps down a menu since the last call, from any device. Up is less than 0.
 	int32 TakeMenuSteps();
+	// Steps on one device since the last call: right or left, and down or up.
+	struct FSteps
+	{
+		int32 Device = 0;
+		int32 Right = 0;
+		int32 Down = 0;
+	};
+	TArray<FSteps> TakeSteps();
+	// The devices whose block button went down.
+	TArray<int32> TakeGuardPresses();
 	// Lets go of every button until it is pressed again, so that the press that closes a menu
 	// doesn't go on into the match.
 	void LetGoOfButtons();
@@ -56,14 +66,18 @@ private:
 		TSet<FKey> Held;
 		FVector2D Stick = FVector2D::ZeroVector;
 		// The stick counts as a step once, until it comes back to the middle.
-		bool bStepped = false;
+		bool bSteppedX = false;
+		bool bSteppedY = false;
 	};
 
+	void Step(int32 Device, int32 Right, int32 Down);
 	static int32 DeviceOf(const FInputEvent& Event, const FKey& Key);
 
 	TMap<int32, FDevice> Devices;
 	TArray<int32> BellyPresses;
 	TArray<int32> MenuPresses;
+	TArray<int32> GuardPresses;
+	TArray<FSteps> Steps;
 	int32 MenuSteps = 0;
 	bool bPanelPressed = false;
 	bool bPresetPressed = false;

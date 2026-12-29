@@ -94,6 +94,11 @@ public:
 	void Update(double Seconds, const sumo::SimState& State, const sumo::SimTuning& Rules,
 		TConstArrayView<const FSumoPose*> Poses);
 
+	// Outside a match, while they get dressed: everyone stands and looks at the camera, or dances.
+	void Dress(double Seconds, TConstArrayView<const FSumoPose*> Poses, TConstArrayView<bool> Dancing);
+	// Likes what they put on.
+	void Admire(int32 Player);
+
 	const FSumoAct& GetAct(int32 Player) const { return Actors[Player].Act; }
 	EMouth GetMouth(int32 Player) const { return Actors[Player].Mouth; }
 	EEyes GetEyes(int32 Player) const { return Actors[Player].Eyes; }
@@ -147,6 +152,8 @@ private:
 
 	void Play(FActor& Actor, double Seconds, const sumo::SimState& State, int32 Player,
 		const sumo::SimTuning& Rules, const FSumoPose& Pose) const;
+	// Goes a share of the way to the wanted figure. A calm face also blinks now and then.
+	void Settle(FActor& Actor, const FSumoFigure& Wanted, double Quickness, double Seconds, double Own) const;
 	static void SetFace(FActor& Actor, EMouth Mouth, EEyes Eyes = EEyes::Open);
 	// Puts them in the middle of a dance. Returns how far the body is turned to the left.
 	static double Dance(FSumoFigure& Wanted, ESumoDance Dance, double Time, double Own);
