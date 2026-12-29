@@ -2,17 +2,21 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "SumoLook.h"
 #include "SumoWrestler.generated.h"
 
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USceneComponent;
+class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+struct FSumoAct;
 struct FSumoPose;
 
-// Shows one wrestler as a plain capsule with a belly, two eyes and a hat. It only goes where it's
-// told: the match in the core decides where that is, and the show how it looks.
+// Shows one wrestler: a head, a body and shoes from Art/wrestler, or a plain capsule with a belly, two eyes and
+// a hat. It only goes where it's told: the match in the core decides where that is, the show how
+// it stands and the acting what it does.
 UCLASS()
 class SUMOGAME_API ASumoWrestler : public AActor
 {
@@ -27,7 +31,15 @@ public:
 	static FLinearColor GetPlayerColor(int32 Player);
 	virtual void BeginPlay() override;
 
-	void ShowPose(const FSumoPose& Pose);
+	// Trades the capsule for the models that were made in Blender, dressed in this look. Without
+	// them it stays as it was and returns false. Call it after BeginPlay.
+	bool Wear(const FSumoLook& Look);
+	// The head, the body or the shoes, or nothing for a capsule.
+	const USkeletalMeshComponent* GetPart(ESumoPick Pick) const;
+	// The ring of the player's color on the floor.
+	const USkeletalMeshComponent* GetMark() const { return Mark; }
+
+	void ShowPose(const FSumoPose& Pose, const FSumoAct& Act);
 
 private:
 	UStaticMeshComponent* AddPart(const TCHAR* Name, UStaticMesh* Mesh, UMaterialInterface* Material,
@@ -56,6 +68,21 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	// The head, the body and the shoes, in the order of ESumoPick. Each has the bones it needs,
+	// and all of them hear the same from the acting.
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> Parts;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> Mark;
+
+	// One for all of it.
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Dye;
+
+	USkeletalMeshComponent* AddModel(const TCHAR* Name);
+	void ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act);
 
 	FLinearColor Color = FLinearColor::Gray;
 };

@@ -4,6 +4,32 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-29: Silly people (SUMO-79)
+
+### Settled
+
+- **No dumplings.** The owner wants silly people instead, like the ones in a child's drawing, and
+  picked the style closest to it: tall blocky heads on a neck, huge bellies, striped legs and
+  chunky shoes. They have no gender. The surprised face sticks out a small tongue.
+- **Players mix heads, bodies and shoes.** There is no HP.
+
+### Defaults
+
+- **8 heads, 6 bodies and 6 pairs of shoes,** each a model of its own on the same joints, so all of
+  them go together. Hair comes with the head.
+- **The player's color is on the clothes and on a ring on the floor,** whatever they wear. In
+  ridiculous mode the skin runs through the rainbow, and the clothes keep their color.
+- **Eight skin colors, two of them silly ones,** and eight for hair. A face makes its own blush and
+  lips from the skin, so every color works on every head.
+- **Four victory dances.** The winner turns to the camera for it.
+- **Everyone turns their face toward the camera,** up to 56 degrees, as in a play. From above and
+  behind the ring you'd mostly see the backs of heads otherwise. The match doesn't know about it.
+- **Faces switch, they don't blend:** eight mouths and three kinds of eyes, each a piece of its own
+  that pops in. It reads faster from far away, and it's sillier. Every head has a face of its own
+  for when nothing happens.
+- **The game moves the bones itself, from the match state.** There are no animation files, so every
+  motion is text that can be reviewed and tuned.
+
 ## 2026-12-29: Hit words (SUMO-77)
 
 ### Settled

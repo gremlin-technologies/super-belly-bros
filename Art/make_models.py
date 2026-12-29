@@ -8,7 +8,9 @@ A color belongs to a point of the model, there are no textures. It travels in th
 coordinates, which nothing on the way rounds or corrects:
 
   0: red, green
-  1: blue, and a spare one
+  1: blue, how much of the player's color
+  2: how much of the skin, how much of the hair
+  3: roughness, blush
 """
 import concurrent.futures
 import pathlib
@@ -19,16 +21,38 @@ import bpy
 import numpy as np
 
 from words import words
+from wrestler import bodies, heads, mark, shoes
 
 OUT = pathlib.Path(__file__).resolve().parent / "out"
 # Every model by name, with what builds it.
-MODELS = {f"Word_{name}": (words.build, name) for name in words.WORDS}
+MODELS = {
+    **{f"Word_{name}": lambda name=name: words.build(name) for name in words.WORDS},
+    **{f"Head_{name}": lambda name=name: heads.build(name, thin) for name in heads.HEADS},
+    **{f"Body_{name}": lambda name=name: bodies.build(name, thin) for name in bodies.BODIES},
+    "Mark": mark.build,
+    **{f"Shoes_{name}": lambda name=name: shoes.build(name, thin) for name in shoes.SHOES},
+}
 
 
 def link(name, data):
     thing = bpy.data.objects.new(name, data)
     bpy.context.scene.collection.objects.link(thing)
     return thing
+
+
+def thin(points, faces, count):
+    """The same surface with about `count` triangles."""
+    mesh = bpy.data.meshes.new("thin")
+    mesh.from_pydata(points.tolist(), [], faces.tolist())
+    thing = link("thin", mesh)
+    modifier = thing.modifiers.new("Thin", "DECIMATE")
+    modifier.ratio = min(1.0, count / len(faces))
+    result = thing.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    result.calc_loop_triangles()
+    points = np.array([vertex.co[:] for vertex in result.vertices], float)
+    faces = np.array([triangle.vertices[:] for triangle in result.loop_triangles])
+    bpy.data.objects.remove(thing)
+    return points, faces
 
 
 def check_outward(parts):
@@ -63,10 +87,18 @@ def make_mesh(name, parts, starts):
     mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
     mesh.update()
 
-    color = np.concatenate([part["color"] for part in parts])
+    color, *more = (
+        np.concatenate([part[what] for part in parts]) for what in ("color", "player", "skin", "hair", "rough", "blush")
+    )
+    player, skin, hair, rough, blush = more
     corners = np.array([loop.vertex_index for loop in mesh.loops])
     # Unreal counts the second number from the other end.
-    pairs = {"RedGreen": (color[:, 0], 1 - color[:, 1]), "Blue": (color[:, 2], np.ones(len(color)))}
+    pairs = {
+        "RedGreen": (color[:, 0], 1 - color[:, 1]),
+        "BluePlayer": (color[:, 2], 1 - player),
+        "SkinHair": (skin, 1 - hair),
+        "RoughBlush": (rough, 1 - blush),
+    }
     for pair, (first, second) in pairs.items():
         layer = mesh.uv_layers.new(name=pair, do_init=False)
         layer.data.foreach_set("uv", np.stack([first, second], -1)[corners].astype(np.float32).ravel())
@@ -99,8 +131,7 @@ def make_model(name):
     units = bpy.context.scene.unit_settings
     units.system, units.scale_length = "METRIC", 0.01
 
-    build, which = MODELS[name]
-    parts = build(which)
+    parts = MODELS[name]()
     check_outward(parts)
     starts = np.cumsum([0] + [len(part["points"]) for part in parts])
     mesh = make_mesh(f"SK_{name}", parts, starts)

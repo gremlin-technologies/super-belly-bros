@@ -68,15 +68,19 @@ bool FSumoModelsTest::RunTest(const FString& Parameters)
 		// The colors come as texture coordinates. make_models.py says which is which.
 		const FSkeletalMeshLODRenderData& Data = Mesh->GetResourceForRendering()->LODRenderData[0];
 		const FStaticMeshVertexBuffer& Points = Data.StaticVertexBuffers.StaticMeshVertexBuffer;
-		if (TestTrue(Name + TEXT(" has its colors"), Points.GetNumTexCoords() >= 2))
+		if (TestTrue(Name + TEXT(" has its colors"), Points.GetNumTexCoords() == 4))
 		{
-			FBox2f Colors(ForceInit);
+			// Lost on the way, all of them would be 0. A little over 1 is a light shade of hair.
+			FBox2f Numbers(ForceInit);
 			for (uint32 Point = 0; Point < Points.GetNumVertices(); ++Point)
 			{
-				Colors += FVector2f(Points.GetVertexUV(Point, 0));
+				for (uint32 Pair = 0; Pair < Points.GetNumTexCoords(); ++Pair)
+				{
+					Numbers += FVector2f(Points.GetVertexUV(Point, Pair));
+				}
 			}
-			TestTrue(FString::Printf(TEXT("%s has more than one color, %s"), *Name, *Colors.ToString()),
-				Colors.Min.X >= -0.01f && Colors.Max.X <= 1.01f && Colors.GetSize().X + Colors.GetSize().Y > 0.3f);
+			TestTrue(FString::Printf(TEXT("%s has real colors, %s"), *Name, *Numbers.ToString()),
+				Numbers.Min.GetMin() > -0.01f && Numbers.Max.GetMax() < 1.25f && Numbers.Max.GetMax() > 0.3f);
 		}
 
 		Data.MultiSizeIndexContainer.GetIndexBuffer(Corners);

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
+#include "SumoActing.h"
 #include "SumoLaunchOptions.h"
 #include "SumoShow.h"
 #include "SumoTuning.h"
@@ -74,6 +75,7 @@ private:
 
 	TUniquePtr<FSumoTuning> Tuning;
 	FSumoShow Show;
+	FSumoActing Acting;
 	// The tuning panel, while it is open.
 	TSharedPtr<SWidget> Panel;
 

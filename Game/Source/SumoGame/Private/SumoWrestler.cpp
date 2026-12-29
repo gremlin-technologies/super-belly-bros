@@ -1,17 +1,26 @@
 #include "SumoWrestler.h"
 
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "SumoActing.h"
+#include "SumoAnimInstance.h"
 #include "SumoShow.h"
 #include "UObject/ConstructorHelpers.h"
 
 #include "sumo/Sim.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogSumoWrestler, Log, All);
+
 namespace
 {
+// Art/import makes it from Art/wrestler.
+const TCHAR* const MarkPath = TEXT("/Game/Art/SK_Mark.SK_Mark");
+constexpr int32 PartCount = static_cast<int32>(ESumoPick::Shoes) + 1;
 // In centimeters. The belly reaches 75 in front of the middle, which is belly_radius in
 // Tuning/default.json. X is the way a wrestler faces.
 constexpr double BodyRadius = 58.0;
@@ -132,9 +141,112 @@ void ASumoWrestler::BeginPlay()
 	}
 }
 
-void ASumoWrestler::ShowPose(const FSumoPose& Pose)
+USkeletalMeshComponent* ASumoWrestler::AddModel(const TCHAR* Name)
+{
+	USkeletalMeshComponent* Model = NewObject<USkeletalMeshComponent>(this, Name);
+	Model->SetupAttachment(Feet);
+	// Unreal's models face along Y, the game's wrestlers along X.
+	Model->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
+	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Model->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Model->RegisterComponent();
+	return Model;
+}
+
+bool ASumoWrestler::Wear(const FSumoLook& Look)
+{
+	USkeletalMesh* Meshes[PartCount];
+	for (int32 Index = 0; Index < PartCount; ++Index)
+	{
+		const ESumoPick Pick = static_cast<ESumoPick>(Index);
+		const FString Path = FSumoLook::ModelPath(Pick, Look.Get(Pick));
+		Meshes[Index] = LoadObject<USkeletalMesh>(nullptr, *Path);
+		if (!Meshes[Index])
+		{
+			UE_LOG(LogSumoWrestler, Error, TEXT("Sumo has no model at %s."), *Path);
+			return false;
+		}
+	}
+	USkeletalMesh* MarkMesh = LoadObject<USkeletalMesh>(nullptr, MarkPath);
+	if (!MarkMesh)
+	{
+		UE_LOG(LogSumoWrestler, Error, TEXT("Sumo has no model at %s."), MarkPath);
+		return false;
+	}
+
+	if (Parts.IsEmpty())
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Capsule(this);
+		for (UStaticMeshComponent* Part : Capsule)
+		{
+			Part->SetVisibility(false);
+		}
+		Parts = {AddModel(TEXT("HeadModel")), AddModel(TEXT("BodyModel")), AddModel(TEXT("ShoesModel"))};
+		Mark = AddModel(TEXT("MarkModel"));
+		Mark->SetSkeletalMesh(MarkMesh);
+		Mark->SetCastShadow(false);
+		// It lies on the floor, whatever the wrestler does.
+		Mark->SetUsingAbsoluteLocation(true);
+		Mark->SetUsingAbsoluteRotation(true);
+		Mark->SetUsingAbsoluteScale(true);
+		Dye = UMaterialInstanceDynamic::Create(MarkMesh->GetMaterials()[0].MaterialInterface, this);
+		Mark->SetMaterial(0, Dye);
+	}
+	for (int32 Index = 0; Index < PartCount; ++Index)
+	{
+		if (Parts[Index]->GetSkeletalMeshAsset() != Meshes[Index])
+		{
+			Parts[Index]->SetSkeletalMesh(Meshes[Index]);
+			Parts[Index]->SetAnimInstanceClass(USumoAnimInstance::StaticClass());
+			Parts[Index]->SetMaterial(0, Dye);
+			UE_LOG(LogSumoWrestler, Display, TEXT("Sumo model %s"), *Meshes[Index]->GetName());
+		}
+	}
+	Dye->SetVectorParameterValue(TEXT("Player"), Color);
+	Dye->SetVectorParameterValue(TEXT("Skin"), Look.GetSkin());
+	Dye->SetVectorParameterValue(TEXT("Hair"), Look.GetHair());
+	return true;
+}
+
+const USkeletalMeshComponent* ASumoWrestler::GetPart(ESumoPick Pick) const
+{
+	const int32 Index = static_cast<int32>(Pick);
+	return Parts.IsValidIndex(Index) ? Parts[Index].Get() : nullptr;
+}
+
+void ASumoWrestler::ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act)
+{
+	for (USkeletalMeshComponent* Part : Parts)
+	{
+		if (USumoAnimInstance* Animation = Cast<USumoAnimInstance>(Part->GetAnimInstance()))
+		{
+			Animation->Bones = Act.Bones;
+		}
+		for (const TPair<FName, float>& Shape : Act.Shapes)
+		{
+			Part->SetMorphTarget(Shape.Key, Shape.Value);
+		}
+	}
+	Dye->SetVectorParameterValue(TEXT("Rainbow"),
+		FLinearColor(static_cast<float>(Pose.Hue), 0.55f, 1.0f).HSVToLinearRGB());
+	Dye->SetScalarParameterValue(TEXT("RainbowAmount"), 0.75f * static_cast<float>(Pose.Rainbow));
+	Dye->SetScalarParameterValue(TEXT("GlowAmount"), 0.7f * static_cast<float>(Pose.Flash));
+
+	// On the floor under them, smaller while they hop, and gone when they fall or stand on the bench.
+	const double Air = FMath::Max(Pose.Location.Z, 0.0);
+	Mark->SetVisibility(Pose.Location.Z > -5.0 && Air < 45.0);
+	Mark->SetWorldLocationAndRotation(FVector(Pose.Location.X, Pose.Location.Y, 0.3), FQuat::Identity);
+	Mark->SetWorldScale3D(FVector(1.0 - 0.01 * Air, 1.0 - 0.01 * Air, 1.0));
+}
+
+void ASumoWrestler::ShowPose(const FSumoPose& Pose, const FSumoAct& Act)
 {
 	SetActorTransform(FTransform(Pose.Rotation, Pose.Location, Pose.Scale));
+	if (!Parts.IsEmpty())
+	{
+		ShowModelPose(Pose, Act);
+		return;
+	}
 	Belly->SetRelativeLocation(BellyMiddle + Pose.BellyShift);
 	Belly->SetRelativeScale3D(FVector(2.0 * BellyRadius * Pose.BellySize / BasicShapeSize));
 	const float Flash = static_cast<float>(Pose.Flash);
