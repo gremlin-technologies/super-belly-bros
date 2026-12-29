@@ -811,7 +811,7 @@ void FSumoActing::Bend(FActor& Actor, const FSumoPose& Pose) const
 	Room.Middle += FVector(0.45 * Shift.X, 0.5 * Shift.Y + 2.0 * Bulge, 0.45 * Shift.Z);
 	Room.Radii += FVector(9.0 * Bulge, 0.35 * FMath::Max(Shift.Y, 0.0) + 12.0 * Bulge, 5.0 * Bulge);
 	Room.Middle += Pose.Mega * FVector(0.0, 4.0, -4.0);
-	Room.Radii += Pose.Mega * FVector(20.0, 12.0, 10.0);
+	Room.Radii += Pose.Mega * FVector(26.0, 13.0, 14.0);
 
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
