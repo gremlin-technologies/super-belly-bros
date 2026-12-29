@@ -155,10 +155,14 @@ USkeletalMeshComponent* ASumoWrestler::AddModel(const TCHAR* Name)
 
 bool ASumoWrestler::Wear(const FSumoLook& Look)
 {
-	if (!Parts.IsEmpty() && Look == Worn)
+	// Once for each look, also when a model isn't there.
+	if (bTried && Look == Worn)
 	{
-		return true;
+		return bWorn;
 	}
+	bTried = true;
+	bWorn = false;
+	Worn = Look;
 	USkeletalMesh* Meshes[PartCount];
 	for (int32 Index = 0; Index < PartCount; ++Index)
 	{
@@ -206,10 +210,10 @@ bool ASumoWrestler::Wear(const FSumoLook& Look)
 			UE_LOG(LogSumoWrestler, Display, TEXT("Sumo model %s"), *Meshes[Index]->GetName());
 		}
 	}
-	Worn = Look;
 	Dye->SetVectorParameterValue(TEXT("Player"), Color);
 	Dye->SetVectorParameterValue(TEXT("Skin"), Look.GetSkin());
 	Dye->SetVectorParameterValue(TEXT("Hair"), Look.GetHair());
+	bWorn = true;
 	return true;
 }
 

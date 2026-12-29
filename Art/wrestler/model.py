@@ -13,8 +13,9 @@ PAPER = linear("#fff6e6")
 GOLD = linear("#ffd45c")
 
 PELVIS, SPINE, BELLY, NECK = vec(0, 0, 45), vec(0, 0, 66), vec(0, -12, 80), vec(0, 2, 128)
-# The left ones. SumoActing.cpp has the same, and the test Sumo.Model compares them.
-SHOULDER, ELBOW, HAND = vec(31, 3, 113), vec(53, 3, 98), vec(68, -5, 80)
+# The left ones. SumoActing.cpp has the same, and the test Sumo.Wrestler compares them. The arms
+# start away from the belly, or the two would melt together.
+SHOULDER, ELBOW, HAND = vec(31, 3, 113), vec(55.7, 3, 103), vec(77.3, -2.5, 92)
 HIP, ANKLE = vec(19, 0, 46), vec(21, 2, 15)
 # Where a head stands on its neck.
 HEAD = 140.0

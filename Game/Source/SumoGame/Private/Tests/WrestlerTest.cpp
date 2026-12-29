@@ -123,7 +123,7 @@ bool FSumoWrestlerTest::RunTest(const FString& Parameters)
 	const FVector Belly = At(ESumoPick::Body, TEXT("belly"));
 	TestTrue(FString::Printf(TEXT("The belly is in front, at %s"), *Belly.ToString()), Belly.Equals(FVector(12.0, 0.0, 80.0), 0.5));
 	const FVector Arm = At(ESumoPick::Body, TEXT("lowerarm_l"));
-	TestTrue(FString::Printf(TEXT("The left arm is on the left, at %s"), *Arm.ToString()), Arm.Equals(FVector(-3.0, -53.0, 98.0), 0.5));
+	TestTrue(FString::Printf(TEXT("The left arm is on the left, at %s"), *Arm.ToString()), Arm.Equals(FVector(FSumoActing::ElbowStart.Y, -FSumoActing::ElbowStart.X, FSumoActing::ElbowStart.Z), 0.5));
 	const USkeletalMeshComponent* HeadPart = Wrestler->GetPart(ESumoPick::Head);
 	const FVector Size = HeadPart->GetBoneTransform(HeadPart->GetBoneIndex(TEXT("head"))).GetScale3D();
 	TestTrue(FString::Printf(TEXT("Nothing is scaled on the way, %s"), *Size.ToString()), Size.Equals(FVector::OneVector, 0.001));
