@@ -32,6 +32,10 @@ bool FSumoWardrobeTest::RunTest(const FString& Parameters)
 	Wardrobe.Enter(One, 3);
 	TestEqual(TEXT("They keep it when they come back"), Wardrobe.LookOf(One).Get(ESumoPick::Shoes), 1);
 
+	constexpr int32 Spare = 9003;
+	Wardrobe.TakeOver(Spare, One);
+	TestTrue(TEXT("Another controller, the same wrestler"), Wardrobe.LookOf(Spare) == Wardrobe.LookOf(One));
+
 	for (int32 Round = 0; Round < 50; ++Round)
 	{
 		const FSumoLook Before = Wardrobe.LookOf(One);

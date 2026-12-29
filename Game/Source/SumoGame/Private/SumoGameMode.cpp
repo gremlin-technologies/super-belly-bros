@@ -191,6 +191,7 @@ void ASumoGameMode::HearButtons()
 		// The press that picks something doesn't go on into the ring.
 		const bool bInMenu = Session.GetStage() == sumo::Session::Stage::kPaused || Session.IsDressing();
 		const bool bWasHere = Session.GetSeats().SeatOf(Device) < sumo::Seats::kSeats;
+		const sumo::Seats Before = Session.GetSeats();
 		Do(Session.PressBelly(Device, LocalMatch.Current()));
 		const std::size_t Seat = Session.GetSeats().SeatOf(Device);
 		if (Session.GetStage() == sumo::Session::Stage::kJoin && Seat < sumo::Seats::kSeats)
@@ -203,6 +204,11 @@ void ASumoGameMode::HearButtons()
 			{
 				Wardrobe.Save(Device);
 			}
+		}
+		else if (!bWasHere && Seat < sumo::Seats::kSeats)
+		{
+			// Another controller for someone in the middle of a match. The wrestler stays the same.
+			Wardrobe.TakeOver(Device, Before.DeviceOf(Seat));
 		}
 		if (bInMenu)
 		{
@@ -485,7 +491,8 @@ void ASumoGameMode::ShowMatch(double Seconds)
 	}
 	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
 
-	const int32 Players = static_cast<int32>(GetMatchState().players);
+	// A match has two at least. While they dress, only those who are here show.
+	const int32 Players = static_cast<int32>(Session.IsDressing() ? Session.GetSeats().Count() : GetMatchState().players);
 	for (int32 Index = 0; Index < Wrestlers.Num(); ++Index)
 	{
 		Wrestlers[Index]->SetActorHiddenInGame(Index >= Players);

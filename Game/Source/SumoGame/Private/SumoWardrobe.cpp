@@ -41,6 +41,12 @@ void FSumoWardrobe::Enter(int32 Device, int32 Seat)
 	People.Add(Device, Person);
 }
 
+void FSumoWardrobe::TakeOver(int32 Device, int32 From)
+{
+	const FPerson Person = {LookOf(From), ESumoPick::Head};
+	People.Add(Device, Person);
+}
+
 bool FSumoWardrobe::Move(int32 Device, int32 Right, int32 Down)
 {
 	FPerson* Person = People.Find(Device);

@@ -14,6 +14,8 @@ class SUMOGAME_API FSumoWardrobe
 public:
 	// Someone sat down. They get what they wore the last time, or the look of their seat.
 	void Enter(int32 Device, int32 Seat);
+	// This device goes on with the wrestler of another one.
+	void TakeOver(int32 Device, int32 From);
 	// Down goes to the next line, and right to the next choice on it. True when the look changed.
 	bool Move(int32 Device, int32 Right, int32 Down);
 	// A bit of everything.
