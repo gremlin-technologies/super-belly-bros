@@ -18,7 +18,8 @@
 namespace sumo {
 
 constexpr std::int32_t kTicksPerSecond = 60;
-constexpr std::size_t kPlayerCount = 2;
+// How many wrestlers a match can have. It always has at least two.
+constexpr std::size_t kMostPlayers = 4;
 
 // What one player is pressing in one tick. This is all that crosses the network.
 struct SimInput {
@@ -34,7 +35,8 @@ struct SimInput {
     }
     constexpr bool operator!=(const SimInput& o) const { return !(*this == o); }
 };
-using SimInputs = std::array<SimInput, kPlayerCount>;
+// One for each player. The ones past the number in the match count for nothing.
+using SimInputs = std::array<SimInput, kMostPlayers>;
 
 // The values that decide outcomes. The game reads them from Tuning/default.json. The
 // numbers here are only a fixed set for tests, so changing the feel never breaks one.
@@ -95,8 +97,10 @@ struct SimTuning {
     Fixed bump_keep = Fixed::FromRatio(1, 10);
     Fixed bump_return = Fixed::FromRatio(15, 10);
 
-    // Meters from the middle to the rope.
+    // Meters from the middle to the rope with two players.
     Fixed ring_radius = Fixed::FromRatio(455, 100);
+    // Meters added for the third player, and again for the fourth.
+    Fixed ring_extra = Fixed::FromRatio(5, 10);
     // Crossing the rope slower than this, in meters per second, is a teeter. Faster is out.
     Fixed teeter_speed = Fixed::FromRatio(45, 10);
     // Seconds before a teeter ends in a fall.
@@ -140,6 +144,7 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("bump_keep", tuning.bump_keep);
     visit("bump_return", tuning.bump_return);
     visit("ring_radius", tuning.ring_radius);
+    visit("ring_extra", tuning.ring_extra);
     visit("teeter_speed", tuning.teeter_speed);
     visit("teeter_time", tuning.teeter_time);
     visit("save_least", tuning.save_least);
@@ -165,17 +170,22 @@ struct Wrestler {
     std::uint32_t save = 0;
     // 1 from a ring-out to the next round.
     std::uint32_t out = 0;
+    // Ticks left of the freeze after a hit. Until then they neither move nor do anything.
+    std::uint32_t pause = 0;
+    // Who hit them last this round, counting from 1. 0 is nobody. They get the credit for a
+    // ring-out.
+    std::uint32_t hit_by = 0;
     // Rounds won.
     std::uint32_t wins = 0;
 };
 
 struct SimState {
     std::uint32_t tick = 0;
-    // Ticks left of the freeze after a hit. Nothing else moves until it's over.
-    std::uint32_t pause = 0;
+    // How many of the wrestlers are in the match, from 2 to kMostPlayers. The rest stay empty.
+    std::uint32_t players = 2;
     // Ticks left until the next round starts. 0 while a round is on.
     std::uint32_t reset = 0;
-    std::array<Wrestler, kPlayerCount> wrestlers;
+    std::array<Wrestler, kMostPlayers> wrestlers;
 };
 
 // Shows every field of a state to the visitor, always in the same order. Hashing uses
@@ -183,7 +193,7 @@ struct SimState {
 template <typename State, typename Visitor>
 constexpr void VisitFields(State& state, Visitor&& visit) {
     visit(state.tick);
-    visit(state.pause);
+    visit(state.players);
     visit(state.reset);
     for (auto& wrestler : state.wrestlers) {
         visit(wrestler.position.x);
@@ -197,6 +207,8 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.teeter);
         visit(wrestler.save);
         visit(wrestler.out);
+        visit(wrestler.pause);
+        visit(wrestler.hit_by);
         visit(wrestler.wins);
     }
 }
@@ -209,8 +221,8 @@ struct SimEvent {
         // strength is the charge, from 0 for a tap to 1 when full.
         kLaunched,
         kMissed,
-        // player drove the hit, position is where the bellies met and direction is the way
-        // it went. strength is 1 for a full launch into a standing wrestler, and can be
+        // player drove the hit into other, position is where the bellies met and direction is
+        // the way it went. strength is 1 for a full launch into a standing wrestler, and can be
         // more when both launch.
         kBellyHit,
         // Comes with kBellyHit. player is the one who timed it.
@@ -218,12 +230,17 @@ struct SimEvent {
         // direction is out of the ring for these three.
         kTeeterStarted,
         kSaved,
-        // One for each who is out. Two in the same tick means nobody wins the round.
+        // One for each who is out. other is who hit them last. The last one standing wins the
+        // round. When the last ones go in the same tick, nobody does.
         kRingOut,
         kRoundStarted,
     };
+    static constexpr std::uint8_t kNobody = 0xFF;
+
     Type type = Type::kChargeStarted;
     std::uint8_t player = 0;
+    // The other wrestler in it, or kNobody.
+    std::uint8_t other = kNobody;
     Fixed strength;
     Vec2 position;
     Vec2 direction;
@@ -232,7 +249,8 @@ struct SimEvent {
 // The events of one tick, in a fixed amount of memory.
 class EventList {
 public:
-    static constexpr std::size_t kMost = 8;
+    // Enough for everyone to hit everyone and fall in one tick.
+    static constexpr std::size_t kMost = 24;
 
     void Add(const SimEvent& event) {
         if (count_ < kMost) {
@@ -251,8 +269,12 @@ private:
 // How full a charge is, from 0 to 1.
 SUMO_API Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning);
 
-// Both wrestlers on their marks, facing each other along x.
-SUMO_API SimState StartState();
+// Meters from the middle to the rope for this many players.
+SUMO_API Fixed RingRadius(std::uint32_t players, const SimTuning& tuning);
+
+// Everyone on their marks. Two face each other along x. Three and four stand evenly around
+// the middle, about as far from their neighbors as two are from each other.
+SUMO_API SimState StartState(std::uint32_t players = 2);
 
 // Adds what happened to events, if there is a list. That never changes the result.
 SUMO_API SimState Step(const SimState& state, const SimInputs& inputs, const SimTuning& tuning,

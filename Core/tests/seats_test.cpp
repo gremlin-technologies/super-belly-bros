@@ -13,7 +13,7 @@ TEST(Seats, TheFirstToJoinPlaysTheLeftWrestler) {
     CHECK_EQ(seats.DeviceOf(0), 7);
     CHECK_EQ(seats.DeviceOf(1), 3);
     CHECK_EQ(seats.SeatOf(3), std::size_t{1});
-    CHECK_EQ(seats.SeatOf(4), kPlayerCount);
+    CHECK_EQ(seats.SeatOf(4), Seats::kSeats);
 }
 
 TEST(Seats, ASeatIsKeptAndAThirdDeviceWaits) {

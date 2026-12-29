@@ -12,13 +12,14 @@ namespace sumo {
 class Seats {
 public:
     static constexpr std::int32_t kNobody = -1;
+    static constexpr std::size_t kSeats = 2;
 
     // The belly button went down on this device. It takes the seat of an unplugged device
     // first, or else the first free one, so the first to join plays the left wrestler.
     // Returns true when that seated it. Seated devices keep their seat.
     bool Join(std::int32_t device) {
         const std::size_t seated = SeatOf(device);
-        if (seated < kPlayerCount) {
+        if (seated < kSeats) {
             // A press proves that it's there, even if nobody said it was plugged back in.
             seats_[seated].unplugged = false;
             return false;
@@ -39,14 +40,14 @@ public:
 
     // The device a player uses, or kNobody.
     std::int32_t DeviceOf(std::size_t player) const { return seats_[player].device; }
-    // The player on a device, or kPlayerCount.
+    // The player on a device, or kSeats.
     std::size_t SeatOf(std::int32_t device) const {
-        for (std::size_t i = 0; i < kPlayerCount; ++i) {
+        for (std::size_t i = 0; i < kSeats; ++i) {
             if (seats_[i].device == device) {
                 return i;
             }
         }
-        return kPlayerCount;
+        return kSeats;
     }
     bool IsUnplugged(std::size_t player) const { return seats_[player].unplugged; }
     bool AnyoneUnplugged() const { return seats_[0].unplugged || seats_[1].unplugged; }
@@ -60,12 +61,12 @@ private:
 
     void SetUnplugged(std::int32_t device, bool unplugged) {
         const std::size_t player = SeatOf(device);
-        if (player < kPlayerCount) {
+        if (player < kSeats) {
             seats_[player].unplugged = unplugged;
         }
     }
 
-    std::array<Seat, kPlayerCount> seats_;
+    std::array<Seat, kSeats> seats_;
 };
 
 }  // namespace sumo

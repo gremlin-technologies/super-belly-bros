@@ -13,10 +13,11 @@ namespace sumo {
 
 class LocalMatch {
 public:
-    explicit LocalMatch(const SimTuning& tuning = {}) : tuning_(tuning) {}
+    explicit LocalMatch(const SimTuning& tuning = {}, std::uint32_t players = 2)
+        : tuning_(tuning), previous_(StartState(players)), current_(previous_) {}
 
-    // Moves on by one frame. inputs_for(tick) gives both players' presses for the tick
-    // about to run, and on_event(event) hears what happened in it. Returns how many ticks
+    // Moves on by one frame. inputs_for(tick) gives everyone's presses for the tick about to
+    // run, and on_event(event) hears what happened in it. Returns how many ticks
     // ran.
     template <typename InputSource, typename Listener>
     int Advance(std::int64_t nanoseconds, InputSource&& inputs_for, Listener&& on_event) {
@@ -45,8 +46,8 @@ public:
     // Counts from the next tick on.
     void SetTuning(const SimTuning& tuning) { tuning_ = tuning; }
 
-    // Back to the first round, with no score.
-    void Restart() { previous_ = current_ = StartState(); }
+    // Back to the first round with this many players, and no score.
+    void Restart(std::uint32_t players = 2) { previous_ = current_ = StartState(players); }
 
     const SimState& Current() const { return current_; }
 
@@ -60,8 +61,8 @@ public:
 private:
     SimTuning tuning_;
     TickClock clock_;
-    SimState previous_ = StartState();
-    SimState current_ = StartState();
+    SimState previous_;
+    SimState current_;
 };
 
 }  // namespace sumo

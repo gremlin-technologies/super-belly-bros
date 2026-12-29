@@ -2,7 +2,8 @@
 //
 //   sumo_hashes [ticks]
 //
-// Runs one scripted match and prints a hash every 100 ticks. Beside it, a second hash
+// Runs a scripted match for two and one for four, and prints their hashes every 100 ticks.
+// Beside them, another hash
 // covers every math operation on a wide spread of numbers, so a difference shows up
 // even in math the match doesn't use yet.
 #include <array>
@@ -85,17 +86,22 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    SimState state = StartState();
-    ScriptedPlayer left(1);
-    ScriptedPlayer right(2);
+    SimState two = StartState();
+    SimState four = StartState(4);
+    std::array<ScriptedPlayer, kMostPlayers> players = {ScriptedPlayer(1), ScriptedPlayer(2), ScriptedPlayer(3),
+                                                        ScriptedPlayer(4)};
     MathHash math;
     for (unsigned long i = 0; i < ticks; ++i) {
-        const SimInputs inputs = {left.Press(), right.Press()};
-        state = Step(state, inputs, SimTuning{});
+        SimInputs inputs;
+        for (std::size_t player = 0; player < kMostPlayers; ++player) {
+            inputs[player] = players[player].Press();
+        }
+        two = Step(two, inputs, SimTuning{});
+        four = Step(four, inputs, SimTuning{});
         math.Mix();
-        if (state.tick % kPrintEvery == 0) {
-            std::printf("%" PRIu32 " match %016" PRIx64 " math %016" PRIx64 "\n", state.tick,
-                        HashState(state), math.Result());
+        if (two.tick % kPrintEvery == 0) {
+            std::printf("%" PRIu32 " two %016" PRIx64 " four %016" PRIx64 " math %016" PRIx64 "\n", two.tick,
+                        HashState(two), HashState(four), math.Result());
         }
     }
     return 0;

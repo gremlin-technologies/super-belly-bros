@@ -166,7 +166,7 @@ TEST(LockstepMatch, NoticesEvenAfterAMadeUpHash) {
     SimTuning faster;
     faster.walk_speed = Fixed::FromInt(5);
     Pair pair({}, 1, faster);
-    for (std::size_t to = 0; to < kPlayerCount; ++to) {
+    for (std::size_t to = 0; to < InputPacket::kPlayers; ++to) {
         for (const std::uint32_t hash_tick : {0xFFFFFFFFU, 1000U, 4U}) {
             InputPacket packet;
             packet.player = static_cast<std::uint8_t>(1 - to);
@@ -187,7 +187,7 @@ TEST(LockstepMatch, IgnoresBadAndMadeUpPackets) {
     Pair pair;
     Random random(9);
     for (int i = 0; i < 3000; ++i) {
-        for (std::size_t to = 0; to < kPlayerCount; ++to) {
+        for (std::size_t to = 0; to < InputPacket::kPlayers; ++to) {
             std::vector<std::uint8_t> noise(random.Below(300));
             for (std::uint8_t& byte : noise) {
                 byte = static_cast<std::uint8_t>(random.Below(256));

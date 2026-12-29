@@ -9,15 +9,15 @@
 namespace sumo {
 
 // Presses for a scripted match, which depend only on the tick. Two times out of three each
-// one goes for the other, so there are hits, and the rest of the time they wander.
+// one goes for the other side, so there are hits, and the rest of the time they wander.
 constexpr SimInputs ScriptedInputs(std::uint32_t tick) {
     SimInputs inputs;
-    for (std::uint32_t player = 0; player < kPlayerCount; ++player) {
+    for (std::uint32_t player = 0; player < kMostPlayers; ++player) {
         const std::uint32_t held = tick / 19 + player * 13;
         int x = static_cast<int>(held * 71 % 255) - 127;
         int y = static_cast<int>(held * 113 % 255) - 127;
         if (held % 3 != 0) {
-            x = player == 0 ? 127 : -127;
+            x = player % 2 == 0 ? 127 : -127;
             y /= 4;
         }
         inputs[player].move_x = static_cast<std::int8_t>(x);
@@ -27,9 +27,10 @@ constexpr SimInputs ScriptedInputs(std::uint32_t tick) {
     return inputs;
 }
 
-constexpr std::uint64_t kStartHash = 4477127213062050656ULL;
-constexpr std::uint64_t kHundredIdleTicksHash = 2978628101010914300ULL;
-// After 600 ticks of ScriptedInputs.
-constexpr std::uint64_t kScriptedMatchHash = 2777496295871724705ULL;
+constexpr std::uint64_t kStartHash = 15803721019853155098ULL;
+constexpr std::uint64_t kHundredIdleTicksHash = 11539034379099611318ULL;
+// After 600 ticks of ScriptedInputs, with two and with four players.
+constexpr std::uint64_t kScriptedMatchHash = 4964920280344416888ULL;
+constexpr std::uint64_t kScriptedMatchOfFourHash = 5282604173799780033ULL;
 
 }  // namespace sumo

@@ -104,12 +104,12 @@ TEST(Ring, AnyHitEndsATeeter) {
     std::vector<SimEvent> seen;
     state = Run(state, {Stick(127, 0), Stick(-127, 0)}, 1, {}, &seen);
     CHECK_EQ(Count(seen, SimEvent::Type::kBellyHit), 1);
-    const std::uint32_t pause = state.pause;
+    const std::uint32_t pause = state.wrestlers[0].pause;
     CHECK(pause > 0);
     // Nobody is out during the freeze.
     state = Run(state, {Stick(127, 0), {}}, static_cast<int>(pause));
     CHECK_EQ(state.reset, 0U);
-    CHECK_EQ(state.pause, 0U);
+    CHECK_EQ(state.wrestlers[0].pause, 0U);
     state = Run(state, {Stick(127, 0), {}}, 1);
     CHECK_EQ(state.wrestlers[0].out, 1U);
     CHECK_EQ(state.wrestlers[1].wins, 1U);

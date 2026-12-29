@@ -30,13 +30,15 @@ constexpr Skill kSkills[] = {
 class Bot {
 public:
     Bot(const Skill& skill, std::size_t player, std::uint64_t seed)
-        : skill_(skill), player_(player), random_(seed, player) {}
+        : skill_(skill), player_(player), random_(seed, player), target_(player == 0 ? 1 : 0) {}
 
     sumo::SimInput Press(const sumo::SimState& now, const sumo::SimTuning& tuning);
 
 private:
     enum class Plan { kWait, kCharge, kDodge, kBump };
 
+    // The one it goes for: whoever still stands and is nearest, but sometimes someone else.
+    void PickTarget(const sumo::SimState& seen);
     void Decide(const sumo::SimState& seen, const sumo::SimTuning& tuning);
 
     static constexpr std::size_t kMemory = 32;
@@ -46,6 +48,7 @@ private:
     sumo::Random random_;
     std::array<sumo::SimState, kMemory> memory_{};
     std::uint32_t seen_count_ = 0;
+    std::size_t target_ = 0;
 
     Plan plan_ = Plan::kWait;
     std::uint32_t ticks_left_ = 0;

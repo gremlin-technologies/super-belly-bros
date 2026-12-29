@@ -85,7 +85,7 @@ bool ReadPacket(const std::uint8_t* bytes, std::size_t size, InputPacket& packet
     read.first_tick = reader.Tick();
     read.input_count = reader.Byte();
     const std::uint8_t unused = reader.Byte();
-    if (read.player >= kPlayerCount || unused != 0 ||
+    if (read.player >= InputPacket::kPlayers || unused != 0 ||
         size != InputPacket::kHeaderSize + read.input_count * InputPacket::kInputSize) {
         return false;
     }
