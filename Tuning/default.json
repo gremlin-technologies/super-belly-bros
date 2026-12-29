@@ -34,22 +34,37 @@
   },
   "Ring": {
     "ring_radius": { "value": 4.55, "min": 2, "max": 10, "unit": "m", "note": "From the middle to the rope, with two players" },
-    "ring_extra": { "value": 0.5, "min": 0, "max": 3, "unit": "m", "note": "Added for the third player, and again for the fourth" },
+    "ring_extra": { "value": 1.05, "min": 0, "max": 3, "unit": "m", "note": "Added for the third player, and again for the fourth" },
     "teeter_speed": { "value": 4.5, "min": 0, "max": 20, "unit": "m/s", "note": "Crossing the rope slower than this is a teeter. Faster is straight out" },
     "teeter_time": { "value": 0.6, "min": 0.05, "max": 3, "unit": "s", "note": "How long you can teeter before you fall" },
     "save_least": { "value": 0.1, "min": 0, "max": 3, "unit": "s", "note": "Steering back in this long saves the slowest teeter" },
     "save_most": { "value": 0.45, "min": 0, "max": 3, "unit": "s", "note": "And this long the fastest one" },
     "reset_time": { "value": 1.5, "min": 0.1, "max": 5, "unit": "s", "note": "From a ring-out to the next round" }
   },
-  "Combo": {
-    "combo_needed": { "value": 2, "min": 0, "max": 20, "unit": "clean hits", "note": "In a row, for one ridiculous launch. A perfect bump counts double. 0 turns combos off" },
-    "combo_strength": { "value": 0.45, "min": 0, "max": 2, "unit": "share", "note": "How hard a hit has to be to count, and to end the other one's row" },
+  "Guard": {
+    "block_time": { "value": 0.3, "min": 0, "max": 2, "unit": "s", "note": "How long a tap without the stick blocks. 0 turns blocking off" },
+    "step_time": { "value": 0.2, "min": 0, "max": 1, "unit": "s", "note": "How long a tap with the stick steps. Launches go past. 0 turns stepping off" },
+    "step_speed": { "value": 8, "min": 1, "max": 20, "unit": "m/s", "note": "Speed of a step" },
+    "step_reach": { "value": 0.3, "min": 0, "max": 2, "unit": "m", "note": "How close a launch has to go past a step to count as dodged" },
+    "block_aim": { "value": 0.7, "min": 0, "max": 1.1, "unit": "share", "note": "A step right at someone near is a block. 1 is dead on, 0.7 within 45 degrees, over 1 never" },
+    "perfect_time": { "value": 0.13, "min": 0, "max": 0.5, "unit": "s", "note": "A tap at most this long before the launch lands is perfect. Higher is easier" },
+    "open_time": { "value": 0.25, "min": 0, "max": 2, "unit": "s", "note": "No control for this long when no launch came. Higher punishes mashing" },
+    "block_keep": { "value": 0.2, "min": 0, "max": 1.25, "unit": "share", "note": "Knock for whoever blocks, unless it is perfect" },
+    "block_return": { "value": 0.9, "min": 0, "max": 4, "unit": "share", "note": "Knock for whoever ran into a block" },
+    "perfect_return": { "value": 1.5, "min": 0, "max": 4, "unit": "share", "note": "Knock for whoever ran into a perfect block" },
+    "counter_time": { "value": 0.6, "min": 0, "max": 2, "unit": "s", "note": "After a perfect block or dodge, belly in this time is a full charge at once" },
+    "stumble_time": { "value": 0.5, "min": 0, "max": 2, "unit": "s", "note": "How much longer a launcher is helpless after a perfect dodge" },
+    "stumble_drag": { "value": 0.5, "min": 0.1, "max": 1, "unit": "share", "note": "Lower lets them stumble further toward the edge" }
+  },
+  "Ridiculous mode": {
+    "perfects_needed": { "value": 3, "min": 0, "max": 20, "unit": "perfects", "note": "Perfect blocks, dodges and bumps that start it. 0 turns it off" },
+    "super_time": { "value": 6, "min": 0.1, "max": 30, "unit": "s", "note": "How long it lasts from the first launch in it. A new round ends it" },
     "super_power": { "value": 2.5, "min": 1, "max": 8, "unit": "times", "note": "How much further a ridiculous launch sends them" },
     "super_speed": { "value": 1.2, "min": 1, "max": 3, "unit": "times", "note": "How much faster it goes" }
   },
   "Shrinking ring": {
     "shrink_after": { "value": 15, "min": 0, "max": 120, "unit": "s", "note": "When the edge first drops, with two players. 0 is never" },
-    "shrink_extra": { "value": 5, "min": 0, "max": 60, "unit": "s", "note": "Added for the third player, and again for the fourth" },
+    "shrink_extra": { "value": 8, "min": 0, "max": 60, "unit": "s", "note": "Added for the third player, and again for the fourth" },
     "shrink_every": { "value": 3, "min": 0.5, "max": 30, "unit": "s", "note": "From one drop to the next" },
     "shrink_warning": { "value": 1.5, "min": 0, "max": 10, "unit": "s", "note": "How long the edge warns before it drops" },
     "shrink_step": { "value": 0.6, "min": 0.1, "max": 3, "unit": "m", "note": "How much goes in one drop" },

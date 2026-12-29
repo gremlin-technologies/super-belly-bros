@@ -7,10 +7,17 @@ namespace
 {
 constexpr uint32 GoTicks = 45;
 constexpr uint32 HintTicks = 4 * sumo::kTicksPerSecond;
+const TCHAR* const HowToPlay =
+	TEXT("Belly: hold to charge, let go to launch\nBlock: tap as they hit you, or with a direction to dodge");
 
 uint32 ToSeconds(uint32 Ticks)
 {
 	return (Ticks + sumo::kTicksPerSecond - 1) / sumo::kTicksPerSecond;
+}
+
+FString BothButtons(int32 Device)
+{
+	return FString::Printf(TEXT("Belly: %s\nBlock: %s"), *FSumoScreen::ButtonName(Device), *FSumoScreen::GuardName(Device));
 }
 
 FString ChoiceName(sumo::Session::Choice Choice)
@@ -38,7 +45,7 @@ void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 	for (uint32 Player = 0; Player < Here; ++Player)
 	{
 		Screen.Chips[Player].bShow = true;
-		Screen.Chips[Player].Below = FSumoScreen::ButtonName(Seats.DeviceOf(Player));
+		Screen.Chips[Player].Below = BothButtons(Seats.DeviceOf(Player));
 	}
 	if (Here == 0)
 	{
@@ -48,12 +55,12 @@ void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 	else if (Session.StartsIn() > 0)
 	{
 		Screen.Banner = FString::Printf(TEXT("Starts in %u"), ToSeconds(Session.StartsIn()));
-		Screen.BelowBanner = TEXT("Hold to charge, let go to launch");
+		Screen.BelowBanner = HowToPlay;
 	}
 	else
 	{
 		Screen.Banner = TEXT("One more to start");
-		Screen.BelowBanner = TEXT("Hold to charge, let go to launch");
+		Screen.BelowBanner = HowToPlay;
 	}
 
 	if (Seats.IsFull())
@@ -69,8 +76,8 @@ void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 			Buttons += FSumoScreen::ButtonName(Keys) + TEXT(", ");
 		}
 	}
-	Screen.Hint = Buttons.IsEmpty() ? FString(TEXT("Join: a face button on a controller"))
-		: FString::Printf(TEXT("Join: %sor a face button on a controller"), *Buttons);
+	Screen.Hint = Buttons.IsEmpty() ? FString(TEXT("Join: the bottom button on a controller"))
+		: FString::Printf(TEXT("Join: %sor the bottom button on a controller"), *Buttons);
 	if (Here > 0)
 	{
 		Screen.Hint += TEXT(".   Leave: Esc, Backspace or Menu");
@@ -91,14 +98,36 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 		Rounds += State.wrestlers[Player].wins;
 		Standing = State.wrestlers[Player].out == 0 ? Player : Standing;
 	}
+	const uint32 Needed = sumo::PerfectsNeeded(Rules);
+	const uint32 Whole = sumo::RidiculousTicks(Rules);
+	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
+	{
+		const sumo::Wrestler& Wrestler = State.wrestlers[Player];
+		if (Wrestler.ridiculous > 0)
+		{
+			Screen.Chips[Player].Below = FString::Printf(TEXT("Ridiculous! %u"), ToSeconds(Wrestler.ridiculous));
+		}
+		else if (Needed > 0)
+		{
+			Screen.Chips[Player].Below = FString::Printf(TEXT("Perfect: %u of %u"), Wrestler.perfects, Needed);
+		}
+	}
 	const bool bFirstRound = Goal > 0 && Rounds == 0;
 	if (bFirstRound && State.reset == 0 && State.clock < HintTicks)
 	{
 		for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
 		{
-			Screen.Chips[Player].Below = FSumoScreen::ButtonName(Seats.DeviceOf(Player));
+			Screen.Chips[Player].Below = BothButtons(Seats.DeviceOf(Player));
 		}
-		Screen.BelowBanner = TEXT("Hold to charge, let go to launch");
+		Screen.BelowBanner = HowToPlay;
+	}
+
+	// For a second from the first launch of it.
+	int32 Unleashed = INDEX_NONE;
+	for (int32 Player = 0; Player < static_cast<int32>(State.players); ++Player)
+	{
+		const uint32 Left = State.wrestlers[Player].ridiculous;
+		Unleashed = Left < Whole && Left + sumo::kTicksPerSecond > Whole ? Player : Unleashed;
 	}
 
 	const sumo::Ring Ring = sumo::RingNow(State, Rules);
@@ -142,6 +171,11 @@ void DescribeMatch(FSumoScreen& Screen, const sumo::Session& Session, const sumo
 	else if (Goal > 0 && State.clock < GoTicks)
 	{
 		Screen.Banner = TEXT("Bump!");
+	}
+	else if (Unleashed != INDEX_NONE)
+	{
+		Screen.Banner = FString::Printf(TEXT("P%d is ridiculous!"), Unleashed + 1);
+		Screen.BannerColor = FSumoScreen::TextColor(Unleashed);
 	}
 	else if (Ring.warns && Ring.radius == sumo::RingRadius(State.players, Rules))
 	{
@@ -202,6 +236,16 @@ bool FSumoScreen::IsOnTheLeft(int32 Player) const
 	return Player < (PlayersShown() + 1) / 2;
 }
 
+FString FSumoScreen::OverTheHead(int32 Player, const sumo::Wrestler& Wrestler)
+{
+	if (Wrestler.counter > 0)
+	{
+		// For as long as it gives them a full charge at once.
+		return TEXT("Perfect!");
+	}
+	return FString::Printf(TEXT("P%d%s"), Player + 1, Wrestler.ridiculous > 0 ? TEXT(" !!!") : TEXT(""));
+}
+
 FString FSumoScreen::ButtonName(int32 Device)
 {
 	if (Device == FSumoControls::LeftKeys)
@@ -212,7 +256,20 @@ FString FSumoScreen::ButtonName(int32 Device)
 	{
 		return TEXT("Right Ctrl");
 	}
-	return Device >= FSumoControls::FirstController ? FString(TEXT("Face button")) : FString();
+	return Device >= FSumoControls::FirstController ? FString(TEXT("Bottom button")) : FString();
+}
+
+FString FSumoScreen::GuardName(int32 Device)
+{
+	if (Device == FSumoControls::LeftKeys)
+	{
+		return TEXT("E");
+	}
+	if (Device == FSumoControls::RightKeys)
+	{
+		return TEXT("/");
+	}
+	return Device >= FSumoControls::FirstController ? FString(TEXT("Right button")) : FString();
 }
 
 FLinearColor FSumoScreen::TextColor(int32 Player)

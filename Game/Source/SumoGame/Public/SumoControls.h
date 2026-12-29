@@ -7,9 +7,10 @@
 
 // Listens to every controller and both halves of the keyboard, each as a device of its own.
 // It sees them before the rest of Unreal does, which would give all of them to one player.
-//   left half:   W A S D, belly on Space
-//   right half:  the arrow keys, belly on Right Ctrl or Enter
-//   controller:  left stick or D-pad, belly on any of the four face buttons
+//   left half:   W A S D, belly on Space, block on E or Left Shift
+//   right half:  the arrow keys, belly on Right Ctrl or Enter, block on / or Right Shift
+//   controller:  left stick or D-pad, belly on the bottom or left face button, block on the
+//                right or top one, a shoulder button or a trigger
 // Menu on a controller, Esc and Backspace are the menu button: Esc for the left half and
 // Backspace for the right.
 // F1 or Tab opens the tuning panel. F2, or View on a controller, switches to the next preset.
@@ -21,7 +22,7 @@ public:
 	static constexpr int32 FirstController = 2;
 
 	// Right and Up go from -1 to 1, as seen on the screen.
-	static sumo::SimInput FromStick(double Right, double Up, bool bBelly);
+	static sumo::SimInput FromStick(double Right, double Up, bool bBelly, bool bGuard = false);
 
 	// What a device is pressing now. Nothing for one that was never touched.
 	sumo::SimInput Read(int32 Device) const;

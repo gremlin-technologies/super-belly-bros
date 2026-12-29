@@ -29,6 +29,7 @@ struct SimInput {
     std::uint8_t buttons = 0;
 
     static constexpr std::uint8_t kBelly = 1U << 0;
+    static constexpr std::uint8_t kGuard = 1U << 1;
 
     constexpr bool operator==(const SimInput& o) const {
         return move_x == o.move_x && move_y == o.move_y && buttons == o.buttons;
@@ -97,12 +98,40 @@ struct SimTuning {
     Fixed bump_keep = Fixed::FromRatio(1, 10);
     Fixed bump_return = Fixed::FromRatio(15, 10);
 
-    // Clean hits in a row that earn one ridiculous launch. A perfect bump counts double. With 0
-    // there are no combos.
-    Fixed combo_needed = Fixed();
-    // How strong a hit has to be to count, and to end the other one's row. 1 is a full launch
-    // into someone who stands still.
-    Fixed combo_strength = Fixed::FromRatio(45, 100);
+    // A tap of the guard button without the stick blocks for this many seconds. With 0 it does
+    // nothing.
+    Fixed block_time = Fixed::FromRatio(30, 100);
+    // With the stick it is a step that way, for this many seconds at this speed. Launches go
+    // past whoever is in one. With 0 seconds there is no step.
+    Fixed step_time = Fixed::FromRatio(20, 100);
+    Fixed step_speed = Fixed::FromInt(8);
+    // Meters around whoever steps in which a launch counts as gone past.
+    Fixed step_reach = Fixed::FromRatio(3, 10);
+    // A step at someone close enough to launch at them is a block instead, because people walk
+    // that way when it happens. 1 is dead on, 0.7 within 45 degrees, and over 1 never.
+    Fixed block_aim = Fixed::FromRatio(7, 10);
+    // A tap at most this many seconds before the launch lands is perfect.
+    Fixed perfect_time = Fixed::FromRatio(13, 100);
+    // Seconds without control after a block or a step that no launch came for.
+    Fixed open_time = Fixed::FromRatio(25, 100);
+    // The share of the pop for whoever blocks it, and for the launcher.
+    Fixed block_keep = Fixed::FromRatio(20, 100);
+    Fixed block_return = Fixed::FromRatio(90, 100);
+    // The share for the launcher after a perfect block. The blocker gets nothing.
+    Fixed perfect_return = Fixed::FromRatio(150, 100);
+    // After a perfect block or dodge the belly fills at once when they press it within this many
+    // seconds. With 0 it never does.
+    Fixed counter_time = Fixed::FromRatio(6, 10);
+    // After a perfect dodge the launcher stumbles on: this many seconds more without control,
+    // with this much of the drag of a skid.
+    Fixed stumble_time = Fixed::FromRatio(50, 100);
+    Fixed stumble_drag = Fixed::FromRatio(5, 10);
+
+    // Perfect blocks, dodges and bumps that earn ridiculous mode. With 0 nobody ever gets it.
+    Fixed perfects_needed = Fixed();
+    // How long it lasts, in seconds from their first launch. The time stands still in a hit
+    // pause, and a new round ends it.
+    Fixed super_time = Fixed::FromInt(6);
     // How much further a ridiculous launch sends them, and how much faster it goes.
     Fixed super_power = Fixed::FromRatio(25, 10);
     Fixed super_speed = Fixed::FromRatio(12, 10);
@@ -172,8 +201,21 @@ constexpr auto VisitTuning(Tuning& tuning, Visitor&& visit) -> decltype(tuning.w
     visit("bump_window", tuning.bump_window);
     visit("bump_keep", tuning.bump_keep);
     visit("bump_return", tuning.bump_return);
-    visit("combo_needed", tuning.combo_needed);
-    visit("combo_strength", tuning.combo_strength);
+    visit("block_time", tuning.block_time);
+    visit("step_time", tuning.step_time);
+    visit("step_speed", tuning.step_speed);
+    visit("step_reach", tuning.step_reach);
+    visit("block_aim", tuning.block_aim);
+    visit("perfect_time", tuning.perfect_time);
+    visit("open_time", tuning.open_time);
+    visit("block_keep", tuning.block_keep);
+    visit("block_return", tuning.block_return);
+    visit("perfect_return", tuning.perfect_return);
+    visit("counter_time", tuning.counter_time);
+    visit("stumble_time", tuning.stumble_time);
+    visit("stumble_drag", tuning.stumble_drag);
+    visit("perfects_needed", tuning.perfects_needed);
+    visit("super_time", tuning.super_time);
     visit("super_power", tuning.super_power);
     visit("super_speed", tuning.super_speed);
     visit("ring_radius", tuning.ring_radius);
@@ -203,7 +245,20 @@ struct Wrestler {
     std::uint32_t charge = 0;
     // Counts up from 1 on the tick of a launch. 0 is not launched.
     std::uint32_t launch = 0;
-    // Ticks left without control, after a miss or a hit.
+    // Counts up from 1 on the tick of a tap on the guard button. 0 is not guarding.
+    std::uint32_t guard = 0;
+    // What the tap was. The numbers are below.
+    std::uint32_t step = 0;
+    // Ticks left in which a press of the belly button gives a full charge at once.
+    std::uint32_t counter = 0;
+    // 1 from a perfect dodge until the launcher has control again.
+    std::uint32_t stumble = 0;
+    // One bit for each player their launch has gone past, the lowest for the first. It can't hit
+    // them any more, and neither can the skid after it.
+    std::uint32_t passed = 0;
+    // Whether the guard button was down in the last tick, because only a new press counts.
+    std::uint32_t guard_held = 0;
+    // Ticks left without control, after a miss, a hit or a guard that met nothing.
     std::uint32_t recover = 0;
     // How shaky they are from the hits so far. 0 is steady.
     Fixed wobble;
@@ -218,13 +273,26 @@ struct Wrestler {
     // Who hit them last this round, counting from 1. 0 is nobody. They get the credit for a
     // ring-out.
     std::uint32_t hit_by = 0;
-    // Clean hits in a row this round, up to combo_needed. Then the next full launch is
-    // ridiculous.
-    std::uint32_t combo = 0;
+    // Perfect blocks, dodges and bumps so far. perfects_needed of them start ridiculous mode, and
+    // the count is back at 0. It stays from round to round.
+    std::uint32_t perfects = 0;
+    // Ticks left of ridiculous mode, in which every launch is a ridiculous one. They start to
+    // run at the first launch, and until then it stays from round to round too.
+    std::uint32_t ridiculous = 0;
     // 1 during a ridiculous launch.
     std::uint32_t super = 0;
     // Rounds won.
     std::uint32_t wins = 0;
+
+    static constexpr std::uint32_t kBlock = 0;
+    static constexpr std::uint32_t kStep = 1;
+    // A step out of the way of a launch.
+    static constexpr std::uint32_t kStepAway = 2;
+    // A step in which a launch has gone past.
+    static constexpr std::uint32_t kStepPast = 3;
+
+    constexpr bool Blocks() const { return guard > 0 && step == kBlock; }
+    constexpr bool Steps() const { return guard > 0 && step != kBlock; }
 };
 
 struct SimState {
@@ -266,6 +334,12 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.velocity.y);
         visit(wrestler.charge);
         visit(wrestler.launch);
+        visit(wrestler.guard);
+        visit(wrestler.step);
+        visit(wrestler.counter);
+        visit(wrestler.stumble);
+        visit(wrestler.passed);
+        visit(wrestler.guard_held);
         visit(wrestler.recover);
         visit(wrestler.wobble);
         visit(wrestler.teeter);
@@ -273,7 +347,8 @@ constexpr void VisitFields(State& state, Visitor&& visit) {
         visit(wrestler.out);
         visit(wrestler.pause);
         visit(wrestler.hit_by);
-        visit(wrestler.combo);
+        visit(wrestler.perfects);
+        visit(wrestler.ridiculous);
         visit(wrestler.super);
         visit(wrestler.wins);
     }
@@ -293,8 +368,19 @@ struct SimEvent {
         kBellyHit,
         // Comes with kBellyHit. player is the one who timed it.
         kPerfectBump,
-        // player has earned a ridiculous launch.
-        kSuperEarned,
+        // player tapped the guard button. direction is the way of a step, or nothing for a block.
+        kGuardStarted,
+        // No launch came for it, and player is open.
+        kGuardMissed,
+        // player blocked a launch by other. It comes with kBellyHit.
+        kBlocked,
+        kPerfectBlock,
+        // A launch by other went past player.
+        kDodged,
+        kPerfectDodge,
+        // Ridiculous mode starts for player, and it ends.
+        kSuperStarted,
+        kSuperEnded,
         // Comes with kLaunched.
         kSuperLaunched,
         // Comes with kBellyHit. player sent other flying with all of it, by launching or by a
@@ -350,8 +436,10 @@ private:
     std::size_t count_ = 0;
 };
 
-// Whether their next full launch is ridiculous.
-SUMO_API bool HasSuper(const Wrestler& wrestler, const SimTuning& tuning);
+// How many perfect blocks, dodges and bumps start ridiculous mode, or 0 when nothing does. And
+// how many ticks it lasts.
+SUMO_API std::uint32_t PerfectsNeeded(const SimTuning& tuning);
+SUMO_API std::uint32_t RidiculousTicks(const SimTuning& tuning);
 
 // How full a charge is, from 0 to 1.
 SUMO_API Fixed ChargeShare(const Wrestler& wrestler, const SimTuning& tuning);

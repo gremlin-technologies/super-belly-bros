@@ -10,16 +10,19 @@ Choices still open are listed in [decisions.md](decisions.md).
 
 ## The game
 
-A round should take 10 to 20 seconds, and a rematch should be one button away. With bots, a round now takes about 7 seconds with two players, 12 with three and 14 with four. The couch match playtest decides if two players need longer.
+A round should take 10 to 20 seconds, and a rematch should be one button away. With bots, a round now takes about 9 seconds with two players, 16 with three and 21 with four.
 
-### Controls: a stick and one button
+### Controls: a stick and two buttons
 
 - **Move:** waddle around the ring. It's slow, with a little slide.
 - **Hold the button:** the belly swells as you charge, and you slow to about a third of your speed.
 - **Let go:** you launch belly first where the stick points, with a small aim assist toward the other wrestler. A tap is a short bump.
-- **Perfect bump:** let go just before the other belly lands and you send most of the hit back. This is the skill to master.
+- **Perfect bump:** let go just before the other belly lands and you send most of the hit back.
+- **Tap the second button to block:** a launch that lands just after the tap sends you back only a little, and the launcher bounces off you.
+- **Tap it with a direction to sidestep:** you take a quick step that way, and launches go past you. Right at them it's a block.
+- **At the last moment it's perfect:** you don't move at all, or they stumble on toward the edge, and your next press of the belly button is a full launch at once.
 
-The risk is built in: a full charge that misses carries you toward the edge.
+The risk is built in. A full charge that misses carries you toward the edge, and a tap when nothing comes leaves you open for a quarter of a second.
 
 ### Match rules
 
@@ -28,17 +31,18 @@ The risk is built in: a full charge that misses carries you toward the edge.
 - **Teeter:** at low speed on the rope you windmill your arms for a moment and can still save yourself. A hard hit skips it.
 - **Both out:** whoever crossed last wins. If it's the same instant, replay the round.
 
-### Combos
+### Ridiculous mode
 
-- **Earning one:** two clean hits in a row, or one perfect bump, earn one ridiculous launch. Taking a hard hit ends your row.
+- **Earning it:** three perfect blocks, dodges or bumps, in any mix. The count stays from round to round and starts over with a new match. Plain hits don't count.
 - **Seeing it coming:** the belly grows, trembles and runs through all colors, so everyone knows.
-- **Using it:** your next full charge goes 2.5 times as hard. If you miss, it's gone, and a perfect bump sends all of it back at you.
-- **Turning it off:** press F2, or View on a controller, until it says `no-combos`.
+- **Using it:** the 6 seconds start with your first launch, and every launch until then goes 2.5 times as hard. A new round ends it, but one you haven't used yet stays.
+- **Living with it:** a sidestep dodges it, and a perfect block or bump sends all of it back.
+- **Turning it off:** press F2, or View on a controller, until it says `no-ridiculous`.
 
 ### What stops a stalemate
 
 1. **Wobble:** every hit you take makes the next one send you further, like damage in Smash Bros. It fades slowly.
-2. **Shrinking ring:** after 15 seconds with two players, 20 with three and 25 with four, the edge shakes and drops piece by piece until someone falls.
+2. **Shrinking ring:** after 15 seconds with two players, 23 with three and 31 with four, the edge shakes and drops piece by piece until someone falls.
 
 ### Close neighbors
 
@@ -59,7 +63,7 @@ The bounce is designed, not simulated: a short formula decides each hit, and eve
 
 ### Values you can change while the game runs
 
-They live in one text file that reloads on save. The standard feel is halfway between the first build you played and its bouncy preset, as you asked after that playtest. The ridiculous range is earned with combos.
+They live in one text file that reloads on save. The standard feel is halfway between the first build you played and its bouncy preset, as you asked after that playtest. The ridiculous range is earned with three perfects.
 
 | Value | Start | Turn it up for |
 | --- | --- | --- |
@@ -219,19 +223,19 @@ Nothing until a game has earned $1 million over its life, then [5% of revenue](h
 
 ## Milestones
 
-Each milestone ends with something you play, and the next one's tickets wait until you've said what to change. Art doesn't start until the gray capsules are fun.
+Each milestone ends with something you play, and the next one's tickets wait until you've said what to change. Art runs alongside the gameplay, as you decided on December 28 after playing the couch match.
 
 | Milestone | You play or look at | You judge | What may change |
 | --- | --- | --- | --- |
 | **0. It runs** (passed December 28) | A Linux build with two capsules on a disc, moving in step on two copies | Does it start on your machine? Is getting a build easy? | Build setup, engine version |
 | **1. First bounce** (passed December 28) | Two gray capsules on one screen, with charge, launch, hit pause, squash and one thud sound, and sliders for the feel | Do you laugh? Do you want another go? | Every bounce value, the one-button idea |
-| **2. Couch match** | A full match for two to four on one couch: title screen, joining with controllers, best of three, round clock, shrinking ring, and combos that earn one ridiculous launch | Round length, the shrinking ring, combos, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
+| **2. Couch match** (played December 28, one more round on the feel) | A full match for two to four on one couch: title screen, joining with controllers, best of three, round clock, shrinking ring, blocks and sidesteps, and a ridiculous mode to earn | Round length, the shrinking ring, blocking and dodging, ridiculous mode, how two compares with four, learning it with no instructions | Rules, timer, controls, screens |
 | **3. The look** | One finished wrestler, a ring, camera work and real sound | Style, telling the players apart, and whether big hits read clearly | Art direction, belly motion, camera |
-| **4. Reasons to replay** | Four different wrestlers and more to do on one couch, with power-ups if combos aren't enough | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
+| **4. Reasons to replay** | Four different wrestlers and more to do on one couch, with power-ups if ridiculous mode isn't enough | Do wrestlers feel different but fair? What's missing? | Wrestler traits, what to cut |
 | **5. Online** | The finished match against a friend in another house, joined by room code | Where lag stops feeling fair, and whether drops make sense | Input delay, how corrections are hidden, whether rollback stays |
 | **6. Ready for strangers** | A Steam test build with settings, controller prompts and crash reports, and a try of Steam Remote Play Together, where a friend joins your couch match from another house | Would you hand this to someone you don't know? | Launch scope, price, platforms |
 
-**The gate after 2:** if the capsules aren't fun by then, keep tuning or change the idea. Better models won't fix it.
+**The gate after 2:** passed on December 28. Gameplay only needs adjustments now, so the art goes ahead while they happen.
 
 ## How the tickets flow
 

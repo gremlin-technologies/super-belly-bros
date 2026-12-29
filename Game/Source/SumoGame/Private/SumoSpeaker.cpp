@@ -62,8 +62,30 @@ void ASumoSpeaker::OnEvent(const sumo::SimEvent& Event, const sumo::ShowTuning& 
 		Play(Event.other, {});
 		PlayNext(SumoSynth::Hit(Strength, Volume, Pitch, Number(Tuning.boing)));
 		break;
-	case EType::kSuperEarned:
+	case EType::kGuardStarted:
+		// Tapping gives up the charge, and its sound.
+		Play(Event.player, {});
+		PlayNext(SumoSynth::Launch(0.0, 0.7 * Volume, 1.5 * Pitch));
+		break;
+	case EType::kGuardMissed:
+		PlayNext(SumoSynth::Chirp(0.6 * Volume, 0.35 * Pitch));
+		break;
+	case EType::kBlocked:
+		PlayNext(SumoSynth::Hit(0.5, 0.7 * Volume, 1.7 * Pitch, 0.0));
+		break;
+	case EType::kDodged:
+		PlayNext(SumoSynth::Launch(0.4, Volume, 1.3 * Pitch));
+		break;
+	case EType::kPerfectBlock:
+	case EType::kPerfectDodge:
+		PlayNext(SumoSynth::Chirp(1.3 * Volume, 1.25 * Pitch));
+		break;
+	case EType::kSuperStarted:
 		PlayNext(SumoSynth::Charge(0.5, Volume, 1.6 * Pitch));
+		PlayNext(SumoSynth::Chirp(Volume, 1.5 * Pitch));
+		break;
+	case EType::kSuperEnded:
+		PlayNext(SumoSynth::Fall(0.5 * Volume, 0.6 * Pitch));
 		break;
 	case EType::kSuperLaunched:
 		PlayNext(SumoSynth::Launch(1.0, Volume, 0.6 * Pitch));

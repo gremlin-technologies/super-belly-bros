@@ -92,13 +92,34 @@ void FSumoShow::OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State
 			FBody& Hit = Bodies[Player];
 			const double Knock = Flat(State.wrestlers[Player].velocity).Size();
 			Hit.PressedFlat = Number(Tuning.squash) * FMath::Pow(Size, 0.6);
-			Hit.Flash = FMath::Clamp(1.5 * Size - 0.5, 0.0, 1.0);
+			Hit.Flash = FMath::Max(Hit.Flash, FMath::Clamp(1.5 * Size - 0.5, 0.0, 1.0));
+			Hit.bCaughtOut = false;
 			// High enough to come down at about the hop's height for a 10 m/s knock.
 			const double Hop = 100.0 * Number(Tuning.hop) * FMath::Square(Knock / 10.0);
 			Hit.ClimbSpeed = FMath::Sqrt(2.0 * Gravity * Hop);
 		}
 		break;
 	}
+	case EType::kGuardStarted:
+		if (Event.direction == sumo::Vec2())
+		{
+			Body.Squash.Speed -= 5.0 * Number(Tuning.squash);
+		}
+		else
+		{
+			// A little hop aside.
+			Body.ClimbSpeed = FMath::Sqrt(2.0 * Gravity * 14.0 * FMath::Max(Number(Tuning.hop), 0.0));
+		}
+		break;
+	case EType::kGuardMissed:
+		Body.bCaughtOut = true;
+		break;
+	case EType::kPerfectBlock:
+	case EType::kPerfectDodge:
+		Body.Flash = 1.0;
+		Zoom = FMath::Max(Zoom, 0.5);
+		HitSpot = SumoUnits::ToWorld(Event.position);
+		break;
 	case EType::kSaved:
 		Body.Squash.Speed -= 6.0 * Number(Tuning.squash);
 		break;
@@ -258,7 +279,28 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 	// Which way to tip, in degrees.
 	FVector Lean = FVector::ZeroVector;
 	const double MostLean = Number(Tuning.lean);
-	if (Wrestler.launch > 0 || Wrestler.recover > 0)
+	Body.bCaughtOut = Body.bCaughtOut && Wrestler.recover > 0;
+	const FVector Aside(-Ahead.Y, Ahead.X, 0.0);
+	if (Wrestler.Steps())
+	{
+		Lean = Way * MostLean * 1.2;
+	}
+	else if (Wrestler.Blocks())
+	{
+		// Back a little, with the belly out in front.
+		Lean = -Ahead * MostLean * 0.4;
+	}
+	else if (Body.bCaughtOut)
+	{
+		// Hangs forward and sways, so everyone can see that now is the time.
+		Lean = MostLean * (0.8 * Ahead + 0.5 * FMath::Sin(Time * 14.0) * Aside);
+	}
+	else if (Wrestler.stumble != 0 && Wrestler.recover > 0)
+	{
+		// Went past someone, and can't stop.
+		Lean = MostLean * (1.2 * Way + 0.6 * FMath::Sin(Time * 26.0) * Aside);
+	}
+	else if (Wrestler.launch > 0 || Wrestler.recover > 0)
 	{
 		// Belly first in a launch, and thrown back by a hit. Both are the way they fly.
 		Lean = Way * MostLean * FMath::Min(Speed / 9.0, 1.3);
@@ -308,20 +350,22 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 		Pose.Rotation = FQuat(Axis, FMath::DegreesToRadians(Angle)) * Facing;
 	}
 
-	// Earned a ridiculous launch, or in the middle of one. Everyone has to see that coming.
-	const bool bSuper = sumo::HasSuper(Wrestler, Rules) || Wrestler.super != 0;
+	// Everyone has to see a ridiculous launch coming.
+	const bool bSuper = Wrestler.ridiculous > 0 || Wrestler.super != 0;
 	Body.Rainbow = Toward(Body.Rainbow, bSuper && Wrestler.out == 0 ? 1.0 : 0.0, 10.0, Seconds);
 	Pose.Rainbow = Body.Rainbow;
 	Pose.Hue = FMath::Fmod(Time * 300.0, 360.0);
 
+	Body.Braced = Toward(Body.Braced, bShow && Wrestler.Blocks() ? 1.0 : 0.0, 40.0, Seconds);
 	const double Charge = Number(sumo::ChargeShare(Wrestler, Rules));
 	// Squats a little while charging, and trembles once full.
 	const double Squat = Number(Tuning.swell) * 0.35 * Charge;
 	// What goes away in front comes back mostly at the sides. That reads as fat, not tall.
 	Pose.Scale = FVector(Long, FMath::Pow(Long, -0.75), FMath::Pow(Long, -0.25) * (1.0 - FMath::Min(Squat, 0.4)));
+	Pose.Scale *= FVector(1.0, 1.0 + 0.10 * Body.Braced, 1.0 - 0.16 * Body.Braced);
 	const double Tremble = Charge >= 1.0 ? 0.03 * FMath::Sin(Time * 70.0) : 0.0;
 	Pose.BellySize = 1.0 + Number(Tuning.swell) * (Charge + Tremble) +
-		(bShow ? Body.Rainbow * (0.22 + 0.05 * FMath::Sin(Time * 45.0)) : 0.0);
+		0.18 * Body.Braced + (bShow ? Body.Rainbow * (0.22 + 0.05 * FMath::Sin(Time * 45.0)) : 0.0);
 	const double Sway = FMath::Clamp(Body.Belly.Value, -1.2, 1.2);
 	Pose.BellyShift = FVector(14.0 * Sway, 0.0, -9.0 * FMath::Abs(Sway));
 	Pose.Flash = Body.Flash * Number(Tuning.flash);

@@ -69,16 +69,22 @@ void Bot::Decide(const SimState& seen, const SimTuning& tuning) {
     const Fixed apart = Length(seen.wrestlers[player_].position - seen.wrestlers[target_].position);
     const Fixed close = tuning.belly_radius * Percent(330);
     // Up close there's no time for a full charge, so they go for quick ones.
-    // Someone who has earned a ridiculous launch wants to use it, and that takes a full one.
-    const bool super = HasSuper(seen.wrestlers[player_], tuning);
-    if (super || roll < (apart < close ? 75U : 60U)) {
+    // In ridiculous mode every launch counts, so they only attack.
+    const bool super = seen.wrestlers[player_].ridiculous > 0;
+    const bool open = seen.wrestlers[target_].recover > 0;
+    if (!open && !super && apart < close && random_.Below(100) < skill_.guard) {
+        // This close a quick launch is likely, and it comes too fast to see.
+        plan_ = Plan::kGuard;
+        steps_ = random_.Below(2) == 0;
+        ticks_left_ = 1 + random_.Below(12);
+        return;
+    }
+    const bool attacks = open || skill_.attack >= 100 || random_.Below(100) < skill_.attack;
+    if (attacks && (super || roll < (apart < close ? 75U : 60U))) {
         plan_ = Plan::kCharge;
         const std::uint32_t full =
             static_cast<std::uint32_t>((tuning.charge_time * Fixed::FromInt(kTicksPerSecond)).Raw() / Fixed::kOneRaw);
         wanted_charge_ = apart < close ? 2 + random_.Below(full / 2 + 1) : full / 2 + random_.Below(full + 1);
-        if (super) {
-            wanted_charge_ = full;
-        }
         ticks_left_ = wanted_charge_ + 60;
     } else {
         plan_ = Plan::kWait;
@@ -137,11 +143,58 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
             const std::int32_t contact = ticks.Raw() / Fixed::kOneRaw - static_cast<std::int32_t>(late);
             const std::int32_t slip = static_cast<std::int32_t>(random_.Below(2 * skill_.timing_error + 1)) -
                                       static_cast<std::int32_t>(skill_.timing_error);
-            if (contact > 1) {
-                plan_ = me.charge > 0 || random_.Below(2) == 0 ? Plan::kBump : Plan::kDodge;
-                ticks_left_ = static_cast<std::uint32_t>(std::max(contact - 2 + (plan_ == Plan::kBump ? slip : 8), 1));
+            if (contact > 1 && plan_ != Plan::kGuard) {
+                if (random_.Below(100) < skill_.guard) {
+                    plan_ = Plan::kGuard;
+                    steps_ = random_.Below(2) == 0;
+                    ticks_left_ = static_cast<std::uint32_t>(std::max(contact - 3 + slip, 1));
+                } else {
+                    plan_ = me.charge > 0 || random_.Below(2) == 0 ? Plan::kBump : Plan::kDodge;
+                    ticks_left_ = static_cast<std::uint32_t>(std::max(contact - 2 + (plan_ == Plan::kBump ? slip : 8), 1));
+                }
             }
         }
+    }
+
+    // Someone in reach charges. Most launches come before anyone can react, so it guesses when.
+    const Fixed reach = tuning.belly_radius * Fixed::FromInt(2) + tuning.launch_full * tuning.launch_time;
+    if (other.charge == 0) {
+        guessed_ = false;
+    } else if (!guessed_ && apart < reach && plan_ != Plan::kGuard) {
+        guessed_ = true;
+        if (random_.Below(100) < skill_.guard) {
+            plan_ = Plan::kGuard;
+            steps_ = random_.Below(2) == 0;
+            ticks_left_ = 1 + random_.Below(20);
+        }
+    }
+    const Wrestler& really = now.wrestlers[target_];
+    if (skill_.guard > 0 && really.launch == 1 && random_.Below(100) < skill_.reads) {
+        const Vec2 between = me.position - really.position;
+        const Fixed speed = Dot(really.velocity, Normalized(between));
+        const Fixed gap = Max(Length(between) - tuning.belly_radius * Fixed::FromInt(2), Fixed());
+        if (speed > Length(really.velocity) * Percent(80) && gap < speed * tuning.launch_time) {
+            const std::int32_t contact = (gap / speed * Fixed::FromInt(kTicksPerSecond)).Raw() / Fixed::kOneRaw;
+            const std::int32_t slip = static_cast<std::int32_t>(random_.Below(2 * skill_.timing_error + 1)) -
+                                      static_cast<std::int32_t>(skill_.timing_error);
+            plan_ = Plan::kGuard;
+            steps_ = random_.Below(2) == 0;
+            ticks_left_ = static_cast<std::uint32_t>(std::max(contact - 3 + slip, 1));
+        }
+    }
+    // Timed it perfectly: a full launch is only a press away.
+    if (me.counter > 0 && me.guard == 0 && me.charge == 0 && plan_ != Plan::kGuard) {
+        plan_ = Plan::kCharge;
+        wanted_charge_ = 2;
+        ticks_left_ = 30;
+    }
+    // Someone open in reach: now, with as much charge as there is still time for.
+    const std::uint32_t still_open = other.recover > late ? other.recover - late : 0;
+    if (still_open > 10 && other.launch == 0 && Length(other.velocity) < Fixed::FromInt(4) && apart < reach &&
+        plan_ != Plan::kGuard && plan_ != Plan::kCharge) {
+        plan_ = Plan::kCharge;
+        wanted_charge_ = still_open - 8;
+        ticks_left_ = 40;
     }
 
     if (ticks_left_ == 0) {
@@ -156,8 +209,17 @@ SimInput Bot::Press(const SimState& now, const SimTuning& tuning) {
         return Toward(ahead, ticks_left_ > 0);
     case Plan::kDodge:
         return Toward(aside + home, false);
+    case Plan::kGuard: {
+        // Goes on with what it was doing, and taps when the time has come.
+        SimInput input = Toward(aside + home, me.charge > 0 && ticks_left_ > 0);
+        if (ticks_left_ == 0) {
+            input = steps_ ? Toward(aside + home, false) : SimInput{};
+            input.buttons = SimInput::kGuard;
+            plan_ = Plan::kWait;
+        }
+        return input;
+    }
     case Plan::kCharge: {
-        const Fixed reach = tuning.belly_radius * Fixed::FromInt(2) + tuning.launch_full * tuning.launch_time;
         const bool ready = me.charge >= wanted_charge_ && apart < reach;
         if (ready || ticks_left_ == 0) {
             ticks_left_ = 0;

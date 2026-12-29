@@ -21,22 +21,140 @@ owner can still change it.
 - **Every build makes the models from their Blender scripts.** Neither the exports nor Unreal's
   own files are committed, so a model is reviewed as text.
 - **New looks stay behind `--new-look`** until the owner approves them.
+## 2026-12-28: Art starts now
+
+### Settled
+
+- **The art no longer waits for the feel.** After playing the couch match the owner decided
+  that gameplay only needs adjustments, so both go on side by side. This replaces "no art
+  before the gray capsules are fun".
+
+## 2026-12-28: Ridiculous mode (SUMO-68)
+
+This replaces the combos of SUMO-57.
+
+### Settled
+
+- **Three perfect ones earn it.** The owner found the combo a bit easy to earn, and suggested
+  three perfect blocks or dodges for a ridiculous mode.
+
+### Defaults
+
+- **A perfect bump counts too,** because it is timed the same way. Plain hits don't count.
+- **It is a mode, not one launch.** For 6 seconds every launch is ridiculous, short ones too: 2.5
+  times as hard and 1.2 times as fast, as before. The time starts with the first launch in it.
+- **The count stays from round to round,** because rounds are short. So does a mode that nobody
+  has seen in use yet. One in use ends with the round, or the next one would be decided too.
+- **A hit doesn't take anything away.** Before, two players lost most of what they earned that
+  way.
+- **Your count stands under your score,** and the seconds that are left while it lasts.
+- **How often, in 400 bot matches each:**
+
+  | | Two | Three | Four |
+  | --- | --- | --- | --- |
+  | Earned in a match | 0.9 | 3.5 | 5.3 |
+  | Of those, used | 93% | 99% | 99% |
+  | Launches in it, in a match | 1.3 | 8.4 | 17.2 |
+  | That land | 64% | 62% | 61% |
+  | Of those, that send someone out | 97% | 83% | 73% |
+  | Matches won by the first one who gets it | 77% | 49% | 37% |
+
+- **With two, it nearly always wins the round it is used in.** The first of two to time three
+  perfectly wins 63% of the matches even when the launches are plain ones, so about 14 points of
+  the 77% are the mode. `super_power` and `perfects_needed` change that.
+- **Bot rounds take 8.8 seconds** with two, 15.7 with three and 21.1 with four. The ring starts to
+  shrink in 10, 10 and 5 out of 100 of them.
+- **The preset `no-ridiculous` turns it off.** It was `no-combos`.
+- **The feel report no longer counts launches after a round is over,** when nobody can be hit.
+
+## 2026-12-28: Blocks and sidesteps (SUMO-67)
+
+### Settled
+
+- **There are ways to block or dodge a bump.** The owner likes how it feels and finds it a bit
+  one-note, and wants to dial in the back-and-forth.
+
+### Defaults
+
+- **One more button does both.** A tap without the stick blocks for 0.3 seconds. A tap with the
+  stick is a quick step of 0.2 seconds, and launches go past it. Holding the button is one tap.
+- **A tap right at someone near is a block too,** within 45 degrees. People walk that way when a
+  launch comes. As a step into the launcher it was by far the easiest answer, because it could
+  be tapped early and still be perfect. Now a block and a step to the side leave the same time.
+- **A launch that went past someone can't hit them any more,** and neither can the skid after it.
+  Until the launcher is back in control only a new launch hits either of them.
+- **A tap at most 0.13 seconds before the launch lands is perfect.** A perfect block sends none
+  of it on and all of it back, and a perfect dodge makes the launcher stumble on for half a
+  second more. After either one, the next press of the belly button within 0.6 seconds is a
+  full charge at once. Bots needed that reward, or blocking lost to attacking.
+- **A tap that meets nothing leaves you open for 0.25 seconds.** It also gives up your charge.
+- **A step can't take you out of the ring by itself.** Over the rope it is a teeter.
+- **A block doesn't stop all of a ridiculous launch.** What gets through is 2.5 times as much. A
+  perfect block sends all of it back, and a step dodges it like any other.
+- **Neither attacking nor blocking wins alone.** This is
+  `sumo_feel_report Tuning 4000 1 2 styles`, the share of rounds that each style wins:
+
+  | Style | Against only attacking | Against a bit of everything |
+  | --- | --- | --- |
+  | Only attacks | | 41% |
+  | Attacks, and blocks 10% of the time on a guess | 48% | 38% |
+  | The same, and feels 1 launch in 4 coming | 57% | 48% |
+  | The same with 1 in 2 | 66% | 55% |
+  | The same with 3 in 4 | 73% | 63% |
+  | Attacks, and blocks 60% of the time on a guess | 38% | 34% |
+  | Never attacks first, blocks 60% on a guess | 20% | 18% |
+  | The same, and feels 3 launches in 4 coming | 50% | 46% |
+  | The same, but only 10% on a guess | 59% | 53% |
+
+  So good timing wins, tapping on a guess loses, and with the same timing it pays to attack too.
+- **The bots changed too.** They block, step, use the full charge after a perfect one and go for
+  someone who is open. Better ones feel more launches coming. They don't bluff.
+- **Bot rounds take 8.2 seconds with two,** instead of 6.6, 13.9 with three and 18.9 with four.
+- **The ring starts to shrink at 23 seconds with three and 31 with four.** It was 20 and 25. The
+  bigger ring and the blocks make rounds longer, and with four 15 out of 100 got that far. Now
+  it is 10, 6 and 3 out of 100 with two, three and four.
+- **Controllers have two buttons for belly and two for block,** and block is on the shoulders and
+  triggers as well. Any of the four was belly before.
+- **The preset `no-blocks` turns it all off.** Without the second button everything plays as
+  before, tick for tick.
+
+## 2026-12-28: A bigger ring for three and four (SUMO-66)
+
+### Settled
+
+- **The ring grows more above two players.** The owner played with two and expects the old
+  sizes to be cramped with three or more. Two keep the ring they have.
+
+### Defaults
+
+- **1.05 m for the third player, and again for the fourth.** That is a rope at 5.6 m and at
+  6.65 m, and it gives everyone at least as much floor as each of two has. Before it was 0.5 m,
+  which left each of four with 25% less.
+- **Bot rounds get a little longer:** 12.4 seconds with three instead of 11.6, and 16.8 with
+  four instead of 14.3. The ring shrinks as before, and 4 rounds out of 100 get that far. Both
+  changed again with SUMO-67.
+- **The camera backs off with the ring,** so everyone is about a third smaller on the screen
+  with four than with two.
 
 ## 2026-12-28: Combos (SUMO-57)
+
+SUMO-68 replaces all of this. The counts of launches below were too high, because the feel report
+took in the ones made after a round was over. They are corrected here. The share of them that
+land was too low for the same reason, and wasn't counted again.
 
 ### Defaults
 
 - **Two clean hits in a row earn one ridiculous launch,** and a perfect bump counts as two, so
   it earns one alone. The plan was three, but then only 2 out of 5 matches between two bots
-  had one at all. With two there is about one per match, and 3 to 6 with three or four
-  players. `combo_needed` changes it. The preset `no-combos` turns them off.
+  had one at all. With two bots there is one launch in every three matches, 1.4 a match with
+  three and 3.3 with four. `combo_needed` changes it. The preset `no-combos` turns them off.
 - **A clean hit is a launch that brings more speed than the other one and hits at least 0.45
   as hard as a full launch.** That same hit ends the other one's row, also when they had
-  already earned one. Bots lose about three out of four that way: with two they earn 3.6 a
-  match and launch 0.9. If that feels unfair, an earned one could survive a hit.
+  already earned one. Two bots earn 3.6 a match: 1.3 go that way, 1.9 are left over when the
+  round ends, and 0.4 get launched.
 - **The next full charge uses it up,** whether it lands or not. Shorter launches save it.
-- **It sends them 2.5 times as hard and flies 1.2 times as fast.** In bot matches 4 to 6 out
-  of 10 land, and 84% to 100% of those end in a ring-out. A perfect bump sends all of it back.
+- **It sends them 2.5 times as hard and flies 1.2 times as fast.** In bot matches 84% to 100%
+  of those that land end in a ring-out. A perfect bump sends all of it back.
 - **Everyone can see it:** the belly grows, trembles and runs through all colors, and the name
   over the head gets three exclamation marks. The rest of the body keeps its color.
 - **A row starts from nothing every round.**
@@ -113,7 +231,7 @@ owner can still change it.
 - **The camera backs off as the ring grows,** and still shows everyone who plays.
 - **`roomy` is the lever for round length.** Bot rounds of two take 7.3 seconds, under the 10
   to 20 the spec aims for. This preset only moves the rope out to 5.6 m, which gives 9.2
-  seconds, and leaves the bounce alone. The owner picks at the next playtest (SUMO-32).
+  seconds, and leaves the bounce alone. The owner played two and didn't mention round length, so it stays a preset (SUMO-69 asks again).
 
 ## 2026-12-28: Up to four in the ring (SUMO-55)
 
