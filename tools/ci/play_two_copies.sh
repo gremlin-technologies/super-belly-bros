@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Starts two copies of the packaged game on this machine, without a screen, lets them play
 # a scripted match over the network and compares their hashes.
+# The host loads the models from Art/ and the other copy doesn't, so this also checks that they got
+# into the package, and that the looks don't change the match.
 #   play_two_copies.sh <packaged game folder> <log folder> [ticks]
 set -euo pipefail
 
@@ -17,7 +19,7 @@ common=(-nullrhi -nosound -unattended -stdout -FullStdOutLogOutput "-ExecCmds=t.
 chmod +x "$game"
 timeout "$limit" "$game" --host 47777 "${common[@]}" > "$logs/copy-host.log" 2>&1 &
 host=$!
-timeout "$limit" "$game" --join 127.0.0.1:47777 "${common[@]}" > "$logs/copy-join.log" 2>&1 &
+timeout "$limit" "$game" --join 127.0.0.1:47777 --plain "${common[@]}" > "$logs/copy-join.log" 2>&1 &
 join=$!
 wait "$host" || echo "The hosting copy ended with code $?."
 wait "$join" || echo "The joining copy ended with code $?."
@@ -36,4 +38,9 @@ if ! diff "$logs/hashes-host.txt" "$logs/hashes-join.txt"; then
   echo "::error::The two copies got different results."
   exit 1
 fi
+if ! model=$(grep --only-matching --max-count=1 "Sumo model SK_.*" "$logs/copy-host.log"); then
+  echo "::error::The packaged game has no models from Art/."
+  exit 1
+fi
+echo "::notice title=Model::$model"
 echo "::notice title=Two copies::In step for $last ticks. $(tail --lines 1 "$logs/hashes-host.txt")"
