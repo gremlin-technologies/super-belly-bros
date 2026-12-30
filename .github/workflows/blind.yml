@@ -1,4 +1,4 @@
-# Throwaway, never merge. Runs an already packaged game with a driver that draws nothing.
+# Throwaway, never merge. Plays packaged games of earlier runs.
 name: Blind
 on:
   push:
@@ -9,17 +9,12 @@ permissions:
 jobs:
   try:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        flags:
-          - "-onethread"
-          - "-onethread "
-          - "-dpcvars=r.RenderCommandPipe.SkeletalMesh=0"
-          - "-dpcvars=r.RenderCommandPipe.Mode=0"
-          - "-dpcvars=r.RenderCommandPipe.SkeletalMesh=0,r.RenderCommandPipe.Mode=0"
-          - "-dpcvars=r.SkeletalMeshLODBias=1"
+        run: [52607610811]
+        copy: [1]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,22 +22,12 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: super-belly-bros-linux
-          run-id: 52607610811
+          run-id: ${{ matrix.run }}
           github-token: ${{ github.token }}
-          path: game
+          path: out
       - run: |
-          tar --extract --gzip --file game/*.tar.gz --directory game
-          chmod +x game/Linux/Sumo.sh
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers libvulkan-dev xvfb xdotool > /dev/null
-          tools/ci/blind/install.sh
-          Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
-          export DISPLAY=:9 SDL_VIDEODRIVER=x11; sleep 2
-          bad=0
-          for i in $(seq 12); do
-            tools/ci/blind/play.sh play$i ${{ matrix.flags }} > play.txt 2>&1
-            if grep -aq 'Assertion failed: Index == 1' out/play$i.log; then bad=$((bad + 1)); fi
-            grep -a 'Assertion' play.txt | head -1; tail -n 1 out/play$i.log | cut -c1-160
-          done
-          echo "== ${{ matrix.flags }}: $bad of 12 crashed"
-          (strings -el game/Linux/Sumo/Binaries/Linux/Sumo; strings game/Linux/Sumo/Binaries/Linux/Sumo) | grep -iE 'RenderCommandPipe' | cut -c1-200 | sort -u | sed 's/^/## /' | head -40
+          tar --extract --gzip --file out/super-belly-bros-linux.tar.gz --directory out
+          sudo apt-get update --quiet=2
+          sudo apt-get install --yes --quiet=2 --no-install-recommends \
+            libvulkan-dev mesa-vulkan-drivers xdotool xvfb > /dev/null
+          tools/ci/play/play.sh out/Linux out/logs 8
