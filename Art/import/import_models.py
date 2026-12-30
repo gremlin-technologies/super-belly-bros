@@ -68,6 +68,9 @@ class Graph:
     def sum(self, a, b):
         return self.add(unreal.MaterialExpressionAdd, [("A", a), ("B", b)])
 
+    def minus(self, a, b):
+        return self.add(unreal.MaterialExpressionSubtract, [("A", a), ("B", b)])
+
     def mix(self, a, b, share):
         return self.add(unreal.MaterialExpressionLinearInterpolate, [("A", a), ("B", b), ("Alpha", share)])
 
@@ -124,6 +127,69 @@ def make_wrestler_material():
     return graph.finish(outputs, shapes=True)
 
 
+def make_floor_material(edge):
+    """The model's own colors, seen from both sides. Glow and GlowAmount are for the warning.
+
+    The top of a floor only shows between Inner and Outer. A point has how far out it is in `skin`,
+    where 1 is ten meters. An edge shows the points with Broken in `player`, and goes straight out
+    from the middle by Wide centimeters. A shape could do that too, but the engine can crash when a
+    model gets its first one.
+    """
+    graph = Graph("M_Edge" if edge else "M_Floor")
+    graph.material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    graph.material.set_editor_property("two_sided", True)
+    point = graph.numbers("red", "green", "blue", "player", "far", "hair", "rough", "blush")
+    color = graph.color(point["red"], point["green"], point["blue"])
+    final = graph.mix(color, graph.value("Glow", (1.0, 1.0, 1.0)), graph.value("GlowAmount", 0.0))
+    half = graph.add(unreal.MaterialExpressionConstant, r=0.5)
+
+    def past(a, b):
+        """1 where a is more than b, 0 where it's less, and sharp in between."""
+        more = graph.multiply(graph.minus(a, b), graph.add(unreal.MaterialExpressionConstant, r=1000.0))
+        return graph.add(unreal.MaterialExpressionSaturate, [("", graph.sum(more, half))])
+
+    outputs = {
+        unreal.MaterialProperty.MP_BASE_COLOR: final,
+        unreal.MaterialProperty.MP_ROUGHNESS: point["rough"],
+        unreal.MaterialProperty.MP_EMISSIVE_COLOR: graph.multiply(final, graph.value("Around", 0.2)),
+    }
+    if edge:
+        other = graph.minus(point["player"], graph.value("Broken", 0.0))
+        outputs[unreal.MaterialProperty.MP_OPACITY_MASK] = past(half, graph.multiply(other, other))
+        # Where the point was built, without its height, and how far that is from the middle.
+        flat = graph.add(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 1.0, 0.0, 0.0))
+        way = graph.multiply(graph.add(unreal.MaterialExpressionPreSkinnedPosition), flat)
+        square = graph.add(unreal.MaterialExpressionDotProduct, [("A", way), ("B", way)])
+        far = graph.add(unreal.MaterialExpressionSquareRoot, [("", square)])
+        way = graph.add(unreal.MaterialExpressionDivide, [("A", way), ("B", far)])
+        outputs[unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET] = graph.add(
+            unreal.MaterialExpressionTransform,
+            [("", graph.multiply(way, graph.value("Wide", 0.0)))],
+            transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+            transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD,
+        )
+    else:
+        outputs[unreal.MaterialProperty.MP_OPACITY_MASK] = graph.multiply(
+            past(graph.value("Outer", 100.0), point["far"]), past(point["far"], graph.value("Inner", -100.0))
+        )
+    return graph.finish(outputs, shapes=False)
+
+
+def make_glass_material():
+    """Clear, with the model's own colors, whatever the light does. `player` is how much less
+    see-through a point is than the rest."""
+    graph = Graph("M_Glass")
+    graph.material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    graph.material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    point = graph.numbers("red", "green", "blue", "player")
+    clear = graph.add(unreal.MaterialExpressionConstant, r=0.2)
+    outputs = {
+        unreal.MaterialProperty.MP_EMISSIVE_COLOR: graph.color(point["red"], point["green"], point["blue"]),
+        unreal.MaterialProperty.MP_OPACITY: graph.sum(clear, point["player"]),
+    }
+    return graph.finish(outputs, shapes=False)
+
+
 def import_model(file, material):
     if file.read_bytes()[:18] != b"Kaydara FBX Binary":
         raise RuntimeError(f"{file} isn't an FBX file.")
@@ -177,12 +243,21 @@ if not MODELS:
     raise RuntimeError("Art/out has no models. Run tools/ci/build_models.sh first.")
 # Which material goes on which models, by the start of their names.
 WRESTLER = make_wrestler_material()
+FLOOR, EDGE = make_floor_material(edge=False), make_floor_material(edge=True)
 MATERIALS = {
     "SK_Word_": make_word_material(),
     "SK_Head_": WRESTLER,
     "SK_Body_": WRESTLER,
     "SK_Shoes_": WRESTLER,
     "SK_Mark": WRESTLER,
+    # These are among an arena's models too, so they go first.
+    "SK_Cookie_Glass": make_glass_material(),
+    "SK_Cookie_Floor": FLOOR,
+    "SK_Cookie_Edge": EDGE,
+    "SK_Hall_Floor": FLOOR,
+    "SK_Hall_Edge": EDGE,
+    "SK_Cookie_": WRESTLER,
+    "SK_Hall_": WRESTLER,
 }
 for model_file in MODELS:
     paint = next((paint for start, paint in MATERIALS.items() if model_file.name.startswith(start)), None)

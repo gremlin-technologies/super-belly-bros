@@ -224,3 +224,24 @@ def shell(middle, radius, upper, around=24):
     rim = 0.985 * radius * np.stack([np.cos(turns), np.sin(turns), 0.0 * turns], -1)
     rim_points, rim_faces = tube(rim, 0.055 * radius, 8, closed=True)
     return np.concatenate([points, rim_points]) + middle, np.concatenate([faces, rim_faces + len(points)])
+
+
+def turned(profile, around=64, wobble=None):
+    """What a potter makes: a line of (how far out, how high) turned around the Z axis. `wobble`
+    takes the angles and says how much further out each spot goes. Closed at the axis when the line
+    starts and ends there. The front is outside when the line goes from the bottom to the top."""
+    turns = np.linspace(0.0, 2.0 * np.pi, around, endpoint=False)
+    out = np.array([where[0] for where in profile], float)[:, None] + (0.0 if wobble is None else wobble(turns))
+    high = np.array([where[1] for where in profile], float)[:, None] + 0.0 * turns
+    points = np.stack([out * np.cos(turns), out * np.sin(turns), high], -1).reshape(-1, 3)
+    return points, sheet(len(profile), around, True)[:, ::-1]
+
+
+def turn_about(axis, degrees):
+    """A turn about X, Y or Z."""
+    a, b = [(1, 2), (2, 0), (0, 1)]["xyz".index(axis)]
+    turn = np.eye(3)
+    angle = np.radians(degrees)
+    turn[a, a] = turn[b, b] = np.cos(angle)
+    turn[b, a], turn[a, b] = np.sin(angle), -np.sin(angle)
+    return turn

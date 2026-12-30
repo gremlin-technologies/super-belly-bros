@@ -7,6 +7,7 @@ The exports go to `Art/out` and are never committed. What `screen/` draws is, be
 | --- | --- |
 | `make_models.py` | Builds and exports every model, and stops when one is inside out |
 | `wrestler/` | Heads, bodies and shoes. `model.py` has what they share: the joints and the belly |
+| `arena/` | The arenas. `floor.py` has what makes a floor grow and shrink with the ring |
 | `words/` | The words that pop up on a hit |
 | `screen/` | The letters, bursts and clock on the screen. It draws pictures, not models, and its files are in `Game/Content/Screen` |
 | `shared/` | What the model scripts have in common |
@@ -36,6 +37,19 @@ python3 Art/make_models.py
 - A new letter goes in `LETTERS` in `screen/letters.py`, or in `words/words.py` when a hit word needs it
   too.
 - A new picture needs a name in `FSumoInk`.
+
+## Rules for an arena
+
+- An arena is a `Floor`, an `Edge`, a `Place`, a `Bench` and whatever only that one has, like `Glass`.
+- The ring gets bigger with more players and smaller during a round. So a `Floor` is bigger than any ring, and
+  its material cuts it off. The `Edge` stands under the cut: as it was made, or broken. `floor.py` explains it.
+- What's drawn or pressed into a floor stays where it is when the ring breaks. Leave room for the edge of the
+  rings for two, three and four players.
+- The stamp on the cookie is ours, one pattern that runs all over it. Don't copy a real one.
+- The crowd in the hall is made from the wrestlers' own heads, with far fewer triangles.
+- Whoever watches hangs on the bones `fan_0` to `fan_5` or `crowd_0` to `crowd_7`, and those jump.
+- Keep the crowd dimmer than the wrestlers. Everyone has to find their own from the couch.
+- No star in a circle, on any ring.
 
 ## Rules for a wrestler
 
