@@ -28,12 +28,5 @@ jobs:
           Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
           export DISPLAY=:9 SDL_VIDEODRIVER=x11 VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1); sleep 1
           chmod +x out/Linux/Sumo.sh
-          timeout 120 out/Linux/Sumo.sh -sm5 -AllowCPUDevices -windowed -ResX=320 -ResY=180 -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput --scripted "-ExecCmds=debug assert" > log.txt 2>&1 || true
-          ls -la out/Linux/Sumo/Binaries/Linux
-          echo NAMES-START; grep -a '^0x\|Assertion\|symbol file' log.txt | cut -c1-220 | head -30; echo NAMES-END
-          timeout 200 out/Linux/Sumo.sh -sm5 -AllowCPUDevices -windowed -ResX=1280 -ResY=720 -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput --scripted > log2.txt 2>&1 &
-          for n in $(seq 60); do sleep 1; grep -q 'Engine is initialized' log2.txt && break; done
-          sleep 40; for n in $(seq 4); do sleep 14; import -window root p$n.png; done
-          montage p1.png p2.png p3.png p4.png -tile 2x2 -geometry 960x540+2+2 all.png
-          convert all.png -quality 72 all.jpg
-          echo PICTURE-START; base64 -w 200 all.jpg; echo PICTURE-END
+          timeout 60 out/Linux/Sumo.sh -sm5 -AllowCPUDevices -windowed -ResX=320 -ResY=180 -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput --scripted "-ExecCmds=debug crash" > log.txt 2>&1 || true
+          echo NAMES-START; grep -a -A3 '^0x\|Assertion\|symbol file\|ExecCmd\|debug crash' log.txt | cut -c1-220 | head -60; tail -5 log.txt; echo NAMES-END
