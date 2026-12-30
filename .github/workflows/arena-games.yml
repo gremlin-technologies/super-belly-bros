@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         arena: [Cookie, Hall]
-        copy: [1]
+        copy: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,4 +29,4 @@ jobs:
           tar --extract --gzip --file out/super-belly-bros-linux.tar.gz --directory out
           sudo apt-get update --quiet=2
           sudo apt-get install --yes --quiet=2 --no-install-recommends libvulkan-dev mesa-vulkan-drivers xdotool xvfb > /dev/null
-          tools/ci/play/four.sh out/Linux out/logs 2 ${{ matrix.arena }} 50
+          tools/ci/play/four.sh out/Linux out/logs 14 ${{ matrix.arena }} 28

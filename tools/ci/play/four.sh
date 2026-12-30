@@ -19,7 +19,7 @@ for n in $(seq "$3"); do
   timeout --signal=KILL "$5" "$game/Sumo/Binaries/Linux/Sumo" Sumo -sm5 -AllowCPUDevices -windowed -ResX=640 -ResY=360 -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput --scripted --players 4 --arena "$4" --tuning "$data/tuning" > "$log" 2>&1
   code=$?
   why=$(grep -am1 "Assertion failed\|Fatal error\|Unhandled Exception" "$log" || true)
-  if [ $code = 137 ] && [ -z "$why" ] && grep -qa "Device Layer VK_LAYER_SUMO_no_draw" "$log"; then fine=$((fine+1)); else crashed=$((crashed+1)); echo "GAME $n code $code $why"; tail -3 "$log" | cut -c1-200; fi
+  if [ $code = 137 ] && [ -z "$why" ] && grep -qa "Device Layer VK_LAYER_SUMO_no_draw" "$log"; then fine=$((fine+1)); else crashed=$((crashed+1)); echo "GAME $n code $code $why"; grep -an "SIGSEGV\|^0x\|Ensure\|Critical" "$log" | cut -c1-220 | head -40; grep -a -B12 "Critical error" "$log" | cut -c1-200 | head -14; fi
   echo "game $n frames $(grep -aoE '^\[[0-9.:-]+\]\[ *[0-9]+\]' "$log" | tail -1) $(grep -ac 'Sumo model SK_Head' "$log") heads"
 done
 echo "RESULT $4: $fine fine, $crashed stopped, of $3"
