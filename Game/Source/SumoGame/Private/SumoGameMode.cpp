@@ -60,6 +60,7 @@ void ASumoGameMode::StartPlay()
 	{
 		Arena->LoadStages();
 	}
+	Wardrobe.LoadPlace();
 	Dust = World->SpawnActor<ASumoDust>();
 	Speaker = World->SpawnActor<ASumoSpeaker>();
 	Words = World->SpawnActor<ASumoWords>();
@@ -258,6 +259,11 @@ FSumoLook ASumoGameMode::GetLook(int32 Player) const
 	const int32 Device = Session.GetSeats().DeviceOf(Player);
 	return LinkedMatch || Options.bScripted || Device == sumo::Seats::kNobody ? FSumoLook::Starting(Player)
 		: Wardrobe.LookOf(Device);
+}
+
+ESumoPlace ASumoGameMode::GetPlace() const
+{
+	return LinkedMatch || Options.bScripted || !Options.HeldKeys.IsEmpty() ? ESumoPlace::Hall : Wardrobe.GetPlace();
 }
 
 void ASumoGameMode::Do(sumo::Session::Action Action)
@@ -540,7 +546,7 @@ void ASumoGameMode::ShowArena(double Seconds)
 	const sumo::SimTuning Rules = GetRules();
 	const sumo::SimState& State = GetMatchState();
 	const sumo::Fixed WholeRing = sumo::RingRadius(State.players, Rules);
-	Arena->SetPlace(ESumoPlace::Hall);
+	Arena->SetPlace(GetPlace());
 	Arena->FitAround(WholeRing);
 	Arena->ShowRing(sumo::RingNow(State, Rules), GetWorld()->GetTimeSeconds());
 	Arena->ShowBench(State.players > 2 && !Session.IsDressing(), WholeRing);

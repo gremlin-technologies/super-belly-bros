@@ -13,6 +13,7 @@
 #include "SumoShow.h"
 #include "SumoStage.h"
 #include "SumoUnits.h"
+#include "SumoWardrobe.h"
 
 #include "sumo/Sim.h"
 
@@ -166,6 +167,22 @@ bool FSumoArenaTest::RunTest(const FString& Parameters)
 	ESumoPlace Same = ESumoPlace::Cookie;
 	TestFalse(TEXT("No such place"), SumoPlace::FromId(TEXT("Moon"), Same));
 	TestTrue(TEXT("It changed nothing"), Same == ESumoPlace::Cookie);
+
+	// The arena is the last line of everyone's list, and there's one for all of them.
+	constexpr int32 One = 9101;
+	constexpr int32 Other = 9102;
+	FSumoWardrobe Wardrobe;
+	Wardrobe.Enter(One, 0);
+	Wardrobe.Enter(Other, 1);
+	Wardrobe.Move(One, 0, -1);
+	const ESumoPlace First = Wardrobe.GetPlace();
+	TestFalse(TEXT("The look stays"), Wardrobe.Move(One, 1, 0));
+	TestTrue(TEXT("Another arena"), Wardrobe.GetPlace() != First && Wardrobe.LookOf(One) == FSumoLook::Starting(0));
+	Wardrobe.Shuffle(One);
+	TestTrue(TEXT("A surprise is for the wrestler alone"), Wardrobe.GetPlace() != First);
+	Wardrobe.Move(Other, 0, -1);
+	Wardrobe.Move(Other, 1, 0);
+	TestTrue(TEXT("Anyone can change it back"), Wardrobe.GetPlace() == First);
 	return true;
 }
 

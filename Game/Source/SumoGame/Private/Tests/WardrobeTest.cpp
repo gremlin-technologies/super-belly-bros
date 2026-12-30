@@ -28,7 +28,7 @@ bool FSumoWardrobeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The head stays"), Wardrobe.LookOf(One).Get(ESumoPick::Head), 0);
 	TestTrue(TEXT("The other one keeps everything"), Wardrobe.LookOf(Other) == FSumoLook::Starting(1));
 	Wardrobe.Move(One, 0, -3);
-	TestTrue(TEXT("Up from the top is the bottom"), Wardrobe.LineOf(One) == ESumoPick::Dance);
+	TestTrue(TEXT("Up from the top is the arena, at the bottom"), Wardrobe.LineOf(One) == ESumoPick::Count);
 	Wardrobe.Enter(One, 3);
 	TestEqual(TEXT("They keep it when they come back"), Wardrobe.LookOf(One).Get(ESumoPick::Shoes), 1);
 

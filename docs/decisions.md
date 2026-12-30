@@ -4,6 +4,15 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-30: Picking the arena (SUMO-102)
+
+### Defaults
+
+- **The arena is the last line in everyone's list** while they dress. There's one for all, and whoever changed it
+  last wins.
+- **The basic ring comes first,** and the game remembers what was picked.
+- **Automatic checks and linked copies play in the basic ring.**
+
 ## 2026-12-30: Two arenas (SUMO-100, SUMO-101)
 
 ### Settled

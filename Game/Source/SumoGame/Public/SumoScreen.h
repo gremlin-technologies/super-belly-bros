@@ -41,7 +41,7 @@ struct SUMOGAME_API FSumoScreen
 		FLinearColor Color = FLinearColor::White;
 	};
 
-	// One of the things a player picks: "Shoes", "Flippers".
+	// One of the things a player picks: "Shoes", "Flippers". The last one is the arena.
 	struct FLine
 	{
 		FString Title;
