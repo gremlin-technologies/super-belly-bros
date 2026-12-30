@@ -93,10 +93,67 @@ static const char* const dropped[] = {"vkCmdBindPipeline", "vkCmdBindDescriptorS
     "vkCmdPushConstants", "vkCmdPushConstants2", "vkCmdPushDescriptorSet", "vkCmdBindDescriptorBuffers",
     "vkCmdSetDescriptorBufferOffsets", "vkCmdExecuteGeneratedCommands", "vkCmdBindShaders", "vkCmdTraceRays"};
 
+// What the dropped calls would have written is never there. Whatever the game reads back from the
+// card would be left over from something else, and it trusts some of that. So it reads zeros.
+// Only the buffers for reading back are nothing but the end of a copy.
+#define MOST_BUFFERS 65536
+static _Atomic(VkBuffer) read_back[MOST_BUFFERS];
+static atomic_uint read_back_count;
+static VkDevice the_device;
+
+static VKAPI_ATTR VkResult VKAPI_CALL create_buffer(VkDevice device, const VkBufferCreateInfo* info,
+                                                    const VkAllocationCallbacks* allocator, VkBuffer* buffer) {
+    PFN_vkCreateBuffer create = (PFN_vkCreateBuffer)next_device_proc(device, "vkCreateBuffer");
+    VkResult result = create(device, info, allocator, buffer);
+    the_device = device;
+    const VkBufferUsageFlags moves = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    if (result == VK_SUCCESS && (info->usage & VK_BUFFER_USAGE_TRANSFER_DST_BIT) && !(info->usage & ~moves)) {
+        const uint32_t place = atomic_fetch_add(&read_back_count, 1);
+        if (place < MOST_BUFFERS) atomic_store(&read_back[place], *buffer);
+    }
+    return result;
+}
+
+static int is_read_back(VkBuffer buffer) {
+    uint32_t count = atomic_load(&read_back_count);
+    if (count > MOST_BUFFERS) count = MOST_BUFFERS;
+    for (uint32_t i = count; i-- > 0;)
+        if (atomic_load(&read_back[i]) == buffer) return 1;
+    return 0;
+}
+
+static void empty(VkCommandBuffer commands, VkBuffer buffer, VkDeviceSize start, VkDeviceSize size) {
+    PFN_vkCmdFillBuffer fill = (PFN_vkCmdFillBuffer)next_device_proc(the_device, "vkCmdFillBuffer");
+    if (size >= 4) fill(commands, buffer, start & ~(VkDeviceSize)3, size & ~(VkDeviceSize)3, 0);
+}
+
+static VKAPI_ATTR void VKAPI_CALL copy_buffer(VkCommandBuffer commands, VkBuffer from, VkBuffer to,
+                                              uint32_t count, const VkBufferCopy* parts) {
+    if (is_read_back(to)) {
+        for (uint32_t i = 0; i < count; ++i) empty(commands, to, parts[i].dstOffset, parts[i].size);
+        return;
+    }
+    ((PFN_vkCmdCopyBuffer)next_device_proc(the_device, "vkCmdCopyBuffer"))(commands, from, to, count, parts);
+}
+
+static VKAPI_ATTR void VKAPI_CALL copy_buffer_2(VkCommandBuffer commands, const VkCopyBufferInfo2* info) {
+    if (is_read_back(info->dstBuffer)) {
+        for (uint32_t i = 0; i < info->regionCount; ++i)
+            empty(commands, info->dstBuffer, info->pRegions[i].dstOffset, info->pRegions[i].size);
+        return;
+    }
+    PFN_vkCmdCopyBuffer2 copy = (PFN_vkCmdCopyBuffer2)next_device_proc(the_device, "vkCmdCopyBuffer2");
+    if (!copy) copy = (PFN_vkCmdCopyBuffer2)next_device_proc(the_device, "vkCmdCopyBuffer2KHR");
+    copy(commands, info);
+}
+
 static PFN_vkVoidFunction ours(const char* name) {
     if (strcmp(name, "vkCreateComputePipelines") == 0) return (PFN_vkVoidFunction)create_compute;
     if (strcmp(name, "vkCreateGraphicsPipelines") == 0) return (PFN_vkVoidFunction)create_graphics;
     if (strcmp(name, "vkDestroyPipeline") == 0) return (PFN_vkVoidFunction)destroy_pipeline;
+    if (strcmp(name, "vkCreateBuffer") == 0) return (PFN_vkVoidFunction)create_buffer;
+    if (strcmp(name, "vkCmdCopyBuffer") == 0) return (PFN_vkVoidFunction)copy_buffer;
+    if (strncmp(name, "vkCmdCopyBuffer2", 16) == 0) return (PFN_vkVoidFunction)copy_buffer_2;
     if (strncmp(name, "vkCmdDraw", 9) == 0 || strncmp(name, "vkCmdDispatch", 13) == 0) return (PFN_vkVoidFunction)drop;
     for (size_t i = 0; i < sizeof(dropped) / sizeof(dropped[0]); ++i)
         if (strncmp(name, dropped[i], strlen(dropped[i])) == 0) return (PFN_vkVoidFunction)drop;
