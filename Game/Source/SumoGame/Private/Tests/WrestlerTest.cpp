@@ -5,6 +5,7 @@
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
@@ -24,6 +25,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoWrestlerTest, "Sumo.Wrestler",
 
 bool FSumoWrestlerTest::RunTest(const FString& Parameters)
 {
+	// Without these, Unreal 5.9 stops the game when a cheek or a belly changes shape.
+	for (const TCHAR* Setting : {TEXT("r.SkinCache.CompileShaders"), TEXT("r.SkinCache.Mode")})
+	{
+		const IConsoleVariable* Found = IConsoleManager::Get().FindConsoleVariable(Setting);
+		TestTrue(FString::Printf(TEXT("%s is on"), Setting), Found && Found->GetInt() == 1);
+	}
+
 	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 	World->InitializeActorsForPlay(FURL());
