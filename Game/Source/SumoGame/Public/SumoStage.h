@@ -40,11 +40,11 @@ public:
 	void Update(double Seconds);
 
 	// For whoever goes over the edge, with a ring this wide.
-	static FSumoSurroundings GetSurroundings(ESumoPlace Place, double WholeRing);
+	static FSumoSurroundings GetSurroundings(ESumoPlace Which, double WholeRing);
 	// How much bigger than for two players everything around a ring this wide is.
 	static double GrownFor(double WholeRing);
 	// What flies up from a hit.
-	static FLinearColor GetDustColor(ESumoPlace Place);
+	static FLinearColor GetDustColor(ESumoPlace Which);
 
 	// The pieces are boxes of 100 centimeters each way before they're stretched.
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetPieces() const { return Pieces; }

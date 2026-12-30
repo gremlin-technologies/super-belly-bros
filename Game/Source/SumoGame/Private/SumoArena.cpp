@@ -131,12 +131,16 @@ bool ASumoArena::LoadStages()
 	for (int32 Index = 0; Index < static_cast<int32>(ESumoPlace::Count); ++Index)
 	{
 		ASumoStage* Loaded = GetWorld()->SpawnActor<ASumoStage>();
-		if (!Loaded || !Loaded->LoadModels(static_cast<ESumoPlace>(Index)))
+		if (!Loaded)
+		{
+			return false;
+		}
+		Loaded->SetShown(false);
+		if (!Loaded->LoadModels(static_cast<ESumoPlace>(Index)))
 		{
 			Stages.Reset();
 			return false;
 		}
-		Loaded->SetShown(false);
 		Stages.Add(Loaded);
 	}
 	HidePlain();
