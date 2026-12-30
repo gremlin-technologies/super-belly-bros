@@ -4,6 +4,28 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-30: Two arenas (SUMO-100, SUMO-101)
+
+### Settled
+
+- **Two arenas:** a basic ring with a simple crowd, and a big glass of milk with a cookie for a ring.
+- **The ring breaks off in one piece** when it shrinks, all around.
+- **The crowd looks like the wrestlers,** with their heads, hair and bellies.
+- **The cookie looks like a classic stamped sandwich cookie,** without any brand on it.
+
+### Defaults
+
+- **The stamp on the cookie is our own design.** No pattern from a real cookie.
+- **Everything around the ring grows with it** when three or four play, as much as the camera backs off.
+- **The crowd is dimmer than the wrestlers, and has no shadows.** That's faster, and nobody loses their own.
+- **Whoever falls out is drawn nearer than the match has them,** so every fall ends in the milk, or on the mat in
+  front of the crowd. The match doesn't know, and huge hits still fly highest.
+- **Softer lights,** because the old ones washed out the colors. That makes the wrestlers' colors deeper too.
+- **Breakfast watches the cookie.** Everyone who watches jumps after a hard hit and when someone
+  falls out.
+- **An arena stays out of Unreal's skin cache,** and none of its models has a shape. A material moves the edge of the
+  ring instead. The wrestlers need that room, and either could stop the game (SUMO-106).
+
 ## 2026-12-30: The wrestlers are bent once for each picture (SUMO-106)
 
 ### Defaults

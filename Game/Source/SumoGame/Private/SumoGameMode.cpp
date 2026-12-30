@@ -15,6 +15,7 @@
 #include "SumoDust.h"
 #include "SumoHUD.h"
 #include "SumoSpeaker.h"
+#include "SumoStage.h"
 #include "SumoTuningPanel.h"
 #include "SumoUnits.h"
 #include "SumoWords.h"
@@ -55,6 +56,10 @@ void ASumoGameMode::StartPlay()
 
 	UWorld* World = GetWorld();
 	Arena = World->SpawnActor<ASumoArena>();
+	if (!Options.bPlain)
+	{
+		Arena->LoadStages();
+	}
 	Dust = World->SpawnActor<ASumoDust>();
 	Speaker = World->SpawnActor<ASumoSpeaker>();
 	Words = World->SpawnActor<ASumoWords>();
@@ -427,7 +432,24 @@ void ASumoGameMode::OnEvent(const sumo::SimEvent& Event)
 	Speaker->OnEvent(Event, Tuning->GetShow(), Tuning->GetRules());
 	if (Event.type == sumo::SimEvent::Type::kEdgeDropped)
 	{
-		Arena->DropEdge(SumoUnits::ToCentimeters(Event.strength));
+		const double Inner = SumoUnits::ToCentimeters(Event.strength);
+		Arena->DropEdge(Inner);
+		if (Arena->GetStage() && Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2))
+		{
+			// Crumbs and dust from the break, all around.
+			for (int32 Spot = 0; Spot < 10; ++Spot)
+			{
+				Dust->Puff(FRotator(0.0, 36.0 * Spot, 0.0).Vector() * (Inner + 25.0), 0.45);
+			}
+		}
+	}
+	if (Event.type == sumo::SimEvent::Type::kBellyHit)
+	{
+		Arena->Excite(0.8 * Event.strength.Raw() / sumo::Fixed::kOneRaw);
+	}
+	else if (Event.type == sumo::SimEvent::Type::kRingOut)
+	{
+		Arena->Excite(1.4);
 	}
 	const double Amount = Tuning->GetShow().dust.Raw() * 1.0 / sumo::Fixed::kOneRaw;
 	const bool bShow = Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2);
@@ -502,25 +524,45 @@ void ASumoGameMode::ShowMatch(double Seconds)
 			Acting.SetLook(Index, Look);
 		}
 	}
+	// Before the wrestlers move, since it says what they fall on.
+	ShowArena(Seconds);
 	const FSumoCameraPose Camera = Session.IsDressing() ? ShowDressing(Seconds, Aspect) : ShowPlaying(Seconds, Aspect);
 	Dust->Update(static_cast<float>(Seconds));
 
 	const sumo::SimTuning Rules = GetRules();
-	Arena->ShowRing(sumo::RingNow(GetMatchState(), Rules), GetWorld()->GetTimeSeconds());
-	Arena->ShowBench(Players > 2 && !Session.IsDressing(), sumo::RingRadius(GetMatchState().players, Rules));
-	Arena->Update(Seconds);
 	if (Screens)
 	{
 		// A linked match has no seats, so its screen only shows the score and the rounds.
 		FSumoScreen Screen = FSumoScreen::Describe(Session, GetMatchState(), Rules, &Wardrobe);
 		for (int32 Player = 0; Player < Players && !Session.IsDressing(); ++Player)
 		{
-			Screen.AddTag(Player, GetMatchState(), Rules, GetFeet(Player), Camera, Aspect);
+			Screen.AddTag(Player, GetMatchState(), Rules, GetFeet(Player), Show.IsDown(Player), Camera, Aspect);
 		}
 		Screens->Show(Screen);
 	}
 	Arena->ShowCamera(Camera);
 	Words->Update(Seconds, Camera);
+}
+
+void ASumoGameMode::ShowArena(double Seconds)
+{
+	const sumo::SimTuning Rules = GetRules();
+	const sumo::SimState& State = GetMatchState();
+	const sumo::Fixed WholeRing = sumo::RingRadius(State.players, Rules);
+	Arena->SetPlace(ESumoPlace::Hall);
+	Arena->FitAround(WholeRing);
+	Arena->ShowRing(sumo::RingNow(State, Rules), GetWorld()->GetTimeSeconds());
+	Arena->ShowBench(State.players > 2 && !Session.IsDressing(), WholeRing);
+	Arena->Update(Seconds);
+	if (const ASumoStage* Stage = Arena->GetStage(); Stage && ShownPlace != Stage->GetPlace())
+	{
+		ShownPlace = Stage->GetPlace();
+		Dust->SetColor(ASumoStage::GetDustColor(ShownPlace));
+	}
+	if (Arena->GetStage())
+	{
+		Show.SetSurroundings(ASumoStage::GetSurroundings(ShownPlace, SumoUnits::ToCentimeters(WholeRing)));
+	}
 }
 
 FSumoCameraPose ASumoGameMode::ShowPlaying(double Seconds, double Aspect)
@@ -532,6 +574,14 @@ FSumoCameraPose ASumoGameMode::ShowPlaying(double Seconds, double Aspect)
 		Shown.Add(GetShownLocation(Player));
 	}
 	Show.Update(Seconds, GetMatchState(), Shown);
+	for (const FSumoLanding& Landing : Show.TakeLandings())
+	{
+		Arena->OnLanding(Landing);
+		if (Arena->GetStage() && Arena->GetStage()->GetPlace() == ESumoPlace::Hall && Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2))
+		{
+			Dust->Puff(Landing.Spot, 1.0);
+		}
+	}
 	TArray<const FSumoPose*, TInlineAllocator<sumo::kMostPlayers>> Poses;
 	for (int32 Player = 0; Player < Players; ++Player)
 	{

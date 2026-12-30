@@ -6,6 +6,7 @@
 #include "SumoActing.h"
 #include "SumoControls.h"
 #include "SumoLaunchOptions.h"
+#include "SumoPlace.h"
 #include "SumoShow.h"
 #include "SumoTuning.h"
 #include "SumoWardrobe.h"
@@ -74,6 +75,7 @@ private:
 	FSumoCameraPose ShowPlaying(double Seconds, double Aspect);
 	FSumoCameraPose ShowDressing(double Seconds, double Aspect);
 	FSumoLook GetLook(int32 Player) const;
+	void ShowArena(double Seconds);
 	void ReportHashes();
 	void TakePicture();
 	void HoldKeys();
@@ -82,6 +84,8 @@ private:
 	FSumoLaunchOptions Options;
 
 	TUniquePtr<FSumoTuning> Tuning;
+	// The place whose dust flies.
+	ESumoPlace ShownPlace = ESumoPlace::Hall;
 	FSumoShow Show;
 	FSumoActing Acting;
 	// The tuning panel, while it is open.

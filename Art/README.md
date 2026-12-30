@@ -41,8 +41,10 @@ python3 Art/make_models.py
 ## Rules for an arena
 
 - An arena is a `Floor`, an `Edge`, a `Place`, a `Bench` and whatever only that one has, like `Glass`.
+  `SumoStage.cpp` puts them together, and has the few sizes it needs from the scripts.
 - The ring gets bigger with more players and smaller during a round. So a `Floor` is bigger than any ring, and
-  its material cuts it off. The `Edge` stands under the cut: as it was made, or broken. `floor.py` explains it.
+  its material cuts it off. The `Edge` stands under the cut: as it was made, or broken. `floor.py` explains it,
+  and the test `Sumo.Arena` compares it with where wrestlers fall.
 - What's drawn or pressed into a floor stays where it is when the ring breaks. Leave room for the edge of the
   rings for two, three and four players.
 - The stamp on the cookie is ours, one pattern that runs all over it. Don't copy a real one.
