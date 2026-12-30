@@ -151,11 +151,6 @@ jobs:
       - name: Import models
         run: docker exec unreal tools/ci/unreal.sh import
 
-      - name: Names
-        run: |
-          docker exec unreal bash -c '"$UNREAL/Engine/Build/BatchFiles/Linux/Build.sh" Sumo Linux Development -project="$PWD/Game/Sumo.uproject" -waitmutex' | tail -5
-          docker exec unreal tools/ci/crash_names.sh
-
       - name: Package
         run: docker exec unreal tools/ci/unreal.sh package
 
