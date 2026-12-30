@@ -24,10 +24,10 @@ jobs:
           tar --extract --gzip --file game/*.tar.gz --directory game
           chmod +x game/Linux/Sumo.sh
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers libvulkan-dev > /dev/null
+          sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers libvulkan-dev xvfb xdotool > /dev/null
           tools/ci/blind/install.sh
-          for i in 1 2 3 4; do
-            FAST=1 tools/ci/blind/run.sh try$i 60 -sm5 --scripted --stop-at 1200 "-ExecCmds=t.MaxFPS $((25 * i)),stat none" | grep -vE '\-\-\-|SubAllo|Display:' &
-            wait
-          done
-          sed -n '/Failed to find symbol file/,+45p' out/try1.log | cut -c1-240
+          Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
+          export DISPLAY=:9 SDL_VIDEODRIVER=x11; sleep 2
+          for i in 1 2 3 4 5 6; do tools/ci/blind/play.sh play$i; done
+          grep -n 'SDL\|swapchain' out/play1.log | cut -c1-200 | head
+          sed -n '/^0x/p' out/play*.log | cut -c1-100 | head -40
