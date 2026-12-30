@@ -111,6 +111,7 @@ static VKAPI_ATTR void VKAPI_CALL properties2(VkPhysicalDevice gpu, VkPhysicalDe
     ((PFN_vkGetPhysicalDeviceProperties2)next_instance_proc(the_instance, "vkGetPhysicalDeviceProperties2"))(gpu, to);
     to->properties.limits.maxBoundDescriptorSets = 32;
     for (VkBaseOutStructure* s = (VkBaseOutStructure*)to->pNext; s; s = s->pNext) {
+        fprintf(stderr, "blind asks %u\n", (unsigned)s->sType);
         if (s->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_PROPERTIES_EXT) {
             VkPhysicalDeviceDescriptorBufferPropertiesEXT* b = (VkPhysicalDeviceDescriptorBufferPropertiesEXT*)s;
             b->maxDescriptorBufferBindings = b->maxResourceDescriptorBufferBindings = 32;
