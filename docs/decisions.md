@@ -4,6 +4,20 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-30: Every build gets played (SUMO-107)
+
+### Defaults
+
+- **The packaged game is played eight times with real key presses** before a run is green. The crash of SUMO-106
+  stopped about every second game, so eight of them miss one like it once in 250 times.
+- **It draws nothing.** `tools/ci/play/no_draw_layer.c` makes up the pipelines and drops the draws. Everything on
+  Unreal's side still runs, and fast enough to play: 25 pictures a second instead of 1 or 2.
+- **It takes the older of Unreal's two ways to draw,** `-sm5`. The newer one needs more than the software driver
+  has. Graphics cards without mesh shaders take the older one too.
+- **Pictures from GitHub look possible after all.** Without the layer, `-sm5` does draw with the software driver, at
+  1 or 2 pictures a second. Nobody has looked at one yet. That's for a ticket of its own.
+- **The package has `Sumo.sym`,** so a crash log names functions instead of numbers.
+
 ## 2026-12-29: Inked screens (SUMO-87)
 
 ### Settled

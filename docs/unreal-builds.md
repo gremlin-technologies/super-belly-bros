@@ -10,6 +10,15 @@ packages a Linux build, inside Epic's own build image on a free GitHub machine.
   and put it back.
 - By hand: **Actions**, **Unreal**, **Run workflow**. This also takes another image tag.
 
+## Playing it before anyone else does
+
+The last job, **Play the packaged game**, starts the build eight times on a machine without a
+graphics card, presses real keys to join, dress and fight, and fails when the game stops by itself.
+Unreal's drawing code runs too, but a small Vulkan layer throws away everything that would be
+drawn, so it can't say how anything looks. The build is there to download either way.
+
+`Sumo.sym` in the package gives the functions in a crash log their names.
+
 ## One-time setup for the owner
 
 1. On Epic's site, open **Account settings**, **Apps and accounts**, and link the GitHub
