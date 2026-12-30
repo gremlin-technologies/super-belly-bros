@@ -16,8 +16,9 @@ owner can still change it.
   Unreal's side still runs, and fast enough to play: 25 pictures a second instead of 1 or 2.
 - **Everything the game reads back from the graphics card is zero.** The shaders that would write it never run, so
   it was whatever had been in that memory before. Unreal took that for messages from its shaders, and once it stopped
-  two games of eight in `GPUMessage::FSystem::BeginMessageScope`, a crash that no player can get. The price is that
-  a crash in how the game uses those answers can't be found this way. Unreal also warns once a game that
+  two games of eight in `GPUMessage::FSystem::BeginMessageScope`. Random numbers put there on purpose stopped 30 of
+  30, and zeros none of 80. On a graphics card, Unreal's own shader empties that memory first. The price is that a
+  crash in how the game uses those answers can't be found this way. Unreal also warns once a game that
   `FinalPreExposure` isn't above zero, which is one of those zeros and harmless.
 - **It takes the older of Unreal's two ways to draw,** `-sm5`. The newer one needs more than the software driver
   has. Graphics cards without mesh shaders take the older one too.
