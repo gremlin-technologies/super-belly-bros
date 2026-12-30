@@ -4,7 +4,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 #include "SumoAnimInstance.h"
 #include "SumoShow.h"
 
@@ -15,11 +14,12 @@ namespace
 // The ring everything around it was made for.
 constexpr double UsualRing = 455.0;
 
-// Art/arena/floor.py has these too. An edge is built this wide, and its shape `wide` moves it out by
-// this much more. The top knows how far out each point is, where 1 is this many centimeters.
+// Art/arena/floor.py has these too. An edge is built this wide, and its material moves it out to where
+// it should be. The top knows how far out each point is, where 1 is this many centimeters.
 constexpr double HomeRadius = 60.0;
-constexpr double WideReach = 900.0;
 constexpr double FarOut = 1000.0;
+// No ring is wider.
+constexpr double WidestEdge = 720.0;
 // How far in from the edge the rim of a whole ring starts. The top goes a little further than that.
 constexpr double RimWidth = 54.0;
 constexpr double UnderRim = 2.0;
@@ -51,11 +51,6 @@ FName BoneOf(const TCHAR* Kind, int32 Index)
 	return FName(Kind, NAME_EXTERNAL_TO_INTERNAL(Index));
 }
 
-// So small that it's gone, and under the floor.
-FTransform TuckedAway(double Below)
-{
-	return FTransform(FQuat::Identity, FVector(0.0, 0.0, -Below), FVector(0.001));
-}
 }
 
 ASumoStage::ASumoStage()
@@ -115,26 +110,18 @@ bool ASumoStage::LoadModels(ESumoPlace InPlace)
 	Loose->SetupAttachment(RootComponent);
 	Loose->RegisterComponent();
 	Top = AddModel(TEXT("Top"), FloorMesh, false);
-	Edge = AddModel(TEXT("Edge"), EdgeMesh, true);
+	Edge = AddModel(TEXT("Edge"), EdgeMesh, false);
 	LooseTop = AddModel(TEXT("LooseTop"), FloorMesh, false, Loose);
-	LooseEdge = AddModel(TEXT("LooseEdge"), EdgeMesh, true, Loose);
-	LooseBreak = AddModel(TEXT("LooseBreak"), EdgeMesh, true, Loose);
-	UMaterialInterface* Paint = FloorMesh->GetMaterials()[0].MaterialInterface;
-	TopDye = UMaterialInstanceDynamic::Create(Paint, this);
-	LooseDye = UMaterialInstanceDynamic::Create(Paint, this);
-	LooseEdgeDye = UMaterialInstanceDynamic::Create(Paint, this);
-	Top->SetMaterial(0, TopDye);
-	LooseTop->SetMaterial(0, LooseDye);
-	LooseEdge->SetMaterial(0, LooseEdgeDye);
-	LooseBreak->SetMaterial(0, LooseEdgeDye);
-	for (UMaterialInstanceDynamic* Dye : {LooseDye.Get(), LooseEdgeDye.Get()})
+	LooseEdge = AddModel(TEXT("LooseEdge"), EdgeMesh, false, Loose);
+	LooseBreak = AddModel(TEXT("LooseBreak"), EdgeMesh, false, Loose);
+	for (USkeletalMeshComponent* Model : {Top.Get(), Edge.Get(), LooseTop.Get(), LooseEdge.Get(), LooseBreak.Get()})
 	{
-		Dye->SetVectorParameterValue(TEXT("Glow"), FLinearColor(0.8f, 0.05f, 0.02f));
+		Model->CreateDynamicMaterialInstance(0)->SetVectorParameterValue(TEXT("Glow"), FLinearColor(0.8f, 0.05f, 0.02f));
 	}
 	for (USkeletalMeshComponent* Model : {Edge.Get(), LooseEdge.Get(), LooseBreak.Get()})
 	{
-		// Unreal goes by the size it was built with, and `wide` makes it much bigger.
-		Model->SetBoundsScale(static_cast<float>((HomeRadius + WideReach) / HomeRadius));
+		// Unreal goes by the size it was built with, and the material makes it much bigger.
+		Model->SetBoundsScale(static_cast<float>(WidestEdge / HomeRadius));
 	}
 	Loose->SetVisibility(false, true);
 	Around = AddModel(TEXT("Around"), AroundMesh, true);
@@ -170,33 +157,45 @@ bool ASumoStage::IsWhole(double Radius) const
 	return Radius > WholeRing - 1.0;
 }
 
-void ASumoStage::SetCut(UMaterialInstanceDynamic* Dye, double Inner, double Outer) const
+void ASumoStage::SetDye(USkeletalMeshComponent* Model, FName What, double Value)
+{
+	if (UMaterialInstanceDynamic* Dye = Cast<UMaterialInstanceDynamic>(Model->GetMaterial(0)))
+	{
+		Dye->SetScalarParameterValue(What, static_cast<float>(Value));
+	}
+}
+
+void ASumoStage::SetCut(USkeletalMeshComponent* Model, double Inner, double Outer) const
 {
 	const double Last = IsWhole(Outer) ? Outer - RimWidth + (Place == ESumoPlace::Cookie ? UnderCookieRim : UnderRim) : Outer;
-	Dye->SetScalarParameterValue(TEXT("Inner"), static_cast<float>(Inner / FarOut));
-	Dye->SetScalarParameterValue(TEXT("Outer"), static_cast<float>(Last / FarOut));
+	SetDye(Model, TEXT("Inner"), Inner / FarOut);
+	SetDye(Model, TEXT("Outer"), Last / FarOut);
 }
 
 void ASumoStage::SetEdge(USkeletalMeshComponent* Model, double Radius, bool bBroken) const
 {
-	Model->SetMorphTarget(TEXT("wide"), static_cast<float>((Radius - HomeRadius) / WideReach));
-	if (USumoAnimInstance* Animation = Cast<USumoAnimInstance>(Model->GetAnimInstance()))
+	SetDye(Model, TEXT("Wide"), Radius - HomeRadius);
+	SetDye(Model, TEXT("Broken"), bBroken ? 1.0 : 0.0);
+}
+
+void ASumoStage::SetRed(double Amount)
+{
+	for (USkeletalMeshComponent* Model : {LooseTop.Get(), LooseEdge.Get(), LooseBreak.Get()})
 	{
-		Animation->Bones.Add(FName(TEXT("rim")), bBroken ? TuckedAway(30.0) : FTransform::Identity);
-		Animation->Bones.Add(FName(TEXT("wall")), bBroken ? FTransform::Identity : TuckedAway(30.0));
+		SetDye(Model, TEXT("GlowAmount"), Amount);
 	}
 }
 
 void ASumoStage::SetLoose(double Inner, double Outer)
 {
-	SetCut(LooseDye, Inner, Outer);
+	SetCut(LooseTop, Inner, Outer);
 	SetEdge(LooseEdge, Outer, !IsWhole(Outer));
 	SetEdge(LooseBreak, Inner + BreakGap, true);
 }
 
 void ASumoStage::ShowFloor(double Radius, bool bWarns, double WarningRadius, double Time)
 {
-	SetCut(TopDye, -FarOut, Radius);
+	SetCut(Top, -FarOut, Radius);
 	SetEdge(Edge, IsWhole(Radius) ? Radius : Radius - BreakGap, !IsWhole(Radius));
 	if (bWarns)
 	{
@@ -205,9 +204,7 @@ void ASumoStage::ShowFloor(double Radius, bool bWarns, double WarningRadius, dou
 		// Never higher than the rest, or it would hide where the edge will be.
 		Loose->SetRelativeTransform(FTransform(FVector(1.5 * FMath::Sin(Time * 70.0), 1.5 * FMath::Sin(Time * 91.0),
 			-2.0 + 1.0 * FMath::Sin(Time * 57.0))));
-		const float Red = static_cast<float>(0.5 + 0.15 * FMath::Sin(Time * 16.0));
-		LooseDye->SetScalarParameterValue(TEXT("GlowAmount"), Red);
-		LooseEdgeDye->SetScalarParameterValue(TEXT("GlowAmount"), Red);
+		SetRed(0.5 + 0.15 * FMath::Sin(Time * 16.0));
 	}
 	Loose->SetVisibility(bWarns || LooseFor >= 0.0, true);
 }
@@ -221,8 +218,7 @@ void ASumoStage::Break(double Inner, double Outer)
 	SetLoose(Inner, Outer);
 	LooseFor = 0.0;
 	LooseWay = FMath::FRandRange(0.0, 360.0);
-	LooseDye->SetScalarParameterValue(TEXT("GlowAmount"), 0.0f);
-	LooseEdgeDye->SetScalarParameterValue(TEXT("GlowAmount"), 0.0f);
+	SetRed(0.0);
 	Loose->SetRelativeTransform(FTransform::Identity);
 	Loose->SetVisibility(true, true);
 	// Milk flies up all around it.

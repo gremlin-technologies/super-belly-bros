@@ -8,7 +8,6 @@
 #include "Misc/ScopeExit.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "Rendering/SkeletalMeshRenderData.h"
-#include "ShapeMoves.h"
 #include "SumoArena.h"
 #include "SumoPlace.h"
 #include "SumoShow.h"
@@ -21,32 +20,37 @@
 
 namespace
 {
-// How far the edge under the top reaches as the game shows it, at its nearest and at its furthest: the
-// points on the bone that shows, as they were built, plus the shape as far as it's turned up.
-FVector2D EdgeOf(const USkeletalMeshComponent* Model, bool bBroken)
+// What the game told a material, or -1.
+double Told(const USkeletalMeshComponent* Model, const TCHAR* What)
 {
-	const USkeletalMesh* Mesh = Model->GetSkeletalMeshAsset();
-	const FSkeletalMeshLODRenderData& Data = Mesh->GetResourceForRendering()->LODRenderData[0];
+	float Value = 0.0f;
+	const UMaterialInstanceDynamic* Dye = Cast<UMaterialInstanceDynamic>(Model->GetMaterial(0));
+	return Dye && Dye->GetScalarParameterValue(FHashedMaterialParameterInfo(What), Value) ? Value : -1.0;
+}
+
+// Where the material cuts the top off, in centimeters.
+double CutOf(const USkeletalMeshComponent* Top, const TCHAR* Which)
+{
+	return 1000.0 * Told(Top, Which);
+}
+
+// How far the edge under the top reaches, at its nearest and at its furthest. This does what the
+// material does on the graphics card: it moves the points straight out, and shows only some of them.
+FVector2D EdgeOf(const USkeletalMeshComponent* Model)
+{
+	const FSkeletalMeshLODRenderData& Data = Model->GetSkeletalMeshAsset()->GetResourceForRendering()->LODRenderData[0];
 	const FPositionVertexBuffer& Points = Data.StaticVertexBuffers.PositionVertexBuffer;
-	const double Amount = Model->GetMorphTarget(TEXT("wide"));
-	const int32 Shows = Mesh->GetRefSkeleton().FindBoneIndex(bBroken ? TEXT("wall") : TEXT("rim"));
+	const FStaticMeshVertexBuffer& Numbers = Data.StaticVertexBuffers.StaticMeshVertexBuffer;
+	const double Wide = Told(Model, TEXT("Wide"));
+	const double Broken = Told(Model, TEXT("Broken"));
 	TArray<FVector> Shown;
-	for (uint32 Point = 0; Point < Points.GetNumVertices(); ++Point)
+	for (uint32 Index = 0; Index < Points.GetNumVertices(); ++Index)
 	{
-		Shown.Add(FVector(Points.VertexPosition(Point)));
-	}
-	for (const TObjectPtr<UMorphTarget>& Shape : Mesh->GetMorphTargets())
-	{
-		VisitShape(*Shape, [&](uint32 Point, const FVector& Move) { Shown[Point] += Amount * Move; });
-	}
-	for (const FSkelMeshRenderSection& Section : Data.RenderSections)
-	{
-		for (uint32 Point = Section.BaseVertexIndex; Point < Section.BaseVertexIndex + Section.NumVertices; ++Point)
+		const FVector Point(Points.VertexPosition(Index));
+		// Blue and `player` are the second pair.
+		if (FMath::Abs(Numbers.GetVertexUV(Index, 1).Y - Broken) < 0.5)
 		{
-			if (Section.BoneMap[Data.GetSkinWeightVertexBuffer()->GetBoneIndex(Point, 0)] != Shows)
-			{
-				Shown[Point] = FVector(0.0, 0.0, -100.0);
-			}
+			Shown.Add(Point + Wide * Point.GetSafeNormal2D());
 		}
 	}
 	// The furthest point in each direction, close under the top.
@@ -66,14 +70,6 @@ FVector2D EdgeOf(const USkeletalMeshComponent* Model, bool bBroken)
 		Edge = FVector2D(FMath::Min(Edge.X, Far), FMath::Max(Edge.Y, Far));
 	}
 	return Edge;
-}
-
-// Where the material cuts the top off, in centimeters.
-double CutOf(const USkeletalMeshComponent* Top, const TCHAR* Which)
-{
-	float Value = 0.0f;
-	const UMaterialInstanceDynamic* Dye = Cast<UMaterialInstanceDynamic>(Top->GetMaterial(0));
-	return Dye && Dye->GetScalarParameterValue(FHashedMaterialParameterInfo(Which), Value) ? 1000.0 * Value : 0.0;
 }
 }
 
@@ -121,7 +117,7 @@ bool FSumoArenaTest::RunTest(const FString& Parameters)
 				Arena->ShowRing(Ring, 0.0);
 				const double Wanted = SumoUnits::ToCentimeters(Ring.radius);
 				const bool bBroken = Ring.radius < sumo::RingRadius(Players, Rules);
-				const FVector2D Edge = EdgeOf(Stage->GetEdge(), bBroken);
+				const FVector2D Edge = EdgeOf(Stage->GetEdge());
 				TestTrue(FString::Printf(TEXT("%s: a ring of %.0f is drawn from %.1f to %.1f"), *Name, Wanted, Edge.X, Edge.Y),
 					Edge.X > Wanted - 10.0 && Edge.Y < Wanted + 10.0);
 				// The top goes all the way to a break, and a bit under the rim of a whole ring.
@@ -158,9 +154,9 @@ bool FSumoArenaTest::RunTest(const FString& Parameters)
 		TestTrue(Name + TEXT(" keeps the part that stays"), FMath::Abs(CutOf(Stage->GetTop(), TEXT("Outer")) - Next) < 0.5);
 		TestTrue(Name + TEXT(" loses the rest"), FMath::Abs(CutOf(Loose, TEXT("Inner")) - Next) < 0.5);
 		Arena->DropEdge(Next);
-		const double High = Loose->GetComponentLocation().Z;
+		const double Before = Loose->GetComponentLocation().Z;
 		Arena->Update(0.5);
-		TestTrue(Name + TEXT(" drops it"), Loose->IsVisible() && Loose->GetComponentLocation().Z < High - 20.0);
+		TestTrue(Name + TEXT(" drops it"), Loose->IsVisible() && Loose->GetComponentLocation().Z < Before - 20.0);
 		Arena->Update(2.0);
 		TestFalse(Name + TEXT(" is rid of it"), Loose->IsVisible());
 

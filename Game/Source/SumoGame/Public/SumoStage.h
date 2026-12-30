@@ -6,7 +6,6 @@
 
 #include "SumoStage.generated.h"
 
-class UMaterialInstanceDynamic;
 class USceneComponent;
 class USkeletalMesh;
 class USkeletalMeshComponent;
@@ -59,11 +58,13 @@ private:
 	USkeletalMesh* Load(const TCHAR* Part);
 	USkeletalMeshComponent* AddModel(const FString& Name, USkeletalMesh* Mesh, bool bMoves, USceneComponent* Parent = nullptr);
 	bool IsWhole(double Radius) const;
+	static void SetDye(USkeletalMeshComponent* Model, FName What, double Value);
 	// The floor between these two.
-	void SetCut(UMaterialInstanceDynamic* Dye, double Inner, double Outer) const;
+	void SetCut(USkeletalMeshComponent* Model, double Inner, double Outer) const;
 	// What stands under the cut, this far out.
 	void SetEdge(USkeletalMeshComponent* Model, double Radius, bool bBroken) const;
 	void SetLoose(double Inner, double Outer);
+	void SetRed(double Amount);
 	void UpdateLoose(double Seconds);
 	void StartSplash(const FVector& Spot, double Size);
 	void UpdateSplashes(double Seconds);
@@ -73,9 +74,6 @@ private:
 	// The top of the ring, and the edge under it.
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> Top;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> TopDye;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> Edge;
@@ -92,12 +90,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> LooseBreak;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> LooseDye;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> LooseEdgeDye;
 
 	// Seconds since it broke off, or less than 0.
 	double LooseFor = -1.0;
