@@ -44,7 +44,7 @@ jobs:
             press d; sleep 2; shot; press d; sleep 2; shot; press s; press s; press s; shot
             press d; sleep 2; shot
             press space; press Return; sleep 3; shot
-            while [ $i -lt 48 ]; do xdotool keydown space keydown Return; sleep 2; shot; xdotool keyup space; sleep 1; xdotool keyup Return; shot; sleep 1; shot; done
+            while [ $i -lt 46 ]; do xdotool keydown space keydown Return; sleep 2; shot; xdotool keyup space; sleep 1; xdotool keyup Return; shot; sleep 1; shot; done
           fi
           grep -c . log.txt; grep -aiE 'Assertion|Error|Failed to compile|Default Material' log.txt | sort | uniq -c | head -20
           montage p??.png -tile 6x8 -geometry 320x180+1+1 all.png; convert all.png -quality 60 all.jpg; ls -la all.jpg
