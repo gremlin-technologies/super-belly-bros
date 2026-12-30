@@ -1,4 +1,4 @@
-# Throwaway, never merge. Pictures of packaged games of earlier runs, drawn by the processor.
+# Throwaway, never merge. Plays packaged games of earlier runs.
 name: Blind
 on:
   push:
@@ -9,12 +9,20 @@ permissions:
 jobs:
   try:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        run: [52789546201]
+        run: [52798961771]
+        layer: [play, playold]
+        copy: [1, 2, 3, 4]
+        include:
+          - {run: 52607610811, layer: play, copy: 5}
+          - {run: 52607610811, layer: play, copy: 6}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
           name: super-belly-bros-linux
@@ -24,9 +32,8 @@ jobs:
       - run: |
           tar --extract --gzip --file out/super-belly-bros-linux.tar.gz --directory out
           sudo apt-get update --quiet=2
-          sudo apt-get install --yes --quiet=2 --no-install-recommends mesa-vulkan-drivers xvfb imagemagick x11-apps > /dev/null
-          Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
-          export DISPLAY=:9 SDL_VIDEODRIVER=x11 VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1); sleep 1
-          chmod +x out/Linux/Sumo.sh
-          timeout 60 out/Linux/Sumo.sh -sm5 -AllowCPUDevices -windowed -ResX=320 -ResY=180 -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput --scripted "-ExecCmds=debug crash" > log.txt 2>&1 || true
-          echo NAMES-START; grep -a -A3 '^0x\|Assertion\|symbol file\|ExecCmd\|debug crash' log.txt | cut -c1-220 | head -60; tail -5 log.txt; echo NAMES-END
+          sudo apt-get install --yes --quiet=2 --no-install-recommends \
+            libvulkan-dev mesa-vulkan-drivers xdotool xvfb > /dev/null
+          tools/ci/${{ matrix.layer }}/play.sh out/Linux out/logs 10 || true
+          for f in out/logs/play-*.log; do echo "::notice::$f index=$(grep -ac 'Assertion failed: Index' $f) message=$(grep -ac 'BeginMessageScope' $f) segv=$(grep -ac 'Unhandled Exception' $f)"; done
+          strings -el out/Linux/Sumo/Binaries/Linux/Sumo | grep -iE 'GPUMessage' | head -20 | sed 's/^/## /'
