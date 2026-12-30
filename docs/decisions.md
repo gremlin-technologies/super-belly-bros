@@ -34,6 +34,20 @@ owner can still change it.
   falls out.
 - **An arena stays out of Unreal's skin cache,** and none of its models has a shape. A material moves the edge of the
   ring instead. The wrestlers need that room, and either could stop the game (SUMO-106).
+## 2026-12-30: Every build gets played (SUMO-107)
+
+### Defaults
+
+- **The packaged game is played eight times with real key presses** before a run is green. The crash of SUMO-106
+  stopped about every second game, so eight of them miss one like it once in 250 times.
+- **It draws nothing.** `tools/ci/play/no_draw_layer.c` makes up the pipelines and drops the draws. Everything on
+  Unreal's side still runs, and fast enough to play: 25 pictures a second instead of 1 or 2.
+- **It takes the older of Unreal's two ways to draw,** `-sm5`. The newer one needs more than the software driver
+  has. Graphics cards without mesh shaders take the older one too.
+- **Pictures from GitHub work after all.** Without the layer, `-sm5` draws the whole game with the software driver, at
+  1 or 2 pictures a second after a slow start. A trial run compared SUMO-106 before and after that way. Making it a
+  part of every build is for a ticket of its own.
+- **The package has `Sumo.sym`,** so a crash log names functions instead of numbers.
 
 ## 2026-12-30: The wrestlers are bent once for each picture (SUMO-106)
 
