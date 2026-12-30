@@ -175,7 +175,13 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 			Body.ClimbSpeed = 480.0 * FMath::Min(Number(Tuning.show), 1.0);
 		}
 		Body.OutFor = Wrestler.out != 0 && Players > 2 ? Body.OutFor + Seconds : 0.0;
-		if (Body.OutFor > FallTime)
+		const bool bWatches = Body.OutFor > FallTime;
+		if (Wrestler.out == 0 || !(Body.bDown || bWatches))
+		{
+			Body.Edge = Edge;
+		}
+		Body.bDown = Wrestler.out != 0 && !bWatches;
+		if (bWatches)
 		{
 			UpdateWatcher(Body, Player, Seconds, RingRadius);
 			// The camera makes room for their hat at the top of a jump, so it doesn't move with
@@ -187,7 +193,7 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 			continue;
 		}
 		const bool bHadLanded = Body.bLanded;
-		UpdateBody(Body, Seconds, Wrestler, Shown[Player], LookAt, Edge);
+		UpdateBody(Body, Seconds, Wrestler, Shown[Player], LookAt);
 		if (Body.bLanded && !bHadLanded)
 		{
 			Landings.Add({Player, FVector(Body.Pose.Location.X, Body.Pose.Location.Y, Around.Floor), Body.LandedAt});
@@ -224,8 +230,9 @@ int32 FSumoShow::PickRival(int32 Player, int32 Now, const sumo::SimState& State,
 }
 
 void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& InMatch,
-	const FVector& LookAt, double Edge) const
+	const FVector& LookAt) const
 {
+	const double Edge = Body.Edge;
 	const bool bPaused = Wrestler.pause > 0;
 	if (Wrestler.out != 0 && !bPaused && InMatch.Size2D() + Body.Slip < Edge + 40.0)
 	{

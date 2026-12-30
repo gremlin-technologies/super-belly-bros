@@ -536,7 +536,7 @@ void ASumoGameMode::ShowMatch(double Seconds)
 		FSumoScreen Screen = FSumoScreen::Describe(Session, GetMatchState(), Rules, &Wardrobe);
 		for (int32 Player = 0; Player < Players && !Session.IsDressing(); ++Player)
 		{
-			Screen.AddTag(Player, GetMatchState(), Rules, GetFeet(Player), Camera, Aspect);
+			Screen.AddTag(Player, GetMatchState(), Rules, GetFeet(Player), Show.IsDown(Player), Camera, Aspect);
 		}
 		Screens->Show(Screen);
 	}

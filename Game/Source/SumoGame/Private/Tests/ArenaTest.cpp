@@ -217,6 +217,34 @@ bool FSumoFallsTest::RunTest(const FString& Parameters)
 		const ESumoPlace Place = static_cast<ESumoPlace>(Index);
 		const FString Name = SumoPlace::NameOf(Place);
 		const FSumoSurroundings Around = ASumoStage::GetSurroundings(Place, Whole);
+		{
+			// Three of them. The second goes out, and then the ring gets smaller.
+			FSumoShow Show;
+			sumo::SimTuning Rules;
+			Rules.shrink_after = sumo::Fixed::FromInt(1);
+			sumo::ShowTuning Values;
+			Values.show = sumo::Fixed::FromInt(1);
+			Show.SetTuning(Values, Rules);
+			sumo::SimState State = sumo::StartState(3);
+			const double Start = SumoUnits::ToCentimeters(sumo::RingNow(State, Rules).radius);
+			Show.SetSurroundings(ASumoStage::GetSurroundings(Place, Start));
+			const FVector Shown[] = {FVector::ZeroVector, FVector(Start + 90.0, 0.0, 0.0), FVector(0.0, 100.0, 0.0)};
+			Show.Update(1.0 / 60.0, State, Shown);
+			TestFalse(Name + TEXT(": nobody is down yet"), Show.IsDown(0) || Show.IsDown(1) || Show.IsDown(2));
+			State.wrestlers[1].out = 1;
+			Show.Update(1.0 / 60.0, State, Shown);
+			const double Before = Show.GetPose(1).Location.Size2D();
+			State.clock = 100000;
+			TestTrue(TEXT("The ring is smaller"), SumoUnits::ToCentimeters(sumo::RingNow(State, Rules).radius) < Start - 10.0);
+			Show.Update(1.0 / 60.0, State, Shown);
+			TestTrue(Name + TEXT(": the ring doesn't pull whoever fell along"), FMath::Abs(Show.GetPose(1).Location.Size2D() - Before) < 5.0);
+			TestTrue(Name + TEXT(": down"), Show.IsDown(1) && !Show.IsDown(0));
+			for (int32 Frame = 0; Frame < 120; ++Frame)
+			{
+				Show.Update(1.0 / 60.0, State, Shown);
+			}
+			TestFalse(Name + TEXT(": on the bench"), Show.IsDown(1));
+		}
 		for (const double Speed : {100.0, 700.0, 3000.0})
 		{
 			FSumoShow Show;
@@ -240,6 +268,7 @@ bool FSumoFallsTest::RunTest(const FString& Parameters)
 				}
 			}
 			const FSumoPose& Pose = Show.GetPose(1);
+			TestTrue(Name + TEXT(": with two, whoever is out stays down"), Show.IsDown(1) && !Show.IsDown(0));
 			TestEqual(FString::Printf(TEXT("%s at %.0f: comes down once"), *Name, Speed), Landings, 1);
 			TestTrue(FString::Printf(TEXT("%s at %.0f: goes no further than %.0f"), *Name, Speed, Furthest), Furthest < Around.Furthest + 40.0);
 			if (Around.bLiquid)
