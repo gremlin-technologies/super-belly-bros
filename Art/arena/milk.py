@@ -32,28 +32,28 @@ def cookie():
 def cookie_edge():
     """Two wafers with cream between them, as it was baked and as it breaks."""
     parts = Parts()
-    floor.add_edge_bones(parts)
+    parts.bone("root", None, (0, 0, 0), (0, 0, 15))
     lobes = 60
     scallops = lambda turns: 3.4 * np.cos(lobes * turns)
     shade = lambda points: stamp.SIDE + (stamp.TOP - stamp.SIDE) * (0.25 + 0.75 * smooth(points[:, 2] % 70.0, 55.0, 69.0))[:, None]
     top = [(-floor.RIM - 4, -6), (-50, -5.6), (-47, 0.4), (-34, 0.4), (-31, -5.6), (-9, -5.6), (-6, -1), (-2.5, -1.5), (0, -7), (0.5, -18), (0, -30), (-4, -37), (-14, -39)]
-    floor.add_edge(parts, "rim", top, shade, around=360, wave=scallops, rough=0.92)
+    floor.add_edge(parts, top, shade, around=360, wave=scallops, rough=0.92)
     cream = [(-18, -37), (-9, -40), (-4, -47), (-4, -62), (-9, -70), (-18, -73)]
-    floor.add_edge(parts, "rim", cream, CREAM, around=180, rough=0.55)
+    floor.add_edge(parts, cream, CREAM, around=180, rough=0.55)
     bottom = [(-14, -71), (-4, -73), (0, -80), (0.5, -92), (0, -101), (-4, -107), (-16, -109)]
-    floor.add_edge(parts, "rim", bottom, shade, around=360, wave=scallops, rough=0.92)
+    floor.add_edge(parts, bottom, shade, around=360, wave=scallops, rough=0.92)
     for lobe in range(lobes):
         # A little belly on every wave of the edge.
         points, faces = ball((0, 0, -5), (12, 9, 5.5), 10)
         points = floor.around_the_edge(points, 2 * np.pi * lobe / lobes, -23)
-        parts.add((points, outward(points, faces)), stamp.TOP, "rim", rough=0.92, shapes={"wide": floor.outward_by(points, floor.REACH)})
+        parts.add((points, outward(points, faces)), stamp.TOP, "root", rough=0.92)
 
     rng = np.random.RandomState(2)
     baked = lambda points: linear("#5a4036") * rng.uniform(0.62, 1.12, len(points))[:, None]
     lip = lambda points: np.where(points[:, 2:] > -3, stamp.TOP * 1.25, baked(points))
-    floor.add_edge(parts, "wall", [(-7, -1.2), (0, -1.2), (1, -8), (-1, -17), (1, -27), (-1, -38)], lip, wave=floor.jag, crumbly=1.6, rough=0.95)
-    floor.add_edge(parts, "wall", [(-6, -36), (-3, -41), (-2, -50), (-4, -61), (-6, -73)], CREAM, wave=floor.jag, crumbly=1.0, rough=0.6)
-    floor.add_edge(parts, "wall", [(-5, -71), (1, -72), (0, -83), (1, -95), (-1, -106), (-14, -109)], baked, wave=floor.jag, crumbly=1.6, rough=0.95)
+    floor.add_edge(parts, [(-7, -1.2), (0, -1.2), (1, -8), (-1, -17), (1, -27), (-1, -38)], lip, wave=floor.jag, crumbly=1.6, rough=0.95, player=1.0)
+    floor.add_edge(parts, [(-6, -36), (-3, -41), (-2, -50), (-4, -61), (-6, -73)], CREAM, wave=floor.jag, crumbly=1.0, rough=0.6, player=1.0)
+    floor.add_edge(parts, [(-5, -71), (1, -72), (0, -83), (1, -95), (-1, -106), (-14, -109)], baked, wave=floor.jag, crumbly=1.6, rough=0.95, player=1.0)
     return parts
 
 
