@@ -5,6 +5,7 @@
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
@@ -24,6 +25,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoWrestlerTest, "Sumo.Wrestler",
 
 bool FSumoWrestlerTest::RunTest(const FString& Parameters)
 {
+	// Without these, Unreal 5.9 stops the game when a cheek or a belly changes shape.
+	for (const TCHAR* Setting : {TEXT("r.SkinCache.CompileShaders"), TEXT("r.SkinCache.Mode")})
+	{
+		const IConsoleVariable* Found = IConsoleManager::Get().FindConsoleVariable(Setting);
+		TestTrue(FString::Printf(TEXT("%s is on"), Setting), Found && Found->GetInt() == 1);
+	}
+
 	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 	World->InitializeActorsForPlay(FURL());
@@ -173,27 +181,6 @@ bool FSumoWrestlerTest::RunTest(const FString& Parameters)
 		Reached.Equals(FVector(Length - 3.0, -31.0, 113.0), 0.5));
 	TestTrue(TEXT("The head stays"), At(ESumoPick::Head, TEXT("head")).Equals(Head, 0.5));
 	TestTrue(TEXT("The belly swells"), Wrestler->GetPart(ESumoPick::Body)->GetMorphTarget(TEXT("belly_bulge")) > 0.7f);
-
-	// Unreal 5.9 stops the game when a model gets its first shape after it had none. So every model
-	// has all of its shapes switched on all the time, also while they rest.
-	FSumoAct Rest;
-	for (const TPair<FName, float>& Shape : Moves.Shapes)
-	{
-		Rest.Shapes.Add(Shape.Key, 0.0f);
-	}
-	Show(FSumoPose(), Rest);
-	for (const ESumoPick Pick : Picks)
-	{
-		const USkeletalMeshComponent* Part = Wrestler->GetPart(Pick);
-		for (const TObjectPtr<UMorphTarget>& Shape : Part->GetSkeletalMeshAsset()->GetMorphTargets())
-		{
-			const float Amount = Part->GetMorphTarget(Shape->GetFName());
-			TestTrue(FString::Printf(TEXT("%s has %s at %f"), *Part->GetSkeletalMeshAsset()->GetName(), *Shape->GetName(), Amount),
-				Amount > UE_KINDA_SMALL_NUMBER && Amount < 0.002f);
-		}
-		TestEqual(FString::Printf(TEXT("%s draws all its shapes"), *Part->GetSkeletalMeshAsset()->GetName()),
-			Part->ActiveMorphTargets.Num(), Part->GetSkeletalMeshAsset()->GetMorphTargets().Num());
-	}
 
 	// When the hips go up, all three go along.
 	FSumoAct Up;

@@ -29,9 +29,6 @@ constexpr double BellyRadius = 52.0;
 constexpr double BasicShapeSize = 100.0;
 const FVector BellyMiddle(23.0, 0.0, 88.0);
 constexpr int32 PartsInHat = 2;
-// Too little to see. Unreal 5.9 keeps last frame's shapes too, and stops the game when a model
-// that had none at all gets its first one. So none is ever quite zero.
-constexpr float LeastShape = 0.001f;
 }
 
 ASumoWrestler::ASumoWrestler()
@@ -236,7 +233,7 @@ void ASumoWrestler::ShowModelPose(const FSumoPose& Pose, const FSumoAct& Act)
 		}
 		for (const TPair<FName, float>& Shape : Act.Shapes)
 		{
-			Part->SetMorphTarget(Shape.Key, FMath::Abs(Shape.Value) < LeastShape ? LeastShape : Shape.Value);
+			Part->SetMorphTarget(Shape.Key, Shape.Value);
 		}
 	}
 	Dye->SetVectorParameterValue(TEXT("Rainbow"),

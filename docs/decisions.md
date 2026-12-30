@@ -34,14 +34,20 @@ owner can still change it.
   falls out.
 
 ## 2026-12-30: No shape is ever quite zero (SUMO-106)
+## 2026-12-30: The wrestlers are bent once for each picture (SUMO-106)
 
 ### Defaults
 
-- **Every shape of a wrestler stays switched on, at 0.1% when it's not used.** Unreal 5.9 draws a model's
-  shapes from two copies, this frame's and the last one's. When a model without any shape gets its first one,
-  Unreal can read a copy that was never written, and it stops the game: `Assertion failed: Index == 1` in
-  `SkeletalRenderGPUSkin.cpp`. Heads did that when somebody attacked and puffed their cheeks.
-- **Try without it after an update of Unreal.** If the game no longer crashes, `LeastShape` can go.
+- **Unreal's skin cache is on:** `r.SkinCache.CompileShaders` and `r.SkinCache.Mode`. Without it, Unreal 5.9
+  keeps two copies of a model's shapes, this picture's and the last one's, and one of its threads can read a copy
+  before it's written. It then stops the game with `Assertion failed: Index == 1` in `SkeletalRenderGPUSkin.cpp`.
+  That happened in about half of all games, mostly at the first attack. The skin cache doesn't use those copies.
+- **The build that crashed, played by itself with real key presses:** 27 of 48 games stopped. With the skin cache none
+  of 32 did.
+- **What didn't help:** keeping every shape a little bit switched on (10 of 24 stopped), other kinds of smoothing,
+  shapes on the processor, and updating them for every picture. Without any shapes, or with all of Unreal's drawing on
+  one thread (`-onethread`), no game stopped.
+- **Try without it after an update of Unreal.** It costs some graphics memory, 128 MB at most.
 
 ## 2026-12-29: Inked screens (SUMO-87)
 
