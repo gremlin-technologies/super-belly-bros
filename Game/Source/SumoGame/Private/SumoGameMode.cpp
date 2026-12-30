@@ -263,6 +263,10 @@ FSumoLook ASumoGameMode::GetLook(int32 Player) const
 
 ESumoPlace ASumoGameMode::GetPlace() const
 {
+	if (Options.Arena)
+	{
+		return *Options.Arena;
+	}
 	return LinkedMatch || Options.bScripted || !Options.HeldKeys.IsEmpty() ? ESumoPlace::Hall : Wardrobe.GetPlace();
 }
 
