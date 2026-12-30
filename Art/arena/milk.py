@@ -12,7 +12,7 @@ CREAM = linear("#fff1d6")
 MILK = linear("#ece2d2")
 
 # In centimeters, for the ring of two players. The game makes all of it bigger for a bigger ring.
-# SumoArena.cpp has the first two as well.
+# SumoStage.cpp has the first two as well.
 SURFACE = -90.0
 GLASS = 800.0
 RIM = 92.0

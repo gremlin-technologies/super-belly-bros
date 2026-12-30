@@ -12,7 +12,7 @@ CLAY_DARK = linear("#a8683f")
 CHALK = linear("#fff4e2")
 ROPE, ROPE_DARK = linear("#f3d79a"), linear("#c08a3e")
 
-# In centimeters, for the ring of two players. SumoArena.cpp has the first one as well.
+# In centimeters, for the ring of two players. SumoStage.cpp has the first one as well.
 GROUND = -140.0
 # How far out each row of seats is, how high its floor, and how bright it is there.
 ROWS = ((850.0, -128.0, 0.62), (1000.0, -52.0, 0.48), (1150.0, 24.0, 0.36))
