@@ -26,5 +26,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers libvulkan-dev > /dev/null
           tools/ci/blind/install.sh
-          tools/ci/blind/run.sh scripted 240 --scripted --stop-at 6000
-          grep -E 'blind |indless' out/scripted.log | sort | uniq -c | cut -c1-300
+          tools/ci/blind/run.sh sm5 200 -sm5 --scripted --stop-at 6000
+          grep -E 'ShaderPlatform|shaderplatform|Profile' out/sm5.log | cut -c1-200
+          SUMO_NO_BLIND=1 tools/ci/blind/run.sh sm5seeing 200 -sm5 --scripted --stop-at 6000
