@@ -49,10 +49,30 @@ struct SUMOGAME_API FSumoCameraPose
 	double FieldOfView = 55.0;
 };
 
+// What's around the ring, for whoever goes over the edge. The match has no part in it: there, out is out.
+struct SUMOGAME_API FSumoSurroundings
+{
+	// They fall this far, and go on below it when it's a liquid.
+	double Floor = -1500.0;
+	bool bLiquid = true;
+	// Nobody flies further out than this. The nearer they get, the slower they're drawn going there.
+	double Furthest = 1.0e6;
+};
+
+// Someone who went over the edge just came down.
+struct SUMOGAME_API FSumoLanding
+{
+	int32 Player = 0;
+	FVector Spot = FVector::ZeroVector;
+	// In centimeters a second.
+	double Speed = 0.0;
+};
+
 class SUMOGAME_API FSumoShow
 {
 public:
 	void SetTuning(const sumo::ShowTuning& InTuning, const sumo::SimTuning& InRules);
+	void SetSurroundings(const FSumoSurroundings& InAround) { Around = InAround; }
 
 	// Everyone upright and still, as at the start of a round. Call it when a match starts over.
 	void Reset();
@@ -61,6 +81,8 @@ public:
 	void Update(double Seconds, const sumo::SimState& State, TConstArrayView<FVector> Shown);
 
 	const FSumoPose& GetPose(int32 Player) const { return Bodies[Player].Pose; }
+	// Who came down since the last call.
+	TArray<FSumoLanding> TakeLandings() { return MoveTemp(Landings); }
 	// Someone who's out pressed the belly button. They jump on the bench, if they're there yet.
 	void Cheer(int32 Player);
 	// Aspect is the width of the picture over its height.
@@ -94,6 +116,9 @@ private:
 		double Tumble = 0.0;
 		// How far someone who is out has slipped on past where the match left them.
 		double Slip = 0.0;
+		// They came down outside the ring, this fast.
+		bool bLanded = false;
+		double LandedAt = 0.0;
 		double Flash = 0.0;
 		double Rainbow = 0.0;
 		// 1 while they brace for a hit.
@@ -115,10 +140,14 @@ private:
 
 	void UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wrestler, const FVector& InMatch,
 		const FVector& LookAt, double Edge) const;
+	// The next moment of a fall, and of lying there afterward.
+	void Fall(FBody& Body, double Seconds, double Size) const;
 	void UpdateWatcher(FBody& Body, int32 Player, double Seconds, double RingRadius) const;
 
 	sumo::ShowTuning Tuning;
 	sumo::SimTuning Rules;
+	FSumoSurroundings Around;
+	TArray<FSumoLanding> Landings;
 	FBody Bodies[sumo::kMostPlayers];
 
 	double Time = 0.0;

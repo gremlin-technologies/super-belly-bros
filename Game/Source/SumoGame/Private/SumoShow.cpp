@@ -11,6 +11,9 @@ constexpr double TopOfHead = 285.0;
 // before growing. Art/wrestler/model.py has the shape.
 constexpr double MegaReach = 16.5;
 constexpr double LowestFall = -1500.0;
+// Of a wrestler, for lying on the floor.
+constexpr double Tall = 215.0;
+constexpr double HalfThick = 60.0;
 // Long enough to see someone tumble off before they turn up on the bench.
 constexpr double FallTime = 1.3;
 constexpr double BetweenSeats = 150.0;
@@ -71,6 +74,7 @@ void FSumoShow::Reset()
 	}
 	Zoom = 0.0;
 	Shake = 0.0;
+	Landings.Reset();
 }
 
 void FSumoShow::OnEvent(const sumo::SimEvent& Event, const sumo::SimState& State)
@@ -182,7 +186,12 @@ void FSumoShow::Update(double Seconds, const sumo::SimState& State, TConstArrayV
 			InPicture.Add(Hat);
 			continue;
 		}
+		const bool bHadLanded = Body.bLanded;
 		UpdateBody(Body, Seconds, Wrestler, Shown[Player], LookAt, Edge);
+		if (Body.bLanded && !bHadLanded)
+		{
+			Landings.Add({Player, FVector(Body.Pose.Location.X, Body.Pose.Location.Y, Around.Floor), Body.LandedAt});
+		}
 		if (Wrestler.out == 0)
 		{
 			InPicture.Add(Shown[Player]);
@@ -223,7 +232,12 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 		// Out without any speed, as at the end of a teeter. They still have to go over.
 		Body.Slip += 220.0 * Seconds;
 	}
-	const FVector Shown = InMatch + InMatch.GetSafeNormal2D() * Body.Slip;
+	FVector Shown = InMatch + InMatch.GetSafeNormal2D() * Body.Slip;
+	if (const double Past = Shown.Size2D() - Edge; Wrestler.out != 0 && Past > 0.0)
+	{
+		const double Room = FMath::Max(Around.Furthest - Edge, 1.0);
+		Shown = Shown.GetSafeNormal2D() * (Edge + Room * (1.0 - FMath::Exp(-Past / Room)));
+	}
 	const FVector Velocity = Flat(Wrestler.velocity);
 	const double Speed = Velocity.Size();
 	const FVector Way = Speed > 0.1 ? Velocity / Speed : FVector::ZeroVector;
@@ -263,11 +277,15 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 		// Up in the air after a hit, or down past the edge of the ring.
 		const bool bOverEdge = Wrestler.out != 0 &&
 			Shown.Size2D() > Edge + 30.0;
-		if (Body.Height != 0.0 || Body.ClimbSpeed != 0.0 || bOverEdge)
+		if (bOverEdge)
+		{
+			Fall(Body, Seconds, Number(sumo::MegaSize(Wrestler, Rules)));
+		}
+		else if (Body.Height != 0.0 || Body.ClimbSpeed != 0.0)
 		{
 			Body.ClimbSpeed -= Gravity * Seconds;
 			Body.Height = FMath::Max(Body.Height + Body.ClimbSpeed * Seconds, LowestFall);
-			if (Body.Height <= 0.0 && !bOverEdge)
+			if (Body.Height <= 0.0)
 			{
 				// Lands with a wobble.
 				Body.Squash.Speed += Body.ClimbSpeed * 0.012 * Number(Tuning.squash);
@@ -275,7 +293,6 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 				Body.ClimbSpeed = 0.0;
 			}
 		}
-		Body.Tumble += bOverEdge ? 300.0 * Seconds : 0.0;
 	}
 	Body.Flash = FMath::Max(Body.Flash - 8.0 * Seconds, 0.0);
 
@@ -383,6 +400,38 @@ void FSumoShow::UpdateBody(FBody& Body, double Seconds, const sumo::Wrestler& Wr
 	const double Sway = FMath::Clamp(Body.Belly.Value, -1.2, 1.2);
 	Pose.BellyShift = FVector(14.0 * Sway, 0.0, -9.0 * FMath::Abs(Sway));
 	Pose.Flash = Body.Flash * Number(Tuning.flash);
+}
+
+void FSumoShow::Fall(FBody& Body, double Seconds, double Size) const
+{
+	// How high the feet are when someone lies on the floor, tipped over this far.
+	const auto Lying = [Size](double Tumble)
+	{
+		const double Up = FMath::Cos(FMath::DegreesToRadians(Tumble));
+		return Size * (HalfThick - FMath::Min(HalfThick * Up, (Tall - HalfThick) * Up));
+	};
+	Body.ClimbSpeed -= Gravity * Seconds;
+	Body.Height = FMath::Max(Body.Height + Body.ClimbSpeed * Seconds, LowestFall);
+	const double Lowest = Around.Floor + (Around.bLiquid ? 0.0 : Lying(Body.Tumble));
+	if (Body.Height <= Lowest && !Body.bLanded)
+	{
+		Body.bLanded = true;
+		Body.LandedAt = -Body.ClimbSpeed;
+	}
+	if (Around.bLiquid || !Body.bLanded)
+	{
+		Body.Tumble += 300.0 * Seconds;
+		return;
+	}
+	// On their back or on their belly, whichever is nearer. They bounce once or twice, and stay.
+	Body.Tumble = Toward(Body.Tumble, 90.0 + 180.0 * FMath::RoundToDouble((Body.Tumble - 90.0) / 180.0), 10.0, Seconds);
+	const double Rest = Around.Floor + Lying(Body.Tumble);
+	if (Body.Height <= Rest)
+	{
+		Body.Squash.Speed += Body.ClimbSpeed * 0.008 * Number(Tuning.squash);
+		Body.Height = Rest;
+		Body.ClimbSpeed = Body.ClimbSpeed < -250.0 ? -0.35 * Body.ClimbSpeed : 0.0;
+	}
 }
 
 void FSumoShow::Cheer(int32 Player)

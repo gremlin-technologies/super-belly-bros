@@ -115,7 +115,7 @@ def make_wrestler_material():
     final = graph.mix(color, graph.value("Glow", (1.0, 1.0, 1.0)), graph.value("GlowAmount", 0.0))
     # A little light of its own, as if it came from all around. The game has no such light, and
     # black shadows make a face hard to read.
-    around = graph.multiply(final, graph.value("Around", 0.16))
+    around = graph.multiply(final, graph.value("Around", 0.2))
     outputs = {
         unreal.MaterialProperty.MP_BASE_COLOR: final,
         unreal.MaterialProperty.MP_ROUGHNESS: point["rough"],

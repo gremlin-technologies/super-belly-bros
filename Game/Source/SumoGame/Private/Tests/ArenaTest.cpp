@@ -1,0 +1,224 @@
+#include "Components/SkeletalMeshComponent.h"
+#include "CoreMinimal.h"
+#include "Engine/Engine.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "ShapeMoves.h"
+#include "SumoArena.h"
+#include "SumoPlace.h"
+#include "SumoShow.h"
+#include "SumoStage.h"
+#include "SumoUnits.h"
+
+#include "sumo/Sim.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+// How far the top of a floor reaches as the game shows it, at its nearest and at its furthest: the
+// points as they were built, plus the shape as far as it's turned up.
+FVector2D EdgeOf(const USkeletalMeshComponent* Floor)
+{
+	const USkeletalMesh* Mesh = Floor->GetSkeletalMeshAsset();
+	const FPositionVertexBuffer& Points = Mesh->GetResourceForRendering()->LODRenderData[0].StaticVertexBuffers.PositionVertexBuffer;
+	const double Amount = Floor->GetMorphTarget(TEXT("wide"));
+	TArray<FVector> Shown;
+	for (uint32 Point = 0; Point < Points.GetNumVertices(); ++Point)
+	{
+		Shown.Add(FVector(Points.VertexPosition(Point)));
+	}
+	for (const TObjectPtr<UMorphTarget>& Shape : Mesh->GetMorphTargets())
+	{
+		VisitShape(*Shape, [&](uint32 Point, const FVector& Move) { Shown[Point] += Amount * Move; });
+	}
+	// The furthest point in each direction, close under the top.
+	constexpr int32 Ways = 36;
+	double Furthest[Ways] = {};
+	for (const FVector& Point : Shown)
+	{
+		if (Point.Z > -12.0)
+		{
+			const int32 Way = FMath::FloorToInt32((FMath::Atan2(Point.Y, Point.X) / UE_DOUBLE_TWO_PI + 0.5) * Ways) % Ways;
+			Furthest[Way] = FMath::Max(Furthest[Way], Point.Size2D());
+		}
+	}
+	FVector2D Edge(1.0e6, 0.0);
+	for (const double Far : Furthest)
+	{
+		Edge = FVector2D(FMath::Min(Edge.X, Far), FMath::Max(Edge.Y, Far));
+	}
+	return Edge;
+}
+}
+
+// Both arenas are whole, their edges are where the match lets wrestlers fall, whatever the size of
+// the ring, and whoever watches moves.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoArenaTest, "Sumo.Arena",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoArenaTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	ASumoArena* Arena = World->SpawnActor<ASumoArena>();
+	if (!TestTrue(TEXT("There are models"), Arena && Arena->LoadStages()))
+	{
+		return false;
+	}
+
+	const sumo::SimTuning Rules;
+	for (int32 Index = 0; Index < static_cast<int32>(ESumoPlace::Count); ++Index)
+	{
+		const ESumoPlace Place = static_cast<ESumoPlace>(Index);
+		const FString Name = SumoPlace::NameOf(Place);
+		Arena->SetPlace(Place);
+		const ASumoStage* Stage = Arena->GetStage();
+		if (!TestTrue(Name + TEXT(" shows"), Stage && Stage->GetPlace() == Place && !Stage->IsHidden()))
+		{
+			return false;
+		}
+		for (const uint32 Players : {2u, 3u, 4u})
+		{
+			sumo::Ring Ring;
+			Ring.radius = sumo::RingRadius(Players, Rules);
+			Arena->FitAround(Ring.radius);
+			// Down to the smallest one.
+			while (true)
+			{
+				Arena->ShowRing(Ring, 0.0);
+				const double Wanted = SumoUnits::ToCentimeters(Ring.radius);
+				const FVector2D Edge = EdgeOf(Stage->GetFloor());
+				TestTrue(FString::Printf(TEXT("%s: a ring of %.0f is drawn from %.1f to %.1f"), *Name, Wanted, Edge.X, Edge.Y),
+					Edge.X > Wanted - 8.0 && Edge.Y < Wanted + 10.0);
+				if (Ring.radius <= Rules.shrink_least)
+				{
+					break;
+				}
+				Ring.radius = sumo::Max(Ring.radius - Rules.shrink_step, Rules.shrink_least);
+			}
+			// A bench and everyone's way down are outside of the ring, and inside of what's around it.
+			const double Whole = SumoUnits::ToCentimeters(sumo::RingRadius(Players, Rules));
+			const FSumoSurroundings Around = ASumoStage::GetSurroundings(Place, Whole);
+			TestTrue(Name + TEXT(" has room for the bench"), Around.Furthest > FSumoShow::BenchMiddle(Whole).Size2D() + 65.0);
+			TestTrue(Name + TEXT(" is lower than the ring"), Around.Floor < -80.0);
+		}
+
+		// The floor of before shows under the new one while the edge warns, and the pieces show when it drops.
+		sumo::Ring Warning;
+		Warning.radius = Rules.ring_radius;
+		Warning.next = Rules.ring_radius - Rules.shrink_step;
+		Warning.warns = true;
+		Arena->ShowRing(Warning, 1.0);
+		TestTrue(Name + TEXT(" keeps the part that stays"), EdgeOf(Stage->GetFloor()).Y < SumoUnits::ToCentimeters(Warning.next) + 10.0);
+		const auto ShownPieces = [Stage]()
+		{
+			int32 Shown = 0;
+			for (const USkeletalMeshComponent* Piece : Stage->GetPieces())
+			{
+				Shown += Piece->IsVisible() ? 1 : 0;
+			}
+			return Shown;
+		};
+		TestEqual(Name + TEXT(" is still whole"), ShownPieces(), 0);
+		Arena->DropEdge(SumoUnits::ToCentimeters(Warning.next));
+		TestEqual(Name + TEXT(" crumbles"), ShownPieces(), ASumoStage::PieceCount);
+		Arena->Update(2.0);
+		TestEqual(Name + TEXT(" is rid of the crumbs"), ShownPieces(), 0);
+
+		// Everyone who watches is on a bone that the game moves.
+		USkeletalMeshComponent* Around = const_cast<USkeletalMeshComponent*>(Stage->GetAround());
+		const FName Fan = Place == ESumoPlace::Cookie ? TEXT("fan_0") : TEXT("crowd_0");
+		if (TestTrue(Name + TEXT(" has people"), Around->GetBoneIndex(Fan) != INDEX_NONE))
+		{
+			double Lowest = 1.0e6;
+			double Highest = -1.0e6;
+			Arena->Excite(1.5);
+			for (int32 Frame = 0; Frame < 60; ++Frame)
+			{
+				Arena->Update(1.0 / 60.0);
+				Around->TickAnimation(1.0f / 60.0f, false);
+				Around->RefreshBoneTransforms();
+				const double High = Around->GetBoneLocation(Fan, EBoneSpaces::WorldSpace).Z;
+				Lowest = FMath::Min(Lowest, High);
+				Highest = FMath::Max(Highest, High);
+			}
+			TestTrue(FString::Printf(TEXT("%s: they jump %.0f high"), *Name, Highest - Lowest), Highest - Lowest > 8.0 && Highest - Lowest < 90.0);
+		}
+		TestEqual(TEXT("Saved and read again"), static_cast<int32>([Place]()
+		{
+			ESumoPlace Read = ESumoPlace::Count;
+			SumoPlace::FromId(SumoPlace::IdOf(Place), Read);
+			return Read;
+		}()), Index);
+	}
+	ESumoPlace Same = ESumoPlace::Cookie;
+	TestFalse(TEXT("No such place"), SumoPlace::FromId(TEXT("Moon"), Same));
+	TestTrue(TEXT("It changed nothing"), Same == ESumoPlace::Cookie);
+	return true;
+}
+
+// Whoever goes over the edge ends up where the picture says: on the floor of the hall, or in the milk.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSumoFallsTest, "Sumo.Falls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FSumoFallsTest::RunTest(const FString& Parameters)
+{
+	const double Whole = SumoUnits::ToCentimeters(sumo::SimTuning().ring_radius);
+	for (int32 Index = 0; Index < static_cast<int32>(ESumoPlace::Count); ++Index)
+	{
+		const ESumoPlace Place = static_cast<ESumoPlace>(Index);
+		const FString Name = SumoPlace::NameOf(Place);
+		const FSumoSurroundings Around = ASumoStage::GetSurroundings(Place, Whole);
+		for (const double Speed : {100.0, 700.0, 3000.0})
+		{
+			FSumoShow Show;
+			sumo::ShowTuning Values;
+			Values.show = sumo::Fixed::FromInt(1);
+			Show.SetTuning(Values, sumo::SimTuning());
+			Show.SetSurroundings(Around);
+			sumo::SimState State = sumo::StartState();
+			State.wrestlers[1].out = 1;
+			int32 Landings = 0;
+			double Furthest = 0.0;
+			for (int32 Frame = 0; Frame < 150; ++Frame)
+			{
+				const FVector Shown[] = {FVector::ZeroVector, FVector(Whole + 10.0 + Speed * Frame / 60.0, 0.0, 0.0)};
+				Show.Update(1.0 / 60.0, State, Shown);
+				Furthest = FMath::Max(Furthest, Show.GetPose(1).Location.Size2D());
+				for (const FSumoLanding& Landing : Show.TakeLandings())
+				{
+					++Landings;
+					TestTrue(TEXT("Who, where and how fast"), Landing.Player == 1 && Landing.Spot.Z == Around.Floor && Landing.Speed > 100.0);
+				}
+			}
+			const FSumoPose& Pose = Show.GetPose(1);
+			TestEqual(FString::Printf(TEXT("%s at %.0f: comes down once"), *Name, Speed), Landings, 1);
+			TestTrue(FString::Printf(TEXT("%s at %.0f: goes no further than %.0f"), *Name, Speed, Furthest), Furthest < Around.Furthest + 40.0);
+			if (Around.bLiquid)
+			{
+				TestTrue(Name + TEXT(": gone"), Pose.Location.Z < Around.Floor - 300.0);
+			}
+			else
+			{
+				const double Up = Pose.Rotation.GetUpVector().Z;
+				TestTrue(FString::Printf(TEXT("%s: lies there, with the feet at %.0f and leaning %.2f"), *Name, Pose.Location.Z, Up),
+					FMath::Abs(Up) < 0.15 && Pose.Location.Z > Around.Floor + 20.0 && Pose.Location.Z < Around.Floor + 100.0);
+			}
+		}
+	}
+	return true;
+}
+
+#endif

@@ -32,11 +32,16 @@ ASumoDust::ASumoDust()
 void ASumoDust::BeginPlay()
 {
 	Super::BeginPlay();
+	SetColor(FLinearColor(0.75f, 0.62f, 0.42f));
+}
+
+void ASumoDust::SetColor(const FLinearColor& Color)
+{
 	for (UStaticMeshComponent* Mesh : Meshes)
 	{
-		if (UMaterialInstanceDynamic* Color = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* Coat = Mesh->CreateAndSetMaterialInstanceDynamic(0))
 		{
-			Color->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.75f, 0.62f, 0.42f));
+			Coat->SetVectorParameterValue(TEXT("Color"), Color);
 		}
 	}
 }

@@ -4,6 +4,23 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-30: Two arenas (SUMO-100, SUMO-101)
+
+### Settled
+
+- **Two arenas:** a basic ring with a simple crowd, and a big glass of milk with a cookie for a ring.
+- **The cookie crumbles away** when the ring shrinks.
+
+### Defaults
+
+- **The cookie is our own design,** with rows of round bellies on it. No brand, and no pattern from a real cookie.
+- **Everything around the ring grows with it** when three or four play, as much as the camera backs off.
+- **Whoever falls out is drawn nearer than the match has them,** so every fall ends in the milk, or on the mat in
+  front of the crowd. The match doesn't know, and huge hits still fly highest.
+- **Softer lights,** because the old ones washed out the colors. That makes the wrestlers' colors deeper too.
+- **Breakfast watches the cookie, and round people watch the basic ring.** They jump after a hard hit and when
+  someone falls out.
+
 ## 2026-12-29: Inked screens (SUMO-87)
 
 ### Settled

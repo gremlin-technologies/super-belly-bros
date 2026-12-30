@@ -41,8 +41,9 @@ python3 Art/make_models.py
 ## Rules for an arena
 
 - An arena is a `Floor`, a `Place`, a `Bench`, a `Piece` and whatever only that one has, like `Glass`.
+  `SumoStage.cpp` puts them together, and has the few sizes it needs from the scripts.
 - The ring gets bigger with more players and smaller during a round, so a floor is built small and its
-  shape `wide` moves the edge out.
+  shape `wide` moves the edge out. The test `Sumo.Arena` compares it with where wrestlers fall.
 - What's drawn on a floor hangs on a bone for each 90 cm from the middle, and the game tucks away what the
   ring has no room for.
 - Whoever watches hangs on the bones `fan_0` to `fan_5` or `crowd_0` to `crowd_7`, and those jump.

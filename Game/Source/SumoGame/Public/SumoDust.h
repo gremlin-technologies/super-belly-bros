@@ -17,6 +17,8 @@ public:
 
 	virtual void BeginPlay() override;
 
+	// Sand on clay, crumbs on a cookie.
+	void SetColor(const FLinearColor& Color);
 	// Amount is 1 for a full hit.
 	void Puff(const FVector& Spot, double Amount);
 	void Update(float Seconds);
