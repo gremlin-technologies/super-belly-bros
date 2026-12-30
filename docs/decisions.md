@@ -18,17 +18,20 @@ owner can still change it.
 ### Settled
 
 - **Two arenas:** a basic ring with a simple crowd, and a big glass of milk with a cookie for a ring.
-- **The cookie crumbles away** when the ring shrinks.
+- **The ring breaks off in one piece** when it shrinks, all around.
+- **The crowd looks like the wrestlers,** with their heads, hair and bellies.
+- **The cookie looks like a classic stamped sandwich cookie,** without any brand on it.
 
 ### Defaults
 
-- **The cookie is our own design,** with rows of round bellies on it. No brand, and no pattern from a real cookie.
+- **The stamp on the cookie is our own design.** No pattern from a real cookie.
 - **Everything around the ring grows with it** when three or four play, as much as the camera backs off.
+- **The crowd is dimmer than the wrestlers, and has no shadows.** That's faster, and nobody loses their own.
 - **Whoever falls out is drawn nearer than the match has them,** so every fall ends in the milk, or on the mat in
   front of the crowd. The match doesn't know, and huge hits still fly highest.
 - **Softer lights,** because the old ones washed out the colors. That makes the wrestlers' colors deeper too.
-- **Breakfast watches the cookie, and round people watch the basic ring.** They jump after a hard hit and when
-  someone falls out.
+- **Breakfast watches the cookie.** Everyone who watches jumps after a hard hit and when someone
+  falls out.
 
 ## 2026-12-29: Inked screens (SUMO-87)
 

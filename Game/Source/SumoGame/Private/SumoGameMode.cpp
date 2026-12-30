@@ -438,7 +438,16 @@ void ASumoGameMode::OnEvent(const sumo::SimEvent& Event)
 	Speaker->OnEvent(Event, Tuning->GetShow(), Tuning->GetRules());
 	if (Event.type == sumo::SimEvent::Type::kEdgeDropped)
 	{
-		Arena->DropEdge(SumoUnits::ToCentimeters(Event.strength));
+		const double Inner = SumoUnits::ToCentimeters(Event.strength);
+		Arena->DropEdge(Inner);
+		if (Arena->GetStage() && Tuning->GetShow().show >= sumo::Fixed::FromRatio(1, 2))
+		{
+			// Crumbs and dust from the break, all around.
+			for (int32 Spot = 0; Spot < 10; ++Spot)
+			{
+				Dust->Puff(FRotator(0.0, 36.0 * Spot, 0.0).Vector() * (Inner + 25.0), 0.45);
+			}
+		}
 	}
 	if (Event.type == sumo::SimEvent::Type::kBellyHit)
 	{

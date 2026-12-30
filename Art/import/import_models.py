@@ -124,6 +124,33 @@ def make_wrestler_material():
     return graph.finish(outputs, shapes=True)
 
 
+def make_floor_material():
+    """The model's own colors, seen from both sides, and only the part between Inner and Outer. A
+    point has how far out it is in `skin`, where 1 is ten meters. Glow and GlowAmount are for the
+    warning."""
+    graph = Graph("M_Floor")
+    graph.material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    graph.material.set_editor_property("two_sided", True)
+    point = graph.numbers("red", "green", "blue", "player", "far", "hair", "rough", "blush")
+    color = graph.color(point["red"], point["green"], point["blue"])
+    final = graph.mix(color, graph.value("Glow", (1.0, 1.0, 1.0)), graph.value("GlowAmount", 0.0))
+    sharp = graph.add(unreal.MaterialExpressionConstant, r=1000.0)
+
+    def past(a, b):
+        """1 where a is more than b."""
+        more = graph.multiply(graph.add(unreal.MaterialExpressionSubtract, [("A", a), ("B", b)]), sharp)
+        return graph.add(unreal.MaterialExpressionSaturate, [("", more)])
+
+    shows = graph.multiply(past(graph.value("Outer", 100.0), point["far"]), past(point["far"], graph.value("Inner", -100.0)))
+    outputs = {
+        unreal.MaterialProperty.MP_BASE_COLOR: final,
+        unreal.MaterialProperty.MP_ROUGHNESS: point["rough"],
+        unreal.MaterialProperty.MP_EMISSIVE_COLOR: graph.multiply(final, graph.value("Around", 0.2)),
+        unreal.MaterialProperty.MP_OPACITY_MASK: shows,
+    }
+    return graph.finish(outputs, shapes=True)
+
+
 def make_glass_material():
     """Clear, with the model's own colors, whatever the light does. `player` is how much less
     see-through a point is than the rest."""
@@ -192,14 +219,19 @@ if not MODELS:
     raise RuntimeError("Art/out has no models. Run tools/ci/build_models.sh first.")
 # Which material goes on which models, by the start of their names.
 WRESTLER = make_wrestler_material()
+FLOOR = make_floor_material()
 MATERIALS = {
     "SK_Word_": make_word_material(),
     "SK_Head_": WRESTLER,
     "SK_Body_": WRESTLER,
     "SK_Shoes_": WRESTLER,
     "SK_Mark": WRESTLER,
-    # The glass is one of the cookie's models, so it goes first.
+    # These are among an arena's models too, so they go first.
     "SK_Cookie_Glass": make_glass_material(),
+    "SK_Cookie_Floor": FLOOR,
+    "SK_Cookie_Edge": FLOOR,
+    "SK_Hall_Floor": FLOOR,
+    "SK_Hall_Edge": FLOOR,
     "SK_Cookie_": WRESTLER,
     "SK_Hall_": WRESTLER,
 }
