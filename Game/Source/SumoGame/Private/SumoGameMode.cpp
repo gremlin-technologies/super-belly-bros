@@ -152,6 +152,10 @@ void ASumoGameMode::StartControls()
 	{
 		Session.SkipJoining();
 	}
+	if (Options.bScripted && !LinkedMatch)
+	{
+		StartMatch();
+	}
 }
 
 void ASumoGameMode::OnDeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device)
@@ -331,7 +335,7 @@ void ASumoGameMode::StartMatch()
 {
 	// The rules first, because the countdown is one of them.
 	UseTuning();
-	LocalMatch.Restart(Session.GetSeats().Count());
+	LocalMatch.Restart(static_cast<uint32>(Options.bScripted ? Options.Players : static_cast<int32>(Session.GetSeats().Count())));
 	Show.Reset();
 	Acting.Reset();
 }

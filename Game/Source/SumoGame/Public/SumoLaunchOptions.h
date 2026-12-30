@@ -10,6 +10,7 @@
 // For the automatic check of two copies:
 //   --scripted              press buttons by script instead of reading the controls
 //   --stop-at tick          write the match's hash at this tick to the log, then quit
+//   --players 4             with --scripted, how many wrestle
 // For the automatic check of the controls, with --stop-at:
 //   --hold-keys D,Left      hold these keys down, as if someone pressed them
 // To compare:
@@ -31,6 +32,7 @@ struct SUMOGAME_API FSumoLaunchOptions
 	FString JoinAddress;
 	FString TuningFolder;
 	bool bScripted = false;
+	int32 Players = 2;
 	uint32 StopAtTick = 0;
 	FString PictureFile;
 	bool bPlain = false;

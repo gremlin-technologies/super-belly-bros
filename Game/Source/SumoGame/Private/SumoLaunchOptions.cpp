@@ -3,6 +3,8 @@
 #include "Misc/Parse.h"
 #include "UdpTransport.h"
 
+#include "sumo/Sim.h"
+
 FSumoLaunchOptions FSumoLaunchOptions::Parse(const TCHAR* CommandLine)
 {
 	TArray<FString> Words;
@@ -39,6 +41,10 @@ FSumoLaunchOptions FSumoLaunchOptions::Parse(const TCHAR* CommandLine)
 		else if (Words[Index] == TEXT("--plain"))
 		{
 			Options.bPlain = true;
+		}
+		else if (Words[Index] == TEXT("--players") && Value.IsNumeric())
+		{
+			Options.Players = FMath::Clamp(FCString::Atoi(*Value), 2, static_cast<int32>(sumo::kMostPlayers));
 		}
 		else if (Words[Index] == TEXT("--arena"))
 		{

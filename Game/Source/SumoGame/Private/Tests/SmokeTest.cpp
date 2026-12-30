@@ -477,6 +477,8 @@ bool FSumoLaunchOptionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Address"), Join.JoinAddress, FString(TEXT("10.0.0.2:9000")));
 	TestEqual(TEXT("Tuning"), FSumoLaunchOptions::Parse(TEXT("--tuning /tmp/feel")).TuningFolder,
 		FString(TEXT("/tmp/feel")));
+	TestTrue(TEXT("Four wrestlers"), FSumoLaunchOptions::Parse(TEXT("Sumo --scripted --players 4")).Players == 4 && None.Players == 2 &&
+		FSumoLaunchOptions::Parse(TEXT("Sumo --players 9")).Players == 4);
 	TestTrue(TEXT("An arena"), FSumoLaunchOptions::Parse(TEXT("Sumo --arena Cookie")).Arena.Get(ESumoPlace::Count) == ESumoPlace::Cookie && !None.Arena &&
 		!FSumoLaunchOptions::Parse(TEXT("Sumo --arena Moon")).Arena);
 	TestTrue(TEXT("Plain"), FSumoLaunchOptions::Parse(TEXT("Sumo --plain")).bPlain && !None.bPlain);
