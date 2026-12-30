@@ -1,4 +1,4 @@
-# Throwaway, never merge. Plays packaged games of earlier runs.
+# Throwaway, never merge. Pictures of packaged games of earlier runs, drawn by the processor.
 name: Blind
 on:
   push:
@@ -9,19 +9,12 @@ permissions:
 jobs:
   try:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        run: [52781230849]
-        copy: [oldplay, oldplay2, oldplay3]
-        include:
-          - {run: 52607610811, copy: new}
-          - {run: 52781243799, copy: new}
+        run: [52607610811, 52781243799]
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
           name: super-belly-bros-linux
@@ -31,17 +24,16 @@ jobs:
       - run: |
           tar --extract --gzip --file out/super-belly-bros-linux.tar.gz --directory out
           sudo apt-get update --quiet=2
-          sudo apt-get install --yes --quiet=2 --no-install-recommends \
-            libvulkan-dev mesa-vulkan-drivers xdotool xvfb > /dev/null
-          mkdir -p game; ln -s "$PWD/out/Linux" game/Linux
-          case ${{ matrix.copy }} in
-            new) tools/ci/play/play.sh out/Linux out/logs 8 || true ;;
-            oldlayer) cp tools/ci/blind/blind_layer.c tools/ci/play/no_draw_layer.c; sed -i 's/-Wextra -Werror//' tools/ci/play/play.sh; tools/ci/play/play.sh out/Linux out/logs 8 || true ;;
-            *)
-              if [ ${{ matrix.copy }} = oldplaynewlayer ]; then cp tools/ci/play/no_draw_layer.c tools/ci/blind/blind_layer.c; fi
-              tools/ci/blind/install.sh
-              Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
-              export DISPLAY=:9 SDL_VIDEODRIVER=x11; sleep 2; mkdir -p out/logs
-              for i in $(seq 8); do tools/ci/blind/play.sh play$i > /dev/null 2>&1; cp out/play$i.log out/logs/play-$i.log; done ;;
-          esac
-          for f in out/logs/play-*.log; do echo "::notice::$f crash=$(grep -ac 'Assertion failed: Index' $f) heads=$(grep -ac 'model SK_Head' $f) last=$(grep -aoE '^\[[0-9.:-]+\]\[ *[0-9]+\]' $f | tail -1) $(grep -a 'Engine is init' $f | grep -oE '^\[[0-9.:-]+\]')"; done
+          sudo apt-get install --yes --quiet=2 --no-install-recommends mesa-vulkan-drivers xvfb imagemagick x11-apps > /dev/null
+          Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
+          export DISPLAY=:9 SDL_VIDEODRIVER=x11 VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1); sleep 1
+          chmod +x out/Linux/Sumo.sh
+          # Long enough to start, and one thread, so the old build doesn't stop.
+          extra=""; [ ${{ matrix.run }} = 52607610811 ] && extra=-onethread
+          timeout 200 out/Linux/Sumo.sh -sm5 -AllowCPUDevices -windowed -ResX=960 -ResY=540 -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput --scripted $extra > log.txt 2>&1 &
+          for n in $(seq 60); do sleep 1; grep -q 'Engine is initialized' log.txt && break; done
+          for n in $(seq 9); do sleep 9; import -window root -crop 960x540+0+0 +repage p$n.png; done
+          grep -c . log.txt; grep -a Assertion log.txt | head -1
+          montage p1.png p2.png p3.png p4.png p5.png p6.png p7.png p8.png p9.png -tile 3x3 -geometry 640x360+2+2 all.png
+          convert all.png -quality 72 all.jpg; ls -la all.jpg
+          echo PICTURE-START; base64 -w 200 all.jpg; echo PICTURE-END
