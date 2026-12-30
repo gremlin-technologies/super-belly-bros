@@ -13,8 +13,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [52781243799]
+        run: [52781230849]
         copy: [oldplay, oldplay2, oldplay3]
+        include:
+          - {run: 52607610811, copy: new}
+          - {run: 52781243799, copy: new}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,4 +45,3 @@ jobs:
               for i in $(seq 8); do tools/ci/blind/play.sh play$i > /dev/null 2>&1; cp out/play$i.log out/logs/play-$i.log; done ;;
           esac
           for f in out/logs/play-*.log; do echo "::notice::$f crash=$(grep -ac 'Assertion failed: Index' $f) heads=$(grep -ac 'model SK_Head' $f) last=$(grep -aoE '^\[[0-9.:-]+\]\[ *[0-9]+\]' $f | tail -1) $(grep -a 'Engine is init' $f | grep -oE '^\[[0-9.:-]+\]')"; done
-          grep -aE 'aytracing|ayTracing|device extensions|Morph|RenderCommandPipe' out/logs/play-1.log | cut -c1-200 | sed 's/^/::notice::/' | head -8

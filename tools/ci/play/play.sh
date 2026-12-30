@@ -12,29 +12,33 @@ mkdir -p "$2"
 logs=$(cd "$2" && pwd)
 games="$3"
 
-# The driver and the layer that keeps it from drawing.
-layer=$(mktemp -d)
-cc -O2 -Wall -Wextra -Werror -shared -fPIC -fvisibility=hidden "$here/no_draw_layer.c" -o "$layer/no_draw.so"
-cat > "$layer/no_draw.json" <<JSON
+# The driver, and the layer that keeps it from drawing. Unreal sets the folders for other kinds of
+# layers itself, so this is one that the loader finds by its place.
+data=$(mktemp -d)
+layers="$data/vulkan/implicit_layer.d"
+mkdir -p "$layers"
+cc -O2 -Wall -Wextra -Werror -shared -fPIC -fvisibility=hidden "$here/no_draw_layer.c" -o "$layers/no_draw.so"
+cat > "$layers/no_draw.json" <<JSON
 {
   "file_format_version": "1.2.0",
   "layer": {
     "name": "VK_LAYER_SUMO_no_draw",
     "type": "GLOBAL",
-    "library_path": "$layer/no_draw.so",
+    "library_path": "$layers/no_draw.so",
     "api_version": "1.3.0",
     "implementation_version": "1",
-    "description": "Draws nothing"
+    "description": "Draws nothing",
+    "enable_environment": { "SUMO_NO_DRAW": "1" },
+    "disable_environment": { "SUMO_DRAW": "1" }
   }
 }
 JSON
 drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
-export VK_DRIVER_FILES="${drivers[0]}"
-export VK_ADD_LAYER_PATH="$layer" VK_INSTANCE_LAYERS=VK_LAYER_SUMO_no_draw
+export VK_DRIVER_FILES="${drivers[0]}" XDG_DATA_HOME="$data" SUMO_NO_DRAW=1
 
 Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
 screen=$!
-trap 'kill "$screen" 2> /dev/null || true; rm -rf "$layer"' EXIT
+trap 'kill "$screen" 2> /dev/null || true; rm -rf "$data"' EXIT
 export DISPLAY=:9 SDL_VIDEODRIVER=x11
 sleep 1
 
@@ -80,6 +84,9 @@ for number in $(seq "$games"); do
     echo "::error title=Game $number stopped by itself::$why"
     # The names are there when the build has its Sumo.sym.
     grep -a "^0x" "$log" | head -n 20 || true
+  elif ! grep --quiet -a "Device Layer VK_LAYER_SUMO_no_draw" "$log"; then
+    echo "::error title=Game $number::The game didn't find the layer, so it was too slow to play."
+    stopped=$((stopped + 1))
   elif [ "$(grep -ac "Sumo model SK_Head" "$log")" -lt 3 ]; then
     # The first two are what everybody starts with.
     echo "::error title=Game $number::Nobody changed clothes, so the keys didn't arrive."
