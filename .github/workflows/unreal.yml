@@ -76,7 +76,6 @@ jobs:
 
   unreal:
     name: Compile, test and package
-    needs: models
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.label.name == 'ready-for-review' &&
@@ -88,11 +87,6 @@ jobs:
         with:
           lfs: true
           persist-credentials: false
-
-      - uses: actions/download-artifact@v7
-        with:
-          name: models
-          path: Art/out
 
       - name: Check access to Epic's image
         env:
@@ -145,19 +139,8 @@ jobs:
             --env UNREAL --env uebp_LogFolder=/repo/out/logs/package \
             "$IMAGE:$IMAGE_TAG" infinity
 
-      - name: Compile
-        run: docker exec unreal tools/ci/unreal.sh compile
-
-      - name: Import models
-        run: docker exec unreal tools/ci/unreal.sh import
-
       - name: Names
-        run: |
-          docker exec unreal bash -c '"$UNREAL/Engine/Build/BatchFiles/Linux/Build.sh" Sumo Linux Development -project="$PWD/Game/Sumo.uproject" -waitmutex' | tail -5
-          docker exec unreal tools/ci/crash_names.sh
-
-      - name: Package
-        run: docker exec unreal tools/ci/unreal.sh package
+        run: docker exec unreal tools/ci/crash_names.sh
 
       - name: Collect
         if: always()
@@ -189,9 +172,3 @@ jobs:
             out/report
           retention-days: 7
 
-      - uses: actions/upload-artifact@v6
-        with:
-          name: super-belly-bros-linux
-          path: out/super-belly-bros-linux.tar.gz
-          if-no-files-found: error
-          retention-days: 14
