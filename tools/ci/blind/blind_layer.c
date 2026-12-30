@@ -2,6 +2,7 @@
 // pipelines are made up, and draws and dispatches are dropped.
 #include <stdatomic.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <vulkan/vk_layer.h>
 #include <vulkan/vulkan.h>
@@ -86,6 +87,9 @@ static VKAPI_ATTR void VKAPI_CALL destroy_pipeline(VkDevice d, VkPipeline p, con
 }
 // Every dropped call returns nothing, and on this machine the caller cleans up its arguments.
 static VKAPI_ATTR void VKAPI_CALL drop(void) {}
+static VKAPI_ATTR void VKAPI_CALL get_descriptor(VkDevice d, const VkDescriptorGetInfoEXT* i, size_t size, void* to) {
+    (void)d; (void)i; memset(to, 0, size);
+}
 
 static const char* const dropped[] = {"vkCmdBindPipeline", "vkCmdBindDescriptorSets", "vkCmdBindDescriptorSets2",
     "vkCmdPushConstants", "vkCmdPushConstants2", "vkCmdPushDescriptorSet", "vkCmdBindDescriptorBuffers",
@@ -111,12 +115,45 @@ static VKAPI_ATTR void VKAPI_CALL properties2(VkPhysicalDevice gpu, VkPhysicalDe
             VkPhysicalDeviceDescriptorBufferPropertiesEXT* b = (VkPhysicalDeviceDescriptorBufferPropertiesEXT*)s;
             b->maxDescriptorBufferBindings = b->maxResourceDescriptorBufferBindings = 32;
             b->maxSamplerDescriptorBufferBindings = b->maxEmbeddedImmutableSamplerBindings = 32;
+            fprintf(stderr, "blind sizes sampler %zu combined %zu sampled %zu storage %zu ubo %zu ssbo %zu tex %zu align %zu range %zu %zu capture %zu\n",
+                b->samplerDescriptorSize, b->combinedImageSamplerDescriptorSize, b->sampledImageDescriptorSize,
+                b->storageImageDescriptorSize, b->uniformBufferDescriptorSize, b->storageBufferDescriptorSize,
+                b->uniformTexelBufferDescriptorSize, (size_t)b->descriptorBufferOffsetAlignment,
+                (size_t)b->maxResourceDescriptorBufferRange, (size_t)b->maxSamplerDescriptorBufferRange, b->bufferCaptureReplayDescriptorDataSize);
+            b->samplerDescriptorSize = 16;
+            b->combinedImageSamplerDescriptorSize = 64;
+            b->sampledImageDescriptorSize = b->storageImageDescriptorSize = 32;
+            b->inputAttachmentDescriptorSize = 32;
+            b->uniformTexelBufferDescriptorSize = b->storageTexelBufferDescriptorSize = 16;
+            b->robustUniformTexelBufferDescriptorSize = b->robustStorageTexelBufferDescriptorSize = 16;
+            b->uniformBufferDescriptorSize = b->storageBufferDescriptorSize = 16;
+            b->robustUniformBufferDescriptorSize = b->robustStorageBufferDescriptorSize = 16;
+            b->accelerationStructureDescriptorSize = 16;
+            b->descriptorBufferOffsetAlignment = 64;
+            b->maxResourceDescriptorBufferRange = b->maxSamplerDescriptorBufferRange = 0xffffffff;
+            b->resourceDescriptorBufferAddressSpaceSize = b->samplerDescriptorBufferAddressSpaceSize = 1ull << 40;
+            b->descriptorBufferAddressSpaceSize = 1ull << 40;
+        }
+        if (s->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES) {
+            VkPhysicalDeviceDescriptorIndexingProperties* i = (VkPhysicalDeviceDescriptorIndexingProperties*)s;
+            fprintf(stderr, "blind indexing pools %u sampled %u resources %u\n", i->maxUpdateAfterBindDescriptorsInAllPools,
+                i->maxPerStageDescriptorUpdateAfterBindSampledImages, i->maxPerStageUpdateAfterBindResources);
+            for (uint32_t* n = &i->maxPerStageDescriptorUpdateAfterBindSamplers;
+                 n <= &i->maxDescriptorSetUpdateAfterBindInputAttachments; ++n) *n = 8000000;
+            i->maxUpdateAfterBindDescriptorsInAllPools = 0xffffffff;
+        }
+        if (s->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES) {
+            VkPhysicalDeviceVulkan12Properties* i = (VkPhysicalDeviceVulkan12Properties*)s;
+            for (uint32_t* n = &i->maxPerStageDescriptorUpdateAfterBindSamplers;
+                 n <= &i->maxDescriptorSetUpdateAfterBindInputAttachments; ++n) *n = 8000000;
+            i->maxUpdateAfterBindDescriptorsInAllPools = 0xffffffff;
         }
     }
 }
 
 static PFN_vkVoidFunction ours(const char* name) {
     if (strcmp(name, "vkCreatePipelineLayout") == 0) return (PFN_vkVoidFunction)create_layout;
+    if (strcmp(name, "vkGetDescriptorEXT") == 0) return (PFN_vkVoidFunction)get_descriptor;
     if (strcmp(name, "vkDestroyPipelineLayout") == 0) return (PFN_vkVoidFunction)destroy_layout;
     if (strcmp(name, "vkGetPhysicalDeviceProperties") == 0) return (PFN_vkVoidFunction)properties;
     if (strncmp(name, "vkGetPhysicalDeviceProperties2", 30) == 0) return (PFN_vkVoidFunction)properties2;
