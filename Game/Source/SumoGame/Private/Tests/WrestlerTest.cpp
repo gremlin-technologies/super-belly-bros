@@ -174,6 +174,27 @@ bool FSumoWrestlerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The head stays"), At(ESumoPick::Head, TEXT("head")).Equals(Head, 0.5));
 	TestTrue(TEXT("The belly swells"), Wrestler->GetPart(ESumoPick::Body)->GetMorphTarget(TEXT("belly_bulge")) > 0.7f);
 
+	// Unreal 5.9 stops the game when a model gets its first shape after it had none. So every model
+	// has all of its shapes switched on all the time, also while they rest.
+	FSumoAct Rest;
+	for (const TPair<FName, float>& Shape : Moves.Shapes)
+	{
+		Rest.Shapes.Add(Shape.Key, 0.0f);
+	}
+	Show(FSumoPose(), Rest);
+	for (const ESumoPick Pick : Picks)
+	{
+		const USkeletalMeshComponent* Part = Wrestler->GetPart(Pick);
+		for (const TObjectPtr<UMorphTarget>& Shape : Part->GetSkeletalMeshAsset()->GetMorphTargets())
+		{
+			const float Amount = Part->GetMorphTarget(Shape->GetFName());
+			TestTrue(FString::Printf(TEXT("%s has %s at %f"), *Part->GetSkeletalMeshAsset()->GetName(), *Shape->GetName(), Amount),
+				Amount > UE_KINDA_SMALL_NUMBER && Amount < 0.002f);
+		}
+		TestEqual(FString::Printf(TEXT("%s draws all its shapes"), *Part->GetSkeletalMeshAsset()->GetName()),
+			Part->ActiveMorphTargets.Num(), Part->GetSkeletalMeshAsset()->GetMorphTargets().Num());
+	}
+
 	// When the hips go up, all three go along.
 	FSumoAct Up;
 	Up.Bones.Add(TEXT("pelvis"), FTransform(FQuat::Identity, FVector(0.0, 0.0, 10.0)));
