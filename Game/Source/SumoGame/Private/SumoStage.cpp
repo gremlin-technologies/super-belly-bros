@@ -3,6 +3,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/SkinnedAssetCommon.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "SumoAnimInstance.h"
 #include "SumoShow.h"
@@ -82,6 +83,10 @@ USkeletalMeshComponent* ASumoStage::AddModel(const FString& Name, USkeletalMesh*
 	Model->SetupAttachment(Parent ? Parent : RootComponent.Get());
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Model->SetSkeletalMesh(Mesh);
+	// Unreal's skin cache is for the wrestlers. It has little room, and the game can stop when one of
+	// them doesn't fit (SUMO-106). An arena has no shapes, so it doesn't need it.
+	using ECached = decltype(Model->SkinCacheUsage)::ElementType;
+	Model->SkinCacheUsage.Init(ECached::Disabled, 1);
 	if (bMoves)
 	{
 		Model->SetAnimInstanceClass(USumoAnimInstance::StaticClass());
