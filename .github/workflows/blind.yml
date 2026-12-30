@@ -26,6 +26,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers libvulkan-dev > /dev/null
           tools/ci/blind/install.sh
-          tools/ci/blind/run.sh sm5 200 -sm5 --scripted --stop-at 6000
-          grep -E 'ShaderPlatform|shaderplatform|Profile' out/sm5.log | cut -c1-200
-          SUMO_NO_BLIND=1 tools/ci/blind/run.sh sm5seeing 200 -sm5 --scripted --stop-at 6000
+          for i in 1 2 3 4; do
+            FAST=1 tools/ci/blind/run.sh try$i 60 -sm5 --scripted --stop-at 1200 "-ExecCmds=t.MaxFPS $((25 * i)),stat none" | grep -vE '\-\-\-|SubAllo|Display:' &
+            wait
+          done
+          sed -n '/Failed to find symbol file/,+45p' out/try1.log | cut -c1-240
