@@ -123,6 +123,11 @@ bool ASumoStage::LoadModels(ESumoPlace InPlace)
 		// Unreal goes by the size it was built with, and the material makes it much bigger.
 		Model->SetBoundsScale(static_cast<float>(WidestEdge / HomeRadius));
 	}
+	// The edge around them already has the same shadow, and these have many small parts.
+	for (USkeletalMeshComponent* Model : {Top.Get(), LooseTop.Get()})
+	{
+		Model->SetCastShadow(false);
+	}
 	Loose->SetVisibility(false, true);
 	Around = AddModel(TEXT("Around"), AroundMesh, true);
 	// There are too many of them for shadows of their own.
