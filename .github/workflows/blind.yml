@@ -14,11 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         flags:
-          - "-dpcvars=r.MorphTarget.WeightThreshold=1000"
-          - "-dpcvars=r.MorphTarget.WeightThreshold=-1"
-          - "-dpcvars=r.VelocityOutputPass=0,r.AntiAliasingMethod=0"
+          - ""
+          - "-dpcvars=r.MorphTarget.ForceUpdate=1"
+          - "-dpcvars=r.MorphTarget.ForceUpdate=1 "
+          - "-dpcvars=r.MorphTarget.Enable=0"
+          - "-dpcvars=r.EnableMorphTargets=0"
           - "-dpcvars=r.SkeletalMeshLODBias=1"
-          - "-onethread"
+          - "--plain"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,12 +40,9 @@ jobs:
           Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
           export DISPLAY=:9 SDL_VIDEODRIVER=x11; sleep 2
           bad=0
-          for i in 1 2 3 4 5 6; do
+          for i in $(seq 12); do
             tools/ci/blind/play.sh play$i ${{ matrix.flags }} > play.txt 2>&1
             if grep -aq 'Assertion failed: Index == 1' out/play$i.log; then bad=$((bad + 1)); fi
             grep -a 'Assertion' play.txt | head -1; tail -n 1 out/play$i.log | cut -c1-160
           done
-          echo "== ${{ matrix.flags }}: $bad of 6 crashed"
-          B=game/Linux/Sumo/Binaries/Linux/Sumo
-          (strings -el $B; strings $B) | grep -iE '^(r|a)\.[A-Za-z.]*(morph|skinn|GPUSkin|DoubleBuffer)[A-Za-z.]*$' | sort -u | sed 's/^/## /'
-          (strings -el $B; strings $B) | grep -iE 'morph target' | cut -c1-180 | sort -u | sed 's/^/## /' | head -60
+          echo "== ${{ matrix.flags }}: $bad of 12 crashed"
