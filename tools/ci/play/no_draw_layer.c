@@ -5,6 +5,7 @@
 // would use them: the screen stays empty. It never ships with the game.
 #include <stdatomic.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <vulkan/vk_layer.h>
 #include <vulkan/vulkan.h>
@@ -106,8 +107,11 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_buffer(VkDevice device, const VkBuf
     PFN_vkCreateBuffer create = (PFN_vkCreateBuffer)next_device_proc(device, "vkCreateBuffer");
     VkResult result = create(device, info, allocator, buffer);
     the_device = device;
-    const VkBufferUsageFlags moves = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-    if (result == VK_SUCCESS && (info->usage & VK_BUFFER_USAGE_TRANSFER_DST_BIT) && !(info->usage & ~moves)) {
+    const VkBufferUsageFlags draws = VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT |
+        VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
+        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
+    static atomic_uint shown; if (atomic_fetch_add(&shown, 1) < 400) fprintf(stderr, "LAYERBUF %x %llu\n", info->usage, (unsigned long long)info->size);
+    if (result == VK_SUCCESS && (info->usage & VK_BUFFER_USAGE_TRANSFER_DST_BIT) && !(info->usage & draws)) {
         const uint32_t place = atomic_fetch_add(&read_back_count, 1);
         if (place < MOST_BUFFERS) atomic_store(&read_back[place], *buffer);
     }
