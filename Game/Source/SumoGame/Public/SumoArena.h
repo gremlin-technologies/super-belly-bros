@@ -11,7 +11,6 @@
 class UCameraComponent;
 class UDirectionalLightComponent;
 class ASumoStage;
-class USceneComponent;
 class UStaticMeshComponent;
 struct FSumoCameraPose;
 struct FSumoLanding;
@@ -53,7 +52,6 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Sumo")
 	TObjectPtr<UStaticMeshComponent> Ring;
 
-	USceneComponent* GetPiece(int32 Index) const;
 	void HidePlain();
 	static void SetRadius(UStaticMeshComponent* Disc, double Radius);
 

@@ -24,7 +24,7 @@ public:
 	void Update(float Seconds);
 
 private:
-	static constexpr int32 GrainCount = 48;
+	static constexpr int32 GrainCount = 96;
 
 	struct FGrain
 	{

@@ -2,7 +2,6 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
-#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -174,22 +173,6 @@ void ASumoArena::SetPlace(ESumoPlace Place)
 	}
 	Stage = Stages[Index];
 	Stage->SetShown(true);
-	for (int32 Piece = 0; Piece < PieceCount; ++Piece)
-	{
-		// The ones that were falling were from the other place.
-		Falling[Piece].Left = 0.0;
-		GetPiece(Piece)->SetVisibility(false);
-	}
-}
-
-USceneComponent* ASumoArena::GetPiece(int32 Index) const
-{
-	static_assert(ASumoStage::PieceCount == PieceCount);
-	if (Stage)
-	{
-		return Stage->GetPieces()[Index].Get();
-	}
-	return Pieces[Index].Get();
 }
 
 void ASumoArena::FitAround(sumo::Fixed WholeRing)
@@ -245,16 +228,20 @@ void ASumoArena::DropEdge(double Inner)
 {
 	// Drops happen between two pictures, so this is still the ring from before.
 	const double Outer = FMath::Max(ShownRadius, Inner);
+	if (Stage)
+	{
+		Stage->Break(Inner, Outer);
+		return;
+	}
 	const double Wide = Outer - Inner;
 	const double Long = 2.0 * UE_DOUBLE_PI * 0.5 * (Outer + Inner) / PieceCount;
-	const double High = Stage ? Stage->GetPieceHeight() : RingHeight;
 	for (int32 Index = 0; Index < PieceCount; ++Index)
 	{
 		const FRotator Turn(0.0, 360.0 * Index / PieceCount, 0.0);
-		USceneComponent* Piece = GetPiece(Index);
-		Piece->SetRelativeLocation(Turn.Vector() * 0.5 * (Outer + Inner) + FVector(0.0, 0.0, -0.5 * High - 4.0));
+		UStaticMeshComponent* Piece = Pieces[Index];
+		Piece->SetRelativeLocation(Turn.Vector() * 0.5 * (Outer + Inner) + FVector(0.0, 0.0, -0.5 * RingHeight - 4.0));
 		Piece->SetRelativeRotation(Turn);
-		Piece->SetRelativeScale3D(FVector(Wide, 0.94 * Long, High) / BasicShapeSize);
+		Piece->SetRelativeScale3D(FVector(Wide, 0.94 * Long, RingHeight) / BasicShapeSize);
 		Piece->SetVisibility(true);
 		Falling[Index].Speed = Turn.Vector() * FMath::FRandRange(20.0, 90.0);
 		Falling[Index].Spin = FRotator(FMath::FRandRange(-160.0, -30.0), 0.0, FMath::FRandRange(-60.0, 60.0));
@@ -278,7 +265,7 @@ void ASumoArena::Update(double Seconds)
 		}
 		Piece.Left -= Seconds;
 		Piece.Speed.Z -= Gravity * Seconds;
-		USceneComponent* Mesh = GetPiece(Index);
+		UStaticMeshComponent* Mesh = Pieces[Index];
 		Mesh->SetVisibility(Piece.Left > 0.0);
 		Mesh->AddWorldOffset(Piece.Speed * Seconds);
 		Mesh->AddLocalRotation(Piece.Spin * Seconds);

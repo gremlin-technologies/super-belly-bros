@@ -1,19 +1,17 @@
 """A glass of milk with a cookie in it. The cookie is the ring, and breakfast came to watch."""
 import numpy as np
 
-from arena import floor
+from arena import floor, stamp
 from shared.parts import Parts
 from shared.shapes import ball, blend, box, egg, linear, onto, outward, overlap, sheet, skin, smooth, tube, turn_about, turned, vec
 
 INK = linear("#1c1420")
-COCOA = linear("#3a2622")
-COCOA_LIGHT = linear("#5f4238")
 CREAM = linear("#fff1d6")
 MILK = linear("#ece2d2")
 
 # In centimeters, for the ring of two players. The game makes all of it bigger for a bigger ring.
 # SumoStage.cpp has the first two as well.
-SURFACE = -90.0
+SURFACE = -114.0
 GLASS = 800.0
 RIM = 92.0
 TABLE = -900.0
@@ -23,46 +21,39 @@ TABLE = -900.0
 
 
 def cookie():
-    """Two wafers with cream between them. The pattern on it is ours: rows of round bellies."""
+    """The top, with everything that's pressed into it."""
     parts = Parts()
-    floor.add_bones(parts)
-    scallops = lambda turns: 4.5 * np.cos(36 * turns)
-    shade = lambda points: COCOA + (COCOA_LIGHT - COCOA) * (0.35 * smooth(-points[:, 2] % 53.0, 2.0, 12.0))[:, None]
-    top = [(-55, 0), (-31, 0), (-28, -1.6), (-24, -1.6), (-21, 0), (-9, 0), (-3, -2), (0, -7), (0, -15), (-4, -21), (-14, -23)]
-    floor.add_edge(parts, top, shade, wave=scallops, middle=True, rough=0.75)
-    cream = [(-16, -22), (-8, -24), (-4, -30), (-4, -46), (-8, -52), (-16, -54)]
-    floor.add_edge(parts, cream, CREAM, around=144, rough=0.5)
-    bottom = [(-14, -53), (-4, -55), (0, -61), (0, -71), (-4, -77), (-14, -80), (-40, -80)]
-    floor.add_edge(parts, bottom, shade, wave=scallops, rough=0.75)
-
-    for band in range(floor.BANDS):
-        far = floor.BAND * (band + 0.5)
-        if band == 0:
-            # The biggest belly is in the middle.
-            floor.add_line(parts, 0, floor.circle(58), 3.4, COCOA_LIGHT, closed=True)
-            floor.add_line(parts, 0, floor.circle(9, count=24), 3.4, COCOA_LIGHT, closed=True)
-        elif band % 2:
-            count = 6 * band + 4
-            floor.add_line(parts, band, floor.circle(far, wave=9, waves=count, count=12 * count), 2.8, COCOA_LIGHT, closed=True)
-        else:
-            count = 9 * band
-            for index in range(count):
-                turn = 2 * np.pi * (index + 0.5) / count
-                spot = far * np.cos(turn), far * np.sin(turn)
-                floor.add_line(parts, band, floor.circle(19, spot, 24), 2.6, COCOA_LIGHT, closed=True)
-                parts.add(ball((*spot, 0), (4.5, 4.5, 1.6), 10), COCOA_LIGHT, f"band_{band}", rough=0.8)
+    parts.bone("root", None, (0, 0, 0), (0, 0, 15))
+    floor.add_top(parts, stamp.LOW, stamp.DARK, 0.95)
+    stamp.add_stamp(parts)
     return parts
 
 
-def crumb():
-    """What breaks off the edge, in a box of 100 each way. The game stretches it to size."""
+def cookie_edge():
+    """Two wafers with cream between them, as it was baked and as it breaks."""
     parts = Parts()
-    parts.bone("root", None, (0, 0, 0), (0, 0, 15))
-    bumpy = lambda points, seed: 3.0 * np.sin(points[:, 1] / 7 + seed) * np.sin(points[:, 0] / 9 + 2 * seed)
-    for middle, high, reach, color, seed in ((35, 15, 47, COCOA, 1), (0, 22, 42, CREAM, 2), (-35, 15, 47, COCOA, 3)):
-        shape = lambda points: box(points, (0, 0, middle), (reach, reach, high), 7) + bumpy(points, seed)
-        points, faces = skin(shape, (-56, -56, middle - 24), (56, 56, middle + 24), 8)
-        parts.add((points, faces), color, "root", rough=0.75)
+    floor.add_edge_bones(parts)
+    lobes = 60
+    scallops = lambda turns: 3.4 * np.cos(lobes * turns)
+    shade = lambda points: stamp.SIDE + (stamp.TOP - stamp.SIDE) * (0.25 + 0.75 * smooth(points[:, 2] % 70.0, 55.0, 69.0))[:, None]
+    top = [(-floor.RIM - 4, -6), (-50, -5.6), (-47, 0), (-40, 0), (-37, -5.6), (-9, -5.6), (-6, -1), (-2.5, -1.5), (0, -7), (0.5, -18), (0, -30), (-4, -37), (-14, -39)]
+    floor.add_edge(parts, "rim", top, shade, around=360, wave=scallops, rough=0.92)
+    cream = [(-18, -37), (-9, -40), (-4, -47), (-4, -62), (-9, -70), (-18, -73)]
+    floor.add_edge(parts, "rim", cream, CREAM, around=180, rough=0.55)
+    bottom = [(-14, -71), (-4, -73), (0, -80), (0.5, -92), (0, -101), (-4, -107), (-16, -109)]
+    floor.add_edge(parts, "rim", bottom, shade, around=360, wave=scallops, rough=0.92)
+    for lobe in range(lobes):
+        # A little belly on every wave of the edge.
+        points, faces = ball((0, 0, -5), (12, 9, 5.5), 10)
+        points = floor.around_the_edge(points, 2 * np.pi * lobe / lobes, -23)
+        parts.add((points, outward(points, faces)), stamp.TOP, "rim", rough=0.92, shapes={"wide": floor.outward_by(points, floor.REACH)})
+
+    rng = np.random.RandomState(2)
+    baked = lambda points: linear("#5a4036") * rng.uniform(0.62, 1.12, len(points))[:, None]
+    lip = lambda points: np.where(points[:, 2:] > -3, stamp.TOP * 1.25, baked(points))
+    floor.add_edge(parts, "wall", [(-7, -1.2), (0, -1.2), (1, -8), (-1, -17), (1, -27), (-1, -38)], lip, wave=floor.jag, crumbly=1.6, rough=0.95)
+    floor.add_edge(parts, "wall", [(-6, -36), (-3, -41), (-2, -50), (-4, -61), (-6, -73)], CREAM, wave=floor.jag, crumbly=1.0, rough=0.6)
+    floor.add_edge(parts, "wall", [(-5, -71), (1, -72), (0, -83), (1, -95), (-1, -106), (-14, -109)], baked, wave=floor.jag, crumbly=1.6, rough=0.95)
     return parts
 
 
@@ -123,10 +114,10 @@ def add_milk(parts):
     # A few bubbles where the milk meets the glass.
     rng = np.random.RandomState(4)
     for middle in (28, 75, 133, 160, 205, 250, 310):
-        for _ in range(7):
+        for _ in range(5):
             turn, size = np.radians(middle + rng.normal() * 3.4), rng.uniform(8, 24)
             far = GLASS - size - rng.uniform(2, 34)
-            parts.add(ball((far * np.cos(turn), far * np.sin(turn), SURFACE + 1), (size, size, 0.62 * size), 14), linear("#fffdf8"), "root", rough=0.3)
+            parts.add(ball((far * np.cos(turn), far * np.sin(turn), SURFACE + 1), (size, size, 0.62 * size), 10), linear("#fffdf8"), "root", rough=0.3)
 
 
 def add_kitchen(parts):
@@ -329,9 +320,9 @@ def add_fans(parts, thin):
         bone = f"fan_{index}"
         parts.bone(bone, "root", spot, (0, 0, 15))
         for points, faces, color, rough in fan.pieces:
-            if len(faces) > 6000:
+            if len(faces) > 3000:
                 # Fewer triangles, and each point takes the color of what was there before.
-                fewer, faces = thin(points, faces, 5000)
+                fewer, faces = thin(points, faces, 2600)
                 nearest = np.concatenate([np.argmin(((some[:, None] - points[None]) ** 2).sum(-1), 1) for some in np.array_split(fewer, 40)])
                 points, color = fewer, color[nearest]
             parts.add((points * size @ ways.T + spot, faces), color, bone, rough=rough)
@@ -339,10 +330,10 @@ def add_fans(parts, thin):
         for side in (-1, 1):
             grip = turn + 0.115 * side
             on_rim = lambda angle, far, up: (far * np.cos(angle), far * np.sin(angle), up)
-            parts.add(ball(on_rim(grip, GLASS + 8, RIM + 18), (23, 23, 16), 14), hands, "root")
+            parts.add(ball(on_rim(grip, GLASS + 8, RIM + 18), (23, 23, 16), 12), hands, "root")
             for finger in (-1, 0, 1):
                 angle = grip + 0.018 * finger
-                points, faces = ball((0, 0, 0), (8, 16, 10), 10)
+                points, faces = ball((0, 0, 0), (8, 16, 10), 8)
                 points = points @ turn_about("z", np.degrees(angle) - 90).T + vec(*on_rim(angle, GLASS - 11, RIM + 11))
                 parts.add((points, faces), hands, "root")
         # Everyone stands on a pile of plates, or they'd never get up here.
@@ -390,7 +381,7 @@ def splash():
         turn = 2 * np.pi * index / count
         up = 34 + 50 * (1 + 0.3 * np.sin(3 * turn + 1))
         parts.add(ball((134 * np.cos(turn), 134 * np.sin(turn), up + 4), 13, 12), MILK, "crown", rough=0.4)
-    parts.add(tube(floor.circle(150, count=72), 7, 8, closed=True), linear("#ffffff"), "wave", rough=0.4)
+    parts.add(tube(arc(150, 0.0, 0, 355, 72), 7, 8, closed=True), linear("#ffffff"), "wave", rough=0.4)
     rng = np.random.RandomState(3)
     for index in range(DROPS):
         parts.bone(f"drop_{index}", "root", (0, 0, 0), (0, 0, 15))
