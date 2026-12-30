@@ -22,5 +22,4 @@ for n in $(seq "$3"); do
   if [ $code = 137 ] && [ -z "$why" ] && { [ "$6" = draw ] || grep -qa "Device Layer VK_LAYER_SUMO_no_draw" "$log"; }; then fine=$((fine+1)); else crashed=$((crashed+1)); echo "GAME $n code $code $why"; grep -an "SIGSEGV\|^0x\|Ensure\|Critical" "$log" | cut -c1-220 | head -40; grep -a -B12 "Critical error" "$log" | cut -c1-200 | head -14; fi
   echo "game $n frames $(grep -aoE '^\[[0-9.:-]+\]\[ *[0-9]+\]' "$log" | tail -1) $(grep -ac 'Sumo model SK_Head' "$log") heads $(grep -ac 'Ensure condition' "$log") ensures"
 done
-[ "$6" = draw ] || grep -a LAYERBUF "$log" | cut -d" " -f2 | sort | uniq -c
 echo "RESULT $6 $4: $fine fine, $crashed stopped, of $3"

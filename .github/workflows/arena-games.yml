@@ -15,6 +15,7 @@ jobs:
       matrix:
         arena: [Cookie, Hall]
         copy: [none, draw]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,11 +23,11 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: super-belly-bros-linux
-          run-id: 52791659572
+          run-id: 52800769794
           github-token: ${{ github.token }}
           path: out
       - run: |
           tar --extract --gzip --file out/super-belly-bros-linux.tar.gz --directory out
           sudo apt-get update --quiet=2
           sudo apt-get install --yes --quiet=2 --no-install-recommends libvulkan-dev mesa-vulkan-drivers xdotool xvfb > /dev/null
-          tools/ci/play/four.sh out/Linux out/logs ${{ matrix.copy == 'draw' && 14 || 14 }} ${{ matrix.arena }} ${{ matrix.copy == 'draw' && 32 || 28 }} ${{ matrix.copy }}
+          tools/ci/play/four.sh out/Linux out/logs ${{ matrix.copy == 'draw' && 5 || 10 }} ${{ matrix.arena }} ${{ matrix.copy == 'draw' && 120 || 60 }} ${{ matrix.copy }}
