@@ -5,6 +5,7 @@
 // would use them: the screen stays empty. It never ships with the game.
 #include <stdatomic.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <vulkan/vk_layer.h>
 #include <vulkan/vulkan.h>
@@ -12,6 +13,11 @@
 #define EXPORT __attribute__((visibility("default")))
 
 // The game makes one instance and one device.
+static uint32_t fill_with(void) {
+  const char *with = getenv("SUMO_FILL");
+  return with ? (uint32_t)strtoul(with, 0, 0) : 0;
+}
+
 static PFN_vkGetInstanceProcAddr next_instance_proc;
 static PFN_vkGetDeviceProcAddr next_device_proc;
 static VkInstance the_instance;
@@ -104,7 +110,7 @@ static void write_zeros(VkCommandBuffer commands, VkBuffer to, VkDeviceSize star
     // It only writes whole groups of four bytes.
     const VkDeviceSize first = (start + 3) & ~(VkDeviceSize)3;
     const VkDeviceSize last = (start + size) & ~(VkDeviceSize)3;
-    if (last > first) real(commands, to, first, last - first, 0x0000fff0u);
+    if (last > first) real(commands, to, first, last - first, fill_with());
 }
 static VKAPI_ATTR void VKAPI_CALL copy_buffer(VkCommandBuffer c, VkBuffer from, VkBuffer to, uint32_t n,
     const VkBufferCopy* regions) {

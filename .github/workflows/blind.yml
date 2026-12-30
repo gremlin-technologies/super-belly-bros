@@ -13,15 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [52798961771]
-        layer: [none, play]
-        copy: [1, 2, 3, 4]
         include:
-          - {run: 52798961771, layer: poison, copy: 5}
-          - {run: 52798961771, layer: playold, copy: 6}
-          - {run: 52798961771, layer: playold, copy: 7}
-          - {run: 52798961771, layer: playold, copy: 8}
-          - {run: 52607610811, layer: play, copy: 9}
+          - {run: 52798961771, layer: poison, copy: 1}
+          - {run: 52798961771, layer: poison, copy: 2}
+          - {run: 52607610811, layer: play, copy: 3}
+          - {run: 52607610811, layer: play, copy: 4}
+          - {run: 52607610811, layer: play, copy: 5}
+          - {run: 52607610811, layer: play, copy: 6}
+          - {run: 52607610811, layer: play, copy: 7}
+          - {run: 52607610811, layer: play, copy: 8}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,4 +51,4 @@ jobs:
           fi
           for f in out/logs/play-*.log; do echo "::notice::$f index=$(grep -ac 'Assertion failed: Index' $f) message=$(grep -ac 'BeginMessageScope' $f) segv=$(grep -ac 'Unhandled Exception' $f)"; done
           for f in out/logs/play-*.log; do echo "## $f ensures=$(grep -ac 'Handled ensure' $f) last=$(grep -aoE '^\[[0-9.:-]+\]\[ *[0-9]+\]' $f | tail -1) start=$(grep -a 'Engine is init' $f | grep -oE '^\[[0-9.:-]+\]') $(grep -a 'GPU messages size' $f | head -1 | grep -o 'GPU messages.*')"; done
-          grep -ah -A1 'Handled ensure\|Ensure condition\|^0x.*GPUMess' out/logs/play-*.log | grep -v 'Error: $' | cut -c1-200 | sort | uniq -c | sort -rn | head -12 | sed 's/^/## /'
+          for f in out/logs/play-*.log; do [ ${{ matrix.layer }} = poison ] && { echo "## $f"; grep -a "Ensure condition\|Unhandled Exc\|SIGSEGV\|^0x" $f | cut -c1-170 | head -12 | sed 's/^/## /'; }; done; true
