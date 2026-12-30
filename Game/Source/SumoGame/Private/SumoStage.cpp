@@ -23,6 +23,8 @@ constexpr double FarOut = 1000.0;
 // How far in from the edge the rim of a whole ring starts. The top goes a little further than that.
 constexpr double RimWidth = 54.0;
 constexpr double UnderRim = 2.0;
+// On the cookie it covers the ends of what's pressed into it.
+constexpr double UnderCookieRim = 13.0;
 // Two breaks in the same place would flicker.
 constexpr double BreakGap = 0.8;
 
@@ -170,7 +172,7 @@ bool ASumoStage::IsWhole(double Radius) const
 
 void ASumoStage::SetCut(UMaterialInstanceDynamic* Dye, double Inner, double Outer) const
 {
-	const double Last = IsWhole(Outer) ? Outer - RimWidth + UnderRim : Outer;
+	const double Last = IsWhole(Outer) ? Outer - RimWidth + (Place == ESumoPlace::Cookie ? UnderCookieRim : UnderRim) : Outer;
 	Dye->SetScalarParameterValue(TEXT("Inner"), static_cast<float>(Inner / FarOut));
 	Dye->SetScalarParameterValue(TEXT("Outer"), static_cast<float>(Last / FarOut));
 }

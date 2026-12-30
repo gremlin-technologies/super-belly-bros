@@ -36,7 +36,7 @@ def cookie_edge():
     lobes = 60
     scallops = lambda turns: 3.4 * np.cos(lobes * turns)
     shade = lambda points: stamp.SIDE + (stamp.TOP - stamp.SIDE) * (0.25 + 0.75 * smooth(points[:, 2] % 70.0, 55.0, 69.0))[:, None]
-    top = [(-floor.RIM - 4, -6), (-50, -5.6), (-47, 0), (-40, 0), (-37, -5.6), (-9, -5.6), (-6, -1), (-2.5, -1.5), (0, -7), (0.5, -18), (0, -30), (-4, -37), (-14, -39)]
+    top = [(-floor.RIM - 4, -6), (-50, -5.6), (-47, 0.4), (-34, 0.4), (-31, -5.6), (-9, -5.6), (-6, -1), (-2.5, -1.5), (0, -7), (0.5, -18), (0, -30), (-4, -37), (-14, -39)]
     floor.add_edge(parts, "rim", top, shade, around=360, wave=scallops, rough=0.92)
     cream = [(-18, -37), (-9, -40), (-4, -47), (-4, -62), (-9, -70), (-18, -73)]
     floor.add_edge(parts, "rim", cream, CREAM, around=180, rough=0.55)
