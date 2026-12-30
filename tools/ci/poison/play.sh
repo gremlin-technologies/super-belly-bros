@@ -54,8 +54,7 @@ chmod +x "$game/Sumo.sh" "$game/Sumo/Binaries/Linux/Sumo"
 stopped=0
 for number in $(seq "$games"); do
   log="$logs/play-$number.log"
-  fills=(0x80000001 0xc0000001 0xd4000001 0x94400001 0xfffffff0 0x00000040 0x00004000 0x7fffffff 0x3f800000 0xbf800000)
-  export SUMO_FILL=${fills[$((number - 1))]}
+  export SUMO_FILL=$((RANDOM + number))
   # Without what an earlier game saved, like the looks.
   rm -rf "$game/Sumo/Saved"
   # The older of the two ways Unreal draws, because the software driver can't do the newer one.

@@ -110,7 +110,23 @@ static void write_zeros(VkCommandBuffer commands, VkBuffer to, VkDeviceSize star
     // It only writes whole groups of four bytes.
     const VkDeviceSize first = (start + 3) & ~(VkDeviceSize)3;
     const VkDeviceSize last = (start + size) & ~(VkDeviceSize)3;
-    if (last > first) real(commands, to, first, last - first, fill_with());
+    if (last > first) real(commands, to, first, last - first, 0);
+    // Like memory that held something else before: a believable count, then numbers at random.
+    static _Atomic(PFN_vkCmdUpdateBuffer) update;
+    PFN_vkCmdUpdateBuffer put = atomic_load(&update);
+    if (!put) {
+        put = (PFN_vkCmdUpdateBuffer)next_device_proc(the_device, "vkCmdUpdateBuffer");
+        atomic_store(&update, put);
+    }
+    static _Atomic(uint32_t) round;
+    uint32_t r = fill_with() * 2654435761u + atomic_fetch_add(&round, 1) * 40503u + 1;
+    uint32_t words[1024];
+    for (int i = 0; i < 1024; ++i) {
+        r ^= r << 13; r ^= r >> 17; r ^= r << 5;
+        const uint32_t kind = (r >> 8) % 4;
+        words[i] = i == 0 ? 200 + r % 60000 : kind == 0 ? r : kind == 1 ? r % 16 : kind == 2 ? r % 4096 : r | 0x80000000u;
+    }
+    if (last > first) put(commands, to, first, last - first < sizeof words ? last - first : sizeof words, words);
 }
 static VKAPI_ATTR void VKAPI_CALL copy_buffer(VkCommandBuffer c, VkBuffer from, VkBuffer to, uint32_t n,
     const VkBufferCopy* regions) {
