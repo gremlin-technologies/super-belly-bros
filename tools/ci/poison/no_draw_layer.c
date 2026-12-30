@@ -104,7 +104,7 @@ static void write_zeros(VkCommandBuffer commands, VkBuffer to, VkDeviceSize star
     // It only writes whole groups of four bytes.
     const VkDeviceSize first = (start + 3) & ~(VkDeviceSize)3;
     const VkDeviceSize last = (start + size) & ~(VkDeviceSize)3;
-    if (last > first) real(commands, to, first, last - first, 0x00ffffffu);
+    if (last > first) real(commands, to, first, last - first, 0x0000fff0u);
 }
 static VKAPI_ATTR void VKAPI_CALL copy_buffer(VkCommandBuffer c, VkBuffer from, VkBuffer to, uint32_t n,
     const VkBufferCopy* regions) {
