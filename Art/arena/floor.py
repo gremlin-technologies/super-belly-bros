@@ -3,7 +3,7 @@
 The core decides how big the ring is, and it changes during a round. So the edge of a floor has a
 shape called `wide` that moves it out without changing it, and the game turns that up until the edge
 is where wrestlers fall. What's drawn on the floor hangs on bones, one for each distance from the
-middle, and the game tucks away what the ring has no room for. SumoArena.cpp has these numbers too.
+middle, and the game tucks away what the ring has no room for. SumoStage.cpp has these numbers too.
 """
 import numpy as np
 
