@@ -102,9 +102,10 @@ struct SUMOGAME_API FSumoScreen
 
 	static FSumoScreen Describe(const sumo::Session& Session, const sumo::SimState& State, const sumo::SimTuning& Rules,
 		const FSumoWardrobe* Wardrobe = nullptr);
-	// Puts a tag over someone's head. Aspect is the width of the picture over its height.
+	// Puts a tag over someone's head, and none when they're down: out, and not on the bench.
+	// Aspect is the width of the picture over its height.
 	void AddTag(int32 Player, const sumo::SimState& State, const sumo::SimTuning& Rules, const FVector& Feet,
-		const FSumoCameraPose& Camera, double Aspect);
+		bool bDown, const FSumoCameraPose& Camera, double Aspect);
 	// Where a point in the world is on a screen of 1920 by 1080 in the middle of the picture, as big as
 	// fits. False when it is behind the camera.
 	static bool Project(const FVector& Point, const FSumoCameraPose& Camera, double Aspect, FVector2f& Spot);

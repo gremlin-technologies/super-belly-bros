@@ -338,13 +338,14 @@ int32 FSumoScreen::FBursts::Earned() const
 }
 
 void FSumoScreen::AddTag(int32 Player, const sumo::SimState& State, const sumo::SimTuning& Rules, const FVector& Feet,
-	const FSumoCameraPose& Camera, double Aspect)
+	bool bDown, const FSumoCameraPose& Camera, double Aspect)
 {
 	const sumo::Wrestler& Wrestler = State.wrestlers[Player];
 	const double Size = static_cast<double>(sumo::MegaSize(Wrestler, Rules).Raw()) / sumo::Fixed::kOneRaw;
 	FTag& Tag = Tags[Player];
-	// Nobody needs a name on their way down.
-	Tag.bShow = Feet.Z > -100.0 &&
+	// Nobody needs a name on their way down. Over someone who lies beside the ring, it would hang
+	// in the middle of the picture.
+	Tag.bShow = !bDown &&
 		Project(Feet + FVector(0.0, 0.0, TagHeight * Size + OverHead), Camera, Aspect, Tag.Spot);
 	Tag.Name = FString::Printf(TEXT("P%d"), Player + 1);
 	Tag.Color = TextColor(Player);

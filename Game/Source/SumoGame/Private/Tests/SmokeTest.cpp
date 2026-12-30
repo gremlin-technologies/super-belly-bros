@@ -379,16 +379,16 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 
 		State.wrestlers[0].counter = 10;
 		State.wrestlers[0].perfects = 1;
-		Screen.AddTag(0, State, Rules, FVector::ZeroVector, Camera, 16.0 / 9.0);
-		Screen.AddTag(1, State, Rules, FVector::ZeroVector, Camera, 16.0 / 9.0);
+		Screen.AddTag(0, State, Rules, FVector::ZeroVector, false, Camera, 16.0 / 9.0);
+		Screen.AddTag(1, State, Rules, FVector::ZeroVector, false, Camera, 16.0 / 9.0);
 		State.wrestlers[1].grown = 15;
 		const FVector2f Usual = Screen.Tags[1].Spot;
 		TestTrue(TEXT("A name"), Screen.Tags[1].bShow && Screen.Tags[1].Name == TEXT("P2") && Screen.Tags[1].Bursts.Full.IsEmpty());
 		TestTrue(TEXT("A perfect block shows"), Bursts(Screen.Tags[0].Bursts) == TArray<float>({1.0f, 0.0f, 0.0f}));
-		Screen.AddTag(1, State, Rules, FVector::ZeroVector, Camera, 16.0 / 9.0);
+		Screen.AddTag(1, State, Rules, FVector::ZeroVector, false, Camera, 16.0 / 9.0);
 		TestTrue(TEXT("Higher over someone bigger"), Screen.Tags[1].Spot.Y < Usual.Y - 20.0f);
-		Screen.AddTag(1, State, Rules, FVector(0.0, 0.0, -400.0), Camera, 16.0 / 9.0);
-		TestFalse(TEXT("Not on the way down"), Screen.Tags[1].bShow);
+		Screen.AddTag(1, State, Rules, FVector(0.0, 0.0, -80.0), true, Camera, 16.0 / 9.0);
+		TestFalse(TEXT("Not over someone who fell out"), Screen.Tags[1].bShow);
 	}
 
 	// Whoever is out stands at the top in the middle, so the scores and the clock keep to the sides.
