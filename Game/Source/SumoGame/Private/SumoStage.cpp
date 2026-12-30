@@ -202,11 +202,11 @@ double ASumoStage::GetPieceHeight() const
 	return Place == ESumoPlace::Cookie ? 80.0 : 60.0;
 }
 
-FSumoSurroundings ASumoStage::GetSurroundings(ESumoPlace Place, double WholeRing)
+FSumoSurroundings ASumoStage::GetSurroundings(ESumoPlace Which, double WholeRing)
 {
 	const double Grown = GrownFor(WholeRing);
 	FSumoSurroundings Result;
-	if (Place == ESumoPlace::Cookie)
+	if (Which == ESumoPlace::Cookie)
 	{
 		// Inside of the glass, so everyone makes a splash.
 		Result.Floor = MilkSurface;
@@ -223,9 +223,9 @@ FSumoSurroundings ASumoStage::GetSurroundings(ESumoPlace Place, double WholeRing
 	return Result;
 }
 
-FLinearColor ASumoStage::GetDustColor(ESumoPlace Place)
+FLinearColor ASumoStage::GetDustColor(ESumoPlace Which)
 {
-	return Place == ESumoPlace::Cookie ? FLinearColor(0.11f, 0.055f, 0.035f) : FLinearColor(0.75f, 0.62f, 0.42f);
+	return Which == ESumoPlace::Cookie ? FLinearColor(0.11f, 0.055f, 0.035f) : FLinearColor(0.75f, 0.62f, 0.42f);
 }
 
 void ASumoStage::Splash(const FVector& Spot, double Speed)
