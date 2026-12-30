@@ -35,10 +35,10 @@ def ring():
 def ring_edge():
     """The rope around it and the clay under that, and the clay where it breaks."""
     parts = Parts()
-    floor.add_edge_bones(parts)
+    parts.bone("root", None, (0, 0, 0), (0, 0, 15))
     shade = lambda points: CLAY + (CLAY_DARK - CLAY) * smooth(-points[:, 2], 1, 60)[:, None]
     side = [(-floor.RIM - 4, -0.5), (-50, 0), (-30, 0), (-4, 0), (4, -8), (10, -30), (20, -80), (32, -150), (46, -260)]
-    floor.add_edge(parts, "rim", side, shade, around=144, rough=0.95)
+    floor.add_edge(parts, side, shade, around=144, rough=0.95)
     # The rope lies half in the clay, with its outside where wrestlers fall.
     around, about = 480, 10
     turns = np.linspace(0, 2 * np.pi, around, endpoint=False)
@@ -48,11 +48,11 @@ def ring_edge():
     points = np.stack([out * np.cos(turns), out * np.sin(turns), high], -1).reshape(-1, 3)
     faces = outward(points, sheet(about + 1, around, True) % (about * around))
     strands = (np.add.outer(bend / (2 * np.pi), 60 * turns / (2 * np.pi)) % 1.0 < 0.5).reshape(-1)
-    parts.add((points, faces), np.where(strands[:, None], ROPE, ROPE_DARK), "rim", rough=0.9, shapes={"wide": floor.outward_by(points, floor.REACH)})
+    parts.add((points, faces), np.where(strands[:, None], ROPE, ROPE_DARK), "root", rough=0.9)
 
     rng = np.random.RandomState(6)
     broken = lambda points: np.where(points[:, 2:] > -3, CLAY * 1.12, (CLAY + (CLAY_DARK - CLAY) * smooth(-points[:, 2:], -10, 70)) * rng.uniform(0.78, 1.0, len(points))[:, None])
-    floor.add_edge(parts, "wall", [(-7, -0.6), (0, -0.6), (2, -10), (0, -24), (5, -42), (4, -66), (12, -98), (16, -140), (24, -260)], broken, wave=floor.jag, crumbly=2.4, rough=0.95)
+    floor.add_edge(parts, [(-7, -0.6), (0, -0.6), (2, -10), (0, -24), (5, -42), (4, -66), (12, -98), (16, -140), (24, -260)], broken, wave=floor.jag, crumbly=2.4, rough=0.95, player=1.0)
     return parts
 
 
