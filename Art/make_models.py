@@ -32,16 +32,16 @@ MODELS = {
     **{f"Body_{name}": lambda name=name: bodies.build(name, thin) for name in bodies.BODIES},
     "Mark": mark.build,
     **{f"Shoes_{name}": lambda name=name: shoes.build(name, thin) for name in shoes.SHOES},
-    # Each arena has a floor, what's around it, what breaks off the edge and a bench.
+    # Each arena has a floor with its edge, what's around it and a bench.
     "Cookie_Floor": milk.cookie,
+    "Cookie_Edge": milk.cookie_edge,
     "Cookie_Place": lambda: milk.place(thin),
-    "Cookie_Piece": milk.crumb,
     "Cookie_Bench": milk.wafer,
     "Cookie_Splash": milk.splash,
     "Cookie_Glass": milk.glass,
     "Hall_Floor": hall.ring,
-    "Hall_Place": hall.place,
-    "Hall_Piece": hall.lump,
+    "Hall_Edge": hall.ring_edge,
+    "Hall_Place": lambda: hall.place(thin),
     "Hall_Bench": hall.bench,
 }
 
