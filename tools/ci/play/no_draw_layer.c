@@ -15,6 +15,7 @@
 static PFN_vkGetInstanceProcAddr next_instance_proc;
 static PFN_vkGetDeviceProcAddr next_device_proc;
 static VkInstance the_instance;
+static VkDevice the_device;
 
 static VkLayerInstanceCreateInfo* find_instance_link(const VkInstanceCreateInfo* info) {
     VkLayerInstanceCreateInfo* link = (VkLayerInstanceCreateInfo*)info->pNext;
@@ -67,6 +68,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_device(VkPhysicalDevice gpu, const 
         return result;
     }
     next_device_proc = device_proc;
+    the_device = *device;
     return VK_SUCCESS;
 }
 
@@ -89,6 +91,31 @@ static VKAPI_ATTR void VKAPI_CALL destroy_pipeline(VkDevice d, VkPipeline p, con
 // Every dropped call returns nothing, and on this machine the caller cleans up its arguments.
 static VKAPI_ATTR void VKAPI_CALL drop(void) {}
 
+// Unreal reads some answers back from the graphics card, like how many messages its shaders wrote.
+// Those shaders never ran, so the answer would be whatever was in memory. A copy of a buffer
+// therefore writes zeros. Nothing that's copied the other way is ever drawn.
+static void write_zeros(VkCommandBuffer commands, VkBuffer to, VkDeviceSize start, VkDeviceSize size) {
+    static _Atomic(PFN_vkCmdFillBuffer) fill;
+    PFN_vkCmdFillBuffer real = atomic_load(&fill);
+    if (!real) {
+        real = (PFN_vkCmdFillBuffer)next_device_proc(the_device, "vkCmdFillBuffer");
+        atomic_store(&fill, real);
+    }
+    // It only writes whole groups of four bytes.
+    const VkDeviceSize first = (start + 3) & ~(VkDeviceSize)3;
+    const VkDeviceSize last = (start + size) & ~(VkDeviceSize)3;
+    if (last > first) real(commands, to, first, last - first, 0);
+}
+static VKAPI_ATTR void VKAPI_CALL copy_buffer(VkCommandBuffer c, VkBuffer from, VkBuffer to, uint32_t n,
+    const VkBufferCopy* regions) {
+    (void)from;
+    for (uint32_t i = 0; i < n; ++i) write_zeros(c, to, regions[i].dstOffset, regions[i].size);
+}
+static VKAPI_ATTR void VKAPI_CALL copy_buffer2(VkCommandBuffer c, const VkCopyBufferInfo2* info) {
+    for (uint32_t i = 0; i < info->regionCount; ++i)
+        write_zeros(c, info->dstBuffer, info->pRegions[i].dstOffset, info->pRegions[i].size);
+}
+
 static const char* const dropped[] = {"vkCmdBindPipeline", "vkCmdBindDescriptorSets", "vkCmdBindDescriptorSets2",
     "vkCmdPushConstants", "vkCmdPushConstants2", "vkCmdPushDescriptorSet", "vkCmdBindDescriptorBuffers",
     "vkCmdSetDescriptorBufferOffsets", "vkCmdExecuteGeneratedCommands", "vkCmdBindShaders", "vkCmdTraceRays"};
@@ -96,6 +123,8 @@ static const char* const dropped[] = {"vkCmdBindPipeline", "vkCmdBindDescriptorS
 static PFN_vkVoidFunction ours(const char* name) {
     if (strcmp(name, "vkCreateComputePipelines") == 0) return (PFN_vkVoidFunction)create_compute;
     if (strcmp(name, "vkCreateGraphicsPipelines") == 0) return (PFN_vkVoidFunction)create_graphics;
+    if (strcmp(name, "vkCmdCopyBuffer") == 0) return (PFN_vkVoidFunction)copy_buffer;
+    if (strncmp(name, "vkCmdCopyBuffer2", 16) == 0) return (PFN_vkVoidFunction)copy_buffer2;
     if (strcmp(name, "vkDestroyPipeline") == 0) return (PFN_vkVoidFunction)destroy_pipeline;
     if (strncmp(name, "vkCmdDraw", 9) == 0 || strncmp(name, "vkCmdDispatch", 13) == 0) return (PFN_vkVoidFunction)drop;
     for (size_t i = 0; i < sizeof(dropped) / sizeof(dropped[0]); ++i)

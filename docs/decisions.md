@@ -8,10 +8,17 @@ owner can still change it.
 
 ### Defaults
 
-- **The packaged game is played eight times with real key presses** before a run is green. The crash of SUMO-106
-  stopped about every second game, so eight of them miss one like it once in 250 times.
+- **The packaged game is played 24 times with real key presses,** eight times on each of three machines, before a run
+  is green. The crash of SUMO-106 depends on timing: the build that had it stopped in 42 of 130 games, but in none to
+  seven of ten depending on the machine. Eight games on one machine miss a crash like it about once in five runs. Eight
+  on each of three miss it less than once in a hundred.
 - **It draws nothing.** `tools/ci/play/no_draw_layer.c` makes up the pipelines and drops the draws. Everything on
   Unreal's side still runs, and fast enough to play: 25 pictures a second instead of 1 or 2.
+- **Everything the game reads back from the graphics card is zero.** The shaders that would write it never run, so
+  it was whatever had been in that memory before. Unreal took that for messages from its shaders, and once it stopped
+  two games of eight in `GPUMessage::FSystem::BeginMessageScope`, a crash that no player can get. The price is that
+  a crash in how the game uses those answers can't be found this way. Unreal also warns once a game that
+  `FinalPreExposure` isn't above zero, which is one of those zeros and harmless.
 - **It takes the older of Unreal's two ways to draw,** `-sm5`. The newer one needs more than the software driver
   has. Graphics cards without mesh shaders take the older one too.
 - **Pictures from GitHub work after all.** Without the layer, `-sm5` draws the whole game with the software driver, at
