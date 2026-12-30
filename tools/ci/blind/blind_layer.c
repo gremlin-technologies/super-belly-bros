@@ -103,13 +103,21 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_layout(VkDevice d, const VkPipeline
 static VKAPI_ATTR void VKAPI_CALL destroy_layout(VkDevice d, VkPipelineLayout p, const VkAllocationCallbacks* a) {
     (void)d; (void)p; (void)a;
 }
+static void enlarge(VkPhysicalDeviceLimits* l) {
+    l->maxBoundDescriptorSets = 32;
+    for (uint32_t* n = &l->maxPerStageDescriptorSamplers; n <= &l->maxPerStageDescriptorInputAttachments; ++n) *n = 1048576;
+    l->maxPerStageResources = 0xffffffff;
+    for (uint32_t* n = &l->maxDescriptorSetSamplers; n <= &l->maxDescriptorSetInputAttachments; ++n) *n = 1048576;
+    l->maxPushConstantsSize = 256;
+    l->maxSamplerAllocationCount = 1048576;
+}
 static VKAPI_ATTR void VKAPI_CALL properties(VkPhysicalDevice gpu, VkPhysicalDeviceProperties* to) {
     ((PFN_vkGetPhysicalDeviceProperties)next_instance_proc(the_instance, "vkGetPhysicalDeviceProperties"))(gpu, to);
-    to->limits.maxBoundDescriptorSets = 32;
+    enlarge(&to->limits);
 }
 static VKAPI_ATTR void VKAPI_CALL properties2(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* to) {
     ((PFN_vkGetPhysicalDeviceProperties2)next_instance_proc(the_instance, "vkGetPhysicalDeviceProperties2"))(gpu, to);
-    to->properties.limits.maxBoundDescriptorSets = 32;
+    enlarge(&to->properties.limits);
     for (VkBaseOutStructure* s = (VkBaseOutStructure*)to->pNext; s; s = s->pNext) {
         fprintf(stderr, "blind asks %u\n", (unsigned)s->sType);
         if (s->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_PROPERTIES_EXT) {
@@ -121,6 +129,10 @@ static VKAPI_ATTR void VKAPI_CALL properties2(VkPhysicalDevice gpu, VkPhysicalDe
                 b->storageImageDescriptorSize, b->uniformBufferDescriptorSize, b->storageBufferDescriptorSize,
                 b->uniformTexelBufferDescriptorSize, (size_t)b->descriptorBufferOffsetAlignment,
                 (size_t)b->maxResourceDescriptorBufferRange, (size_t)b->maxSamplerDescriptorBufferRange, b->bufferCaptureReplayDescriptorDataSize);
+            fprintf(stderr, "blind embedded %u single %u push %u\n", b->maxEmbeddedImmutableSamplers,
+                b->combinedImageSamplerDescriptorSingleArray, b->bufferlessPushDescriptors);
+            b->maxEmbeddedImmutableSamplers = 2048;
+            b->combinedImageSamplerDescriptorSingleArray = b->bufferlessPushDescriptors = VK_TRUE;
             b->samplerDescriptorSize = 16;
             b->combinedImageSamplerDescriptorSize = 64;
             b->sampledImageDescriptorSize = b->storageImageDescriptorSize = 32;
