@@ -14,12 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         flags:
-          - ""
-          - "-dpcvars=r.MorphTarget.Mode=0"
-          - "-dpcvars=r.AntiAliasingMethod=1"
-          - "-dpcvars=r.AntiAliasingMethod=2"
-          - "-dpcvars=r.VertexDeformationOutputsVelocity=0,r.Velocity.EnableVertexDeformation=0"
-          - "-dpcvars=r.SkinCache.Mode=1"
+          - "-dpcvars=r.MorphTarget.WeightThreshold=1000"
+          - "-dpcvars=r.MorphTarget.WeightThreshold=-1"
+          - "-dpcvars=r.VelocityOutputPass=0,r.AntiAliasingMethod=0"
+          - "-dpcvars=r.SkeletalMeshLODBias=1"
+          - "-onethread"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,4 +44,6 @@ jobs:
             grep -a 'Assertion' play.txt | head -1; tail -n 1 out/play$i.log | cut -c1-160
           done
           echo "== ${{ matrix.flags }}: $bad of 6 crashed"
-          grep -a 'device-profile\|CommandLine Device Profile' out/play1.log | cut -c1-200
+          B=game/Linux/Sumo/Binaries/Linux/Sumo
+          (strings -el $B; strings $B) | grep -iE '^(r|a)\.[A-Za-z.]*(morph|skinn|GPUSkin|DoubleBuffer)[A-Za-z.]*$' | sort -u | sed 's/^/## /'
+          (strings -el $B; strings $B) | grep -iE 'morph target' | cut -c1-180 | sort -u | sed 's/^/## /' | head -60
