@@ -27,4 +27,4 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers libvulkan-dev > /dev/null
           tools/ci/blind/install.sh
           tools/ci/blind/run.sh scripted 240 --scripted --stop-at 6000
-          grep -E 'Vulkan|RHI|indless|escriptor' out/scripted.log | cut -c1-230 | head -230
+          sed -n '/VK_KHR_spirv_1_4/,/Failed to enter/p' out/scripted.log | grep -vE ' (\-|\+|\*) VK_|LogConfig|LogStreaming' | cut -c1-230 | grep -iE 'vulkan|rhi|indless|descriptor|shader|PSO|Render' | head -90
