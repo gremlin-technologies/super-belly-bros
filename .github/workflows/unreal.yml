@@ -162,6 +162,11 @@ jobs:
       - name: Package
         run: docker exec unreal tools/ci/unreal.sh package
 
+      - name: Names for crashes
+        run: |
+          # With this next to the game, the log of a crash says where it happened.
+          docker exec unreal cp Game/Binaries/Linux/Sumo.sym out/packaged/Linux/Sumo/Binaries/Linux/
+
       - name: Two copies
         run: docker exec unreal tools/ci/play_two_copies.sh out/packaged/Linux out/logs
 
@@ -201,3 +206,40 @@ jobs:
           path: out/super-belly-bros-linux.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+  # On machines of their own too, because they install packages. The game is already uploaded, so
+  # this only says whether it can be trusted. Three machines, because a crash that depends on
+  # timing can show up on one and hardly ever on the next.
+  play:
+    name: Play the packaged game
+    needs: unreal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: super-belly-bros-linux
+          path: out
+
+      - name: Play
+        run: |
+          tar --extract --gzip --file out/super-belly-bros-linux.tar.gz --directory out
+          sudo apt-get update --quiet=2
+          sudo apt-get install --yes --quiet=2 --no-install-recommends \
+            libvulkan-dev mesa-vulkan-drivers xdotool xvfb > /dev/null
+          tools/ci/play/play.sh out/Linux out/logs 8
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: play-logs-${{ matrix.machine }}
+          path: out/logs
+          retention-days: 7

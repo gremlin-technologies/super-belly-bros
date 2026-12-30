@@ -4,6 +4,29 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
+## 2026-12-30: Every build gets played (SUMO-107)
+
+### Defaults
+
+- **The packaged game is played 24 times with real key presses,** eight times on each of three machines, before a run
+  is green. The crash of SUMO-106 depends on timing: the build that had it stopped in 42 of 130 games, but in none to
+  seven of ten depending on the machine. Eight games on one machine miss a crash like it about once in five runs. Eight
+  on each of three miss it less than once in a hundred.
+- **It draws nothing.** `tools/ci/play/no_draw_layer.c` makes up the pipelines and drops the draws. Everything on
+  Unreal's side still runs, and fast enough to play: 25 pictures a second instead of 1 or 2.
+- **Everything the game reads back from the graphics card is zero.** The shaders that would write it never run, so
+  it was whatever had been in that memory before. Unreal took that for messages from its shaders, and once it stopped
+  two games of eight in `GPUMessage::FSystem::BeginMessageScope`. Random numbers put there on purpose stopped 30 of
+  30, and zeros none of 80. On a graphics card, Unreal's own shader empties that memory first. The price is that a
+  crash in how the game uses those answers can't be found this way. Unreal also warns once a game that
+  `FinalPreExposure` isn't above zero, which is one of those zeros and harmless.
+- **It takes the older of Unreal's two ways to draw,** `-sm5`. The newer one needs more than the software driver
+  has. Graphics cards without mesh shaders take the older one too.
+- **Pictures from GitHub work after all.** Without the layer, `-sm5` draws the whole game with the software driver, at
+  1 or 2 pictures a second after a slow start. A trial run compared SUMO-106 before and after that way. Making it a
+  part of every build is for a ticket of its own.
+- **The package has `Sumo.sym`,** so a crash log names functions instead of numbers.
+
 ## 2026-12-30: The wrestlers are bent once for each picture (SUMO-106)
 
 ### Defaults
