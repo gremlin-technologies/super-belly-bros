@@ -124,6 +124,21 @@ def make_wrestler_material():
     return graph.finish(outputs, shapes=True)
 
 
+def make_glass_material():
+    """Clear, with the model's own colors, whatever the light does. `player` is how much less
+    see-through a point is than the rest."""
+    graph = Graph("M_Glass")
+    graph.material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    graph.material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    point = graph.numbers("red", "green", "blue", "player")
+    clear = graph.add(unreal.MaterialExpressionConstant, r=0.2)
+    outputs = {
+        unreal.MaterialProperty.MP_EMISSIVE_COLOR: graph.color(point["red"], point["green"], point["blue"]),
+        unreal.MaterialProperty.MP_OPACITY: graph.sum(clear, point["player"]),
+    }
+    return graph.finish(outputs, shapes=False)
+
+
 def import_model(file, material):
     if file.read_bytes()[:18] != b"Kaydara FBX Binary":
         raise RuntimeError(f"{file} isn't an FBX file.")
@@ -183,6 +198,10 @@ MATERIALS = {
     "SK_Body_": WRESTLER,
     "SK_Shoes_": WRESTLER,
     "SK_Mark": WRESTLER,
+    # The glass is one of the cookie's models, so it goes first.
+    "SK_Cookie_Glass": make_glass_material(),
+    "SK_Cookie_": WRESTLER,
+    "SK_Hall_": WRESTLER,
 }
 for model_file in MODELS:
     paint = next((paint for start, paint in MATERIALS.items() if model_file.name.startswith(start)), None)

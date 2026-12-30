@@ -20,6 +20,7 @@ import sys
 import bpy
 import numpy as np
 
+from arena import hall, milk
 from words import words
 from wrestler import bodies, heads, mark, shoes
 
@@ -31,6 +32,17 @@ MODELS = {
     **{f"Body_{name}": lambda name=name: bodies.build(name, thin) for name in bodies.BODIES},
     "Mark": mark.build,
     **{f"Shoes_{name}": lambda name=name: shoes.build(name, thin) for name in shoes.SHOES},
+    # Each arena has a floor, what's around it, what breaks off the edge and a bench.
+    "Cookie_Floor": milk.cookie,
+    "Cookie_Place": lambda: milk.place(thin),
+    "Cookie_Piece": milk.crumb,
+    "Cookie_Bench": milk.wafer,
+    "Cookie_Splash": milk.splash,
+    "Cookie_Glass": milk.glass,
+    "Hall_Floor": hall.ring,
+    "Hall_Place": hall.place,
+    "Hall_Piece": hall.lump,
+    "Hall_Bench": hall.bench,
 }
 
 
