@@ -91,7 +91,35 @@ static const char* const dropped[] = {"vkCmdBindPipeline", "vkCmdBindDescriptorS
     "vkCmdPushConstants", "vkCmdPushConstants2", "vkCmdPushDescriptorSet", "vkCmdBindDescriptorBuffers",
     "vkCmdSetDescriptorBufferOffsets", "vkCmdExecuteGeneratedCommands", "vkCmdBindShaders", "vkCmdTraceRays"};
 
+// Unreal's shaders want nine sets of descriptors. Nothing is ever drawn, so any number will do.
+static VKAPI_ATTR VkResult VKAPI_CALL create_layout(VkDevice d, const VkPipelineLayoutCreateInfo* i,
+    const VkAllocationCallbacks* a, VkPipelineLayout* p) {
+    (void)d; (void)i; (void)a; *p = (VkPipelineLayout)(uintptr_t)0x100; return VK_SUCCESS;
+}
+static VKAPI_ATTR void VKAPI_CALL destroy_layout(VkDevice d, VkPipelineLayout p, const VkAllocationCallbacks* a) {
+    (void)d; (void)p; (void)a;
+}
+static VKAPI_ATTR void VKAPI_CALL properties(VkPhysicalDevice gpu, VkPhysicalDeviceProperties* to) {
+    ((PFN_vkGetPhysicalDeviceProperties)next_instance_proc(the_instance, "vkGetPhysicalDeviceProperties"))(gpu, to);
+    to->limits.maxBoundDescriptorSets = 32;
+}
+static VKAPI_ATTR void VKAPI_CALL properties2(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2* to) {
+    ((PFN_vkGetPhysicalDeviceProperties2)next_instance_proc(the_instance, "vkGetPhysicalDeviceProperties2"))(gpu, to);
+    to->properties.limits.maxBoundDescriptorSets = 32;
+    for (VkBaseOutStructure* s = (VkBaseOutStructure*)to->pNext; s; s = s->pNext) {
+        if (s->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_PROPERTIES_EXT) {
+            VkPhysicalDeviceDescriptorBufferPropertiesEXT* b = (VkPhysicalDeviceDescriptorBufferPropertiesEXT*)s;
+            b->maxDescriptorBufferBindings = b->maxResourceDescriptorBufferBindings = 32;
+            b->maxSamplerDescriptorBufferBindings = b->maxEmbeddedImmutableSamplerBindings = 32;
+        }
+    }
+}
+
 static PFN_vkVoidFunction ours(const char* name) {
+    if (strcmp(name, "vkCreatePipelineLayout") == 0) return (PFN_vkVoidFunction)create_layout;
+    if (strcmp(name, "vkDestroyPipelineLayout") == 0) return (PFN_vkVoidFunction)destroy_layout;
+    if (strcmp(name, "vkGetPhysicalDeviceProperties") == 0) return (PFN_vkVoidFunction)properties;
+    if (strncmp(name, "vkGetPhysicalDeviceProperties2", 30) == 0) return (PFN_vkVoidFunction)properties2;
     if (strcmp(name, "vkCreateComputePipelines") == 0) return (PFN_vkVoidFunction)create_compute;
     if (strcmp(name, "vkCreateGraphicsPipelines") == 0) return (PFN_vkVoidFunction)create_graphics;
     if (strcmp(name, "vkDestroyPipeline") == 0) return (PFN_vkVoidFunction)destroy_pipeline;
