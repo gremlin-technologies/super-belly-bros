@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         run: [52607610811]
-        copy: [1]
+        copy: [new, oldlayer, oldplay, oldplaynewlayer]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,4 +30,16 @@ jobs:
           sudo apt-get update --quiet=2
           sudo apt-get install --yes --quiet=2 --no-install-recommends \
             libvulkan-dev mesa-vulkan-drivers xdotool xvfb > /dev/null
-          tools/ci/play/play.sh out/Linux out/logs 8
+          mkdir -p game; ln -s "$PWD/out/Linux" game/Linux
+          case ${{ matrix.copy }} in
+            new) tools/ci/play/play.sh out/Linux out/logs 8 || true ;;
+            oldlayer) cp tools/ci/blind/blind_layer.c tools/ci/play/no_draw_layer.c; sed -i 's/-Wextra -Werror//' tools/ci/play/play.sh; tools/ci/play/play.sh out/Linux out/logs 8 || true ;;
+            *)
+              if [ ${{ matrix.copy }} = oldplaynewlayer ]; then cp tools/ci/play/no_draw_layer.c tools/ci/blind/blind_layer.c; fi
+              tools/ci/blind/install.sh
+              Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
+              export DISPLAY=:9 SDL_VIDEODRIVER=x11; sleep 2; mkdir -p out/logs
+              for i in $(seq 8); do tools/ci/blind/play.sh play$i > /dev/null 2>&1; cp out/play$i.log out/logs/play-$i.log; done ;;
+          esac
+          for f in out/logs/play-*.log; do echo "::notice::$f crash=$(grep -ac 'Assertion failed: Index' $f) heads=$(grep -ac 'model SK_Head' $f) last=$(grep -aoE '^\[[0-9.:-]+\]\[ *[0-9]+\]' $f | tail -1) $(grep -a 'Engine is init' $f | grep -oE '^\[[0-9.:-]+\]')"; done
+          grep -aE 'aytracing|ayTracing|device extensions|Morph|RenderCommandPipe' out/logs/play-1.log | cut -c1-200 | sed 's/^/::notice::/' | head -8
