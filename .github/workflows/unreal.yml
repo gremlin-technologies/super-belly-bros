@@ -162,6 +162,12 @@ jobs:
       - name: Package
         run: docker exec unreal tools/ci/unreal.sh package
 
+      - name: Materials
+        if: always()
+        run: |
+          echo "::notice title=Materials::$(cat out/logs/package.log out/logs/*import*.log 2>/dev/null | grep -aiE 'Failed to compile Material|Default Material will be used|\(Node [A-Za-z]+\)|M_Edge|M_Floor|M_Glass|PreSkinned' | cut -c1-280 | sort | uniq -c | head -30 | sed 's/%/%25/g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')"
+          echo "::notice title=Tests::$(python3 -c "import json;d=json.load(open('out/report/index.json',encoding='utf-8-sig'));print('%0A'.join(t['testDisplayName']+' '+t['state'] for t in d['tests']))" 2>/dev/null | head -c 3000)"
+
       - name: Two copies
         run: docker exec unreal tools/ci/play_two_copies.sh out/packaged/Linux out/logs
 
