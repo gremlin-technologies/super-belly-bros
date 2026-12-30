@@ -9,7 +9,7 @@ cat > "$layers/no_draw.json" <<JSON
 JSON
 drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json); export VK_DRIVER_FILES="${drivers[0]}" XDG_DATA_HOME="$data" SUMO_NO_DRAW=1
 Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
-export DISPLAY=:9 SDL_VIDEODRIVER=x11; sleep 1
+export DISPLAY=:9 SDL_VIDEODRIVER=x11 MALLOC_PERTURB_=255; sleep 1
 T=$(dirname "$(find "$game" -name default.json | head -1)"); cp -r "$T" "$data/tuning"
 sed -i -E 's/("shrink_after": \{ "value": )15/\13/; s/("shrink_extra": \{ "value": )8/\10/; s/("perfects_needed": \{ "value": )3/\11/' "$data/tuning/default.json"
 grep -E 'shrink_after|shrink_extra|perfects_needed' "$data/tuning/default.json" | cut -c1-60
