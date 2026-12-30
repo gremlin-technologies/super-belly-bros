@@ -14,8 +14,9 @@ owner can still change it.
   Unreal's side still runs, and fast enough to play: 25 pictures a second instead of 1 or 2.
 - **It takes the older of Unreal's two ways to draw,** `-sm5`. The newer one needs more than the software driver
   has. Graphics cards without mesh shaders take the older one too.
-- **Pictures from GitHub look possible after all.** Without the layer, `-sm5` does draw with the software driver, at
-  1 or 2 pictures a second. Nobody has looked at one yet. That's for a ticket of its own.
+- **Pictures from GitHub work after all.** Without the layer, `-sm5` draws the whole game with the software driver, at
+  1 or 2 pictures a second after a slow start. A trial run compared SUMO-106 before and after that way. Making it a
+  part of every build is for a ticket of its own.
 - **The package has `Sumo.sym`,** so a crash log names functions instead of numbers.
 
 ## 2026-12-30: The wrestlers are bent once for each picture (SUMO-106)
