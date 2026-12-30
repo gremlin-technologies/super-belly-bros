@@ -13,13 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arena: [Hall]
-        size: [1280x720, 960x544]
+        arena: [Hall, Cookie]
+        size: [1280x720]
     steps:
       - uses: actions/download-artifact@v7
         with:
           name: super-belly-bros-linux
-          run-id: 52786118849
+          run-id: 52791659572
           github-token: ${{ github.token }}
           path: out
       - run: |
@@ -31,14 +31,14 @@ jobs:
           chmod +x out/Linux/Sumo.sh
           mode=${{ matrix.arena }}; SIZE=${{ matrix.size }}
           flags="-sm5 -AllowCPUDevices -windowed -ResX=${SIZE%x*} -ResY=${SIZE#*x} -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput"
-          [ $mode = Hall ] && flags="$flags --scripted"
+          flags="$flags --scripted --arena $mode"
           [ -n "$SUMO_MORE" ] && flags="$flags $SUMO_MORE"
           timeout 330 out/Linux/Sumo.sh $flags > log.txt 2>&1 &
           for n in $(seq 90); do sleep 1; grep -q 'Engine is initialized' log.txt && break; done
           i=0; shot() { i=$((i+1)); import -window root p$(printf %02d $i).png; }
           press() { xdotool keydown $1; sleep ${2:-0.5}; xdotool keyup $1; sleep ${3:-1}; }
-          if [ $mode = Hall ]; then
-            sleep 22; for n in $(seq 16); do sleep 5; shot; done
+          if true; then
+            sleep 22; for n in $(seq 40); do sleep 4; shot; done
           else
             sleep 15; shot; press space; press Return; sleep 3; shot
             for n in 1 2 3; do press w; shot; done
@@ -48,6 +48,6 @@ jobs:
             while [ $i -lt 46 ]; do xdotool keydown space keydown Return; sleep 2; shot; xdotool keyup space; sleep 1; xdotool keyup Return; shot; sleep 1; shot; done
           fi
           grep -c . log.txt; grep -aiE 'Assertion|Error|Failed to compile|Default Material' log.txt | sort | uniq -c | head -20
-          montage p??.png -tile 4x4 -geometry 320x180+1+1 all.png; convert all.png -quality 60 all.jpg; ls -la all.jpg
+          montage p??.png -tile 5x8 -geometry 320x180+1+1 all.png; convert all.png -quality 60 all.jpg; ls -la all.jpg
           echo PICTURE-START; base64 -w 200 all.jpg; echo PICTURE-END
-          for n in ${{ matrix.arena == 'Hall' && '04 08 12 16' || '02 06 10 20 40' }}; do convert p$n.png -quality 70 b.jpg; echo PICTURE-START; base64 -w 200 b.jpg; echo PICTURE-END; done
+          for n in ${{ '05 10 15 20 25 30 35 40' }}; do convert p$n.png -quality 70 b.jpg; echo PICTURE-START; base64 -w 200 b.jpg; echo PICTURE-END; done
