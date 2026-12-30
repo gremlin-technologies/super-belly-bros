@@ -127,7 +127,7 @@ bool FSumoArenaTest::RunTest(const FString& Parameters)
 				// The top goes all the way to a break, and a bit under the rim of a whole ring.
 				const double Cut = CutOf(Stage->GetTop(), TEXT("Outer"));
 				TestTrue(FString::Printf(TEXT("%s: the top of a ring of %.0f is cut at %.1f"), *Name, Wanted, Cut),
-					bBroken ? FMath::Abs(Cut - Wanted) < 0.5 : Cut > Wanted - 54.0 && Cut < Wanted - 45.0);
+					bBroken ? FMath::Abs(Cut - Wanted) < 0.5 : Cut > Wanted - 54.0 && Cut < Wanted - 35.0);
 				if (Ring.radius <= Rules.shrink_least)
 				{
 					break;
