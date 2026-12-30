@@ -1,0 +1,32 @@
+# Throwaway, never merge. Plays a packaged game of an earlier run by script, again and again.
+name: Arena games
+on:
+  push:
+    branches: [scratch-arena-games]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arena: [Cookie, Hall]
+        copy: [1]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: super-belly-bros-linux
+          run-id: 52791659572
+          github-token: ${{ github.token }}
+          path: out
+      - run: |
+          tar --extract --gzip --file out/super-belly-bros-linux.tar.gz --directory out
+          sudo apt-get update --quiet=2
+          sudo apt-get install --yes --quiet=2 --no-install-recommends libvulkan-dev mesa-vulkan-drivers xdotool xvfb > /dev/null
+          tools/ci/play/four.sh out/Linux out/logs 2 ${{ matrix.arena }} 50
