@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/SkinnedAssetCommon.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
@@ -159,6 +160,18 @@ bool FSumoArenaTest::RunTest(const FString& Parameters)
 		TestTrue(Name + TEXT(" drops it"), Loose->IsVisible() && Loose->GetComponentLocation().Z < Before - 20.0);
 		Arena->Update(2.0);
 		TestFalse(Name + TEXT(" is rid of it"), Loose->IsVisible());
+
+		// Nothing here takes up room that the wrestlers need, or has a shape. Either can stop the game.
+		TArray<USkeletalMeshComponent*> Models;
+		Stage->GetComponents(Models);
+		TestTrue(Name + TEXT(" has all its models"), Models.Num() >= 7);
+		for (const USkeletalMeshComponent* Model : Models)
+		{
+			using ECached = decltype(Model->SkinCacheUsage)::ElementType;
+			TestTrue(Model->GetName() + TEXT(" stays out of the skin cache"),
+				Model->SkinCacheUsage.Num() > 0 && Model->SkinCacheUsage[0] == ECached::Disabled);
+			TestEqual(Model->GetName() + TEXT(" has no shapes"), Model->GetSkeletalMeshAsset()->GetMorphTargets().Num(), 0);
+		}
 
 		// Everyone who watches is on a bone that the game moves.
 		USkeletalMeshComponent* Around = const_cast<USkeletalMeshComponent*>(Stage->GetAround());

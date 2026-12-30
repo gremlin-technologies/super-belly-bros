@@ -23,6 +23,9 @@ owner can still change it.
 - **Softer lights,** because the old ones washed out the colors. That makes the wrestlers' colors deeper too.
 - **Breakfast watches the cookie.** Everyone who watches jumps after a hard hit and when someone
   falls out.
+- **An arena stays out of Unreal's skin cache,** and none of its models has a shape. A material moves the edge of the
+  ring instead. The wrestlers need that room, and either could stop the game (SUMO-106).
+
 ## 2026-12-30: The wrestlers are bent once for each picture (SUMO-106)
 
 ### Defaults
