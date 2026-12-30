@@ -15,6 +15,7 @@ press e; press slash; press e
 press space; press Return
 sleep 3.5
 for i in $(seq 8); do press space 0.6 0.9; press Return 0.6 0.9; done
+pgrep -f Binaries/Linux/Sumo > /dev/null && echo "still playing at the end" >> "out/$name.log"
 kill %1 2>/dev/null; pkill -KILL -f Binaries/Linux/Sumo; wait 2>/dev/null
 echo "== $name: $(grep -c . "out/$name.log") lines"
 grep -E 'Assertion|Sumo model SK_(Head|Body)|breadcrumb|Frame [0-9]' "out/$name.log" | cut -c1-200 | sort -u | head -14

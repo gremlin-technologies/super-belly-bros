@@ -10,6 +10,16 @@ jobs:
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        flags:
+          - ""
+          - "-dpcvars=r.MorphTarget.Mode=0"
+          - "-dpcvars=r.AntiAliasingMethod=1"
+          - "-dpcvars=r.AntiAliasingMethod=2"
+          - "-dpcvars=r.VertexDeformationOutputsVelocity=0,r.Velocity.EnableVertexDeformation=0"
+          - "-dpcvars=r.SkinCache.Mode=1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,6 +38,11 @@ jobs:
           tools/ci/blind/install.sh
           Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 &
           export DISPLAY=:9 SDL_VIDEODRIVER=x11; sleep 2
-          for i in 1 2 3 4 5 6; do tools/ci/blind/play.sh play$i; done
-          grep -n 'SDL\|swapchain' out/play1.log | cut -c1-200 | head
-          sed -n '/^0x/p' out/play*.log | cut -c1-100 | head -40
+          bad=0
+          for i in 1 2 3 4 5 6; do
+            tools/ci/blind/play.sh play$i ${{ matrix.flags }} > play.txt 2>&1
+            if grep -aq 'Assertion failed: Index == 1' out/play$i.log; then bad=$((bad + 1)); fi
+            grep -a 'Assertion' play.txt | head -1; tail -n 1 out/play$i.log | cut -c1-160
+          done
+          echo "== ${{ matrix.flags }}: $bad of 6 crashed"
+          grep -a 'device-profile\|CommandLine Device Profile' out/play1.log | cut -c1-200
