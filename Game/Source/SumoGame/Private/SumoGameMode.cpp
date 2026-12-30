@@ -69,6 +69,10 @@ void ASumoGameMode::StartPlay()
 		Words->LoadModels();
 	}
 	StartTuning();
+	if (Options.bScripted && !LinkedMatch)
+	{
+		LocalMatch.Restart(static_cast<uint32>(Options.Players));
+	}
 
 	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
 	{
@@ -151,10 +155,6 @@ void ASumoGameMode::StartControls()
 	if (!Options.HeldKeys.IsEmpty() || Options.bScripted || LinkedMatch)
 	{
 		Session.SkipJoining();
-	}
-	if (Options.bScripted && !LinkedMatch)
-	{
-		StartMatch();
 	}
 }
 
