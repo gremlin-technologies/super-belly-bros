@@ -40,6 +40,14 @@ FSumoLaunchOptions FSumoLaunchOptions::Parse(const TCHAR* CommandLine)
 		{
 			Options.bPlain = true;
 		}
+		else if (Words[Index] == TEXT("--arena"))
+		{
+			ESumoPlace Place = ESumoPlace::Hall;
+			if (SumoPlace::FromId(Value, Place))
+			{
+				Options.Arena = Place;
+			}
+		}
 		else if (Words[Index] == TEXT("--hold-keys"))
 		{
 			Value.ParseIntoArray(Options.HeldKeys, TEXT(","));

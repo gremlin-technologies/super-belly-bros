@@ -102,6 +102,7 @@ when their hashes differ.
 ### Taking a picture
 
 `./Sumo.sh --picture /full/path/picture.png` saves the screen after one second and quits.
+Add `--arena Cookie` for the glass of milk, whatever was picked while dressing.
 GitHub can't take pictures itself yet. `decisions.md` says why.
 
 This repo is public, so anyone signed in to GitHub can download a build while it's kept,

@@ -11,7 +11,7 @@ owner can still change it.
 - **The arena is the last line in everyone's list** while they dress. There's one for all, and whoever changed it
   last wins.
 - **The basic ring comes first,** and the game remembers what was picked.
-- **Automatic checks and linked copies play in the basic ring.**
+- **Automatic checks and linked copies play in the basic ring,** unless `--arena Cookie` says otherwise.
 
 ## 2026-12-30: Two arenas (SUMO-100, SUMO-101)
 
