@@ -14,13 +14,12 @@ jobs:
       fail-fast: false
       matrix:
         flags:
-          - ""
-          - "-dpcvars=r.MorphTarget.ForceUpdate=1"
-          - "-dpcvars=r.MorphTarget.ForceUpdate=1 "
-          - "-dpcvars=r.MorphTarget.Enable=0"
-          - "-dpcvars=r.EnableMorphTargets=0"
+          - "-onethread"
+          - "-onethread "
+          - "-dpcvars=r.RenderCommandPipe.SkeletalMesh=0"
+          - "-dpcvars=r.RenderCommandPipe.Mode=0"
+          - "-dpcvars=r.RenderCommandPipe.SkeletalMesh=0,r.RenderCommandPipe.Mode=0"
           - "-dpcvars=r.SkeletalMeshLODBias=1"
-          - "--plain"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,3 +45,4 @@ jobs:
             grep -a 'Assertion' play.txt | head -1; tail -n 1 out/play$i.log | cut -c1-160
           done
           echo "== ${{ matrix.flags }}: $bad of 12 crashed"
+          (strings -el game/Linux/Sumo/Binaries/Linux/Sumo; strings game/Linux/Sumo/Binaries/Linux/Sumo) | grep -iE 'RenderCommandPipe' | cut -c1-200 | sort -u | sed 's/^/## /' | head -40
