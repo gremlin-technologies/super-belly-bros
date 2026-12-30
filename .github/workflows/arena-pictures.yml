@@ -19,7 +19,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: super-belly-bros-linux
-          run-id: 52791659572
+          run-id: 52800769794
           github-token: ${{ github.token }}
           path: out
       - run: |
@@ -31,15 +31,15 @@ jobs:
           chmod +x out/Linux/Sumo.sh
           mode=${{ matrix.arena }}; SIZE=${{ matrix.size }}
           flags="-sm5 -AllowCPUDevices -windowed -ResX=${SIZE%x*} -ResY=${SIZE#*x} -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput"
-          flags="$flags --scripted --arena $mode"
+          flags="$flags --scripted --players 4 --arena $mode"
           [ -n "$SUMO_MORE" ] && flags="$flags $SUMO_MORE"
-          T=$(dirname $(find out/Linux -name default.json | head -1)); cp -r $T tuning; sed -i -E 's/("shrink_after": \{ "value": )15/\12/' tuning/default.json; grep shrink_after tuning/default.json; flags="$flags --tuning $PWD/tuning"
+          T=$(dirname $(find out/Linux -name default.json | head -1)); cp -r $T tuning; sed -i -E 's/("shrink_after": \{ "value": )15/\15/; s/("shrink_extra": \{ "value": )8/\10/; s/("perfects_needed": \{ "value": )3/\11/' tuning/default.json; grep shrink_after tuning/default.json; flags="$flags --tuning $PWD/tuning"
           timeout 420 out/Linux/Sumo.sh $flags > log.txt 2>&1 &
           for n in $(seq 90); do sleep 1; grep -q 'Engine is initialized' log.txt && break; done
           i=0; shot() { i=$((i+1)); import -window root p$(printf %02d $i).png; }
           press() { xdotool keydown $1; sleep ${2:-0.5}; xdotool keyup $1; sleep ${3:-1}; }
           if true; then
-            sleep 30; for n in $(seq 90); do sleep 1.2; shot; done
+            sleep 30; for n in $(seq 90); do sleep 2; shot; done
           else
             sleep 15; shot; press space; press Return; sleep 3; shot
             for n in 1 2 3; do press w; shot; done
@@ -51,4 +51,4 @@ jobs:
           grep -c . log.txt; grep -aiE 'Assertion|Error|Failed to compile|Default Material' log.txt | sort | uniq -c | head -20
           montage p??.png -tile 9x10 -geometry 256x144+1+1 all.png; convert all.png -quality 60 all.jpg; ls -la all.jpg
           echo PICTURE-START; base64 -w 200 all.jpg; echo PICTURE-END
-          for n in $(seq -w 15 3 75); do convert p$n.png -resize 960x -quality 62 b.jpg; echo PICTURE-START; base64 -w 200 b.jpg; echo PICTURE-END; done
+          for n in $(seq -w 12 3 90); do convert p$n.png -resize 960x -quality 62 b.jpg; echo PICTURE-START; base64 -w 200 b.jpg; echo PICTURE-END; done
