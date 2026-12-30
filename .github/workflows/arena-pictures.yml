@@ -33,7 +33,7 @@ jobs:
           flags="-sm5 -AllowCPUDevices -windowed -ResX=${SIZE%x*} -ResY=${SIZE#*x} -ForceRes -nosound -unattended -stdout -FullStdOutLogOutput"
           flags="$flags --scripted --arena $mode"
           [ -n "$SUMO_MORE" ] && flags="$flags $SUMO_MORE"
-          timeout 330 out/Linux/Sumo.sh $flags > log.txt 2>&1 &
+          timeout 420 out/Linux/Sumo.sh $flags > log.txt 2>&1 &
           for n in $(seq 90); do sleep 1; grep -q 'Engine is initialized' log.txt && break; done
           i=0; shot() { i=$((i+1)); import -window root p$(printf %02d $i).png; }
           press() { xdotool keydown $1; sleep ${2:-0.5}; xdotool keyup $1; sleep ${3:-1}; }
