@@ -4,16 +4,6 @@ Newest first. This file wins over anything older, including `spec.md`.
 **Settled** means the owner decided it. **Default** means the plan picked it and the
 owner can still change it.
 
-## 2026-12-30: No shape is ever quite zero (SUMO-106)
-
-### Defaults
-
-- **Every shape of a wrestler stays switched on, at 0.1% when it's not used.** Unreal 5.9 draws a model's
-  shapes from two copies, this frame's and the last one's. When a model without any shape gets its first one,
-  Unreal can read a copy that was never written, and it stops the game: `Assertion failed: Index == 1` in
-  `SkeletalRenderGPUSkin.cpp`. Heads did that when somebody attacked and puffed their cheeks.
-- **Try without it after an update of Unreal.** If the game no longer crashes, `LeastShape` can go.
-
 ## 2026-12-29: Inked screens (SUMO-87)
 
 ### Settled
