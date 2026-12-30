@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "SumoLook.h"
+#include "SumoPlace.h"
 
 struct FSumoCameraPose;
 struct FSumoPose;
@@ -16,14 +17,19 @@ public:
 	void Enter(int32 Device, int32 Seat);
 	// This device goes on with the wrestler of another one.
 	void TakeOver(int32 Device, int32 From);
-	// Down goes to the next line, and right to the next choice on it. True when the look changed.
+	// Down goes to the next line, and right to the next choice on it. True when the look changed. The
+	// last line is the arena, and that's the same one for everybody.
 	bool Move(int32 Device, int32 Right, int32 Down);
 	// A bit of everything.
 	void Shuffle(int32 Device);
 	void Save(int32 Device) const;
 
 	const FSumoLook& LookOf(int32 Device) const;
+	// ESumoPick::Count is the line of the arena.
 	ESumoPick LineOf(int32 Device) const;
+	ESumoPlace GetPlace() const { return Place; }
+	// The one from the last time the game ran.
+	void LoadPlace();
 
 	// How a look is written down, and back. Anything that isn't a look leaves it as it is.
 	static FString ToText(const FSumoLook& Look);
@@ -42,4 +48,5 @@ private:
 	};
 
 	TMap<int32, FPerson> People;
+	ESumoPlace Place = ESumoPlace::Hall;
 };

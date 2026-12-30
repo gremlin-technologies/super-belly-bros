@@ -65,7 +65,7 @@ FString ChoiceName(sumo::Session::Choice Choice)
 	case sumo::Session::Choice::kRestart:
 		return TEXT("Start the match over");
 	case sumo::Session::Choice::kDress:
-		return TEXT("Change wrestlers");
+		return TEXT("Change wrestlers or arena");
 	case sumo::Session::Choice::kTitle:
 		return TEXT("Back to the title");
 	case sumo::Session::Choice::kQuit:
@@ -116,6 +116,11 @@ void DescribeDressing(FSumoScreen& Screen, const sumo::Seats& Seats, const FSumo
 			Line.bSwatch = Pick == ESumoPick::Skin || Pick == ESumoPick::Hair;
 			Line.Swatch = Pick == ESumoPick::Skin ? Look.GetSkin() : Look.GetHair();
 		}
+		// One arena for everybody, so it reads the same in every list.
+		FSumoScreen::FLine& Arena = Column.Lines.AddDefaulted_GetRef();
+		Arena.Title = TEXT("Arena");
+		Arena.Choice = SumoPlace::NameOf(Wardrobe.GetPlace());
+		Arena.bChosen = Wardrobe.LineOf(Device) == ESumoPick::Count;
 		Column.Below = FString::Printf(TEXT("%s: ready\n%s: surprise me"), *FSumoScreen::ButtonName(Device),
 			*FSumoScreen::GuardName(Device));
 	}
@@ -162,7 +167,7 @@ void DescribeJoining(FSumoScreen& Screen, const sumo::Session& Session)
 		: FString::Printf(TEXT("Join: %sor the bottom button on a controller"), *Buttons);
 	if (Here > 0)
 	{
-		Screen.Hint += TEXT("\nChange your wrestler: Esc, Backspace or Menu");
+		Screen.Hint += TEXT("\nChange your wrestler or the arena: Esc, Backspace or Menu");
 	}
 }
 

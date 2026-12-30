@@ -60,6 +60,7 @@ void ASumoGameMode::StartPlay()
 	{
 		Arena->LoadStages();
 	}
+	Wardrobe.LoadPlace();
 	Dust = World->SpawnActor<ASumoDust>();
 	Speaker = World->SpawnActor<ASumoSpeaker>();
 	Words = World->SpawnActor<ASumoWords>();
@@ -68,6 +69,10 @@ void ASumoGameMode::StartPlay()
 		Words->LoadModels();
 	}
 	StartTuning();
+	if (Options.bScripted && !LinkedMatch)
+	{
+		LocalMatch.Restart(static_cast<uint32>(Options.Players));
+	}
 
 	for (int32 Player = 0; Player < static_cast<int32>(sumo::kMostPlayers); ++Player)
 	{
@@ -260,6 +265,15 @@ FSumoLook ASumoGameMode::GetLook(int32 Player) const
 		: Wardrobe.LookOf(Device);
 }
 
+ESumoPlace ASumoGameMode::GetPlace() const
+{
+	if (Options.Arena)
+	{
+		return *Options.Arena;
+	}
+	return LinkedMatch || Options.bScripted || !Options.HeldKeys.IsEmpty() ? ESumoPlace::Hall : Wardrobe.GetPlace();
+}
+
 void ASumoGameMode::Do(sumo::Session::Action Action)
 {
 	switch (Action)
@@ -321,7 +335,7 @@ void ASumoGameMode::StartMatch()
 {
 	// The rules first, because the countdown is one of them.
 	UseTuning();
-	LocalMatch.Restart(Session.GetSeats().Count());
+	LocalMatch.Restart(static_cast<uint32>(Options.bScripted ? Options.Players : static_cast<int32>(Session.GetSeats().Count())));
 	Show.Reset();
 	Acting.Reset();
 }
@@ -549,7 +563,7 @@ void ASumoGameMode::ShowArena(double Seconds)
 	const sumo::SimTuning Rules = GetRules();
 	const sumo::SimState& State = GetMatchState();
 	const sumo::Fixed WholeRing = sumo::RingRadius(State.players, Rules);
-	Arena->SetPlace(ESumoPlace::Hall);
+	Arena->SetPlace(GetPlace());
 	Arena->FitAround(WholeRing);
 	Arena->ShowRing(sumo::RingNow(State, Rules), GetWorld()->GetTimeSeconds());
 	Arena->ShowBench(State.players > 2 && !Session.IsDressing(), WholeRing);

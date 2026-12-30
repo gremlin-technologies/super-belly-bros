@@ -8,6 +8,8 @@
 namespace
 {
 const TCHAR* const SavedLooks = TEXT("SumoLooks");
+const TCHAR* const SavedArena = TEXT("SumoArena");
+const TCHAR* const SavedPlace = TEXT("Place");
 // In centimeters.
 constexpr double Apart = 200.0;
 constexpr double CameraAway = 900.0;
@@ -54,8 +56,13 @@ bool FSumoWardrobe::Move(int32 Device, int32 Right, int32 Down)
 	{
 		return false;
 	}
-	constexpr int32 Lines = FSumoLook::PickCount;
+	constexpr int32 Lines = FSumoLook::PickCount + 1;
 	Person->Line = static_cast<ESumoPick>(((static_cast<int32>(Person->Line) + Down) % Lines + Lines) % Lines);
+	if (Person->Line == ESumoPick::Count)
+	{
+		Place = SumoPlace::Next(Place, Right);
+		return false;
+	}
 	if (Right != 0)
 	{
 		Person->Look.Change(Person->Line, Right);
@@ -81,7 +88,17 @@ void FSumoWardrobe::Save(int32 Device) const
 	if (GConfig && People.Contains(Device))
 	{
 		GConfig->SetString(SavedLooks, *KeyOf(Device), *ToText(LookOf(Device)), GGameUserSettingsIni);
+		GConfig->SetString(SavedArena, SavedPlace, *SumoPlace::IdOf(Place), GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+void FSumoWardrobe::LoadPlace()
+{
+	FString Saved;
+	if (GConfig && GConfig->GetString(SavedArena, SavedPlace, Saved, GGameUserSettingsIni))
+	{
+		SumoPlace::FromId(Saved, Place);
 	}
 }
 

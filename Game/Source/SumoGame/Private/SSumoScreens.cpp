@@ -406,9 +406,10 @@ TSharedRef<SWidget> SSumoScreens::MakeColumn(int32 Seat)
 		[
 			MakeLine(26, [Column]() { return Column().Name; }, EStyle::Edged, [Column]() { return Column().Color; })
 		];
-	for (int32 Index = 0; Index < FSumoLook::PickCount; ++Index)
+	// What a wrestler looks like, and the arena under it.
+	for (int32 Index = 0; Index < FSumoLook::PickCount + 1; ++Index)
 	{
-		Items->AddSlot().AutoHeight().Padding(0.0f, 3.0f)[MakePick(Seat, Index)];
+		Items->AddSlot().AutoHeight().Padding(0.0f, 1.5f)[MakePick(Seat, Index)];
 	}
 	Items->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 4.0f, 0.0f, 0.0f)
 	[

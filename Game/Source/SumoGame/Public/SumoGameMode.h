@@ -75,6 +75,7 @@ private:
 	FSumoCameraPose ShowPlaying(double Seconds, double Aspect);
 	FSumoCameraPose ShowDressing(double Seconds, double Aspect);
 	FSumoLook GetLook(int32 Player) const;
+	ESumoPlace GetPlace() const;
 	void ShowArena(double Seconds);
 	void ReportHashes();
 	void TakePicture();

@@ -263,7 +263,8 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 	Session.PressBelly(FSumoControls::LeftKeys, State);
 	Wardrobe.Enter(FSumoControls::LeftKeys, 0);
 	Screen = Look(TEXT("One dresses"), Session, State);
-	TestTrue(TEXT("P1 has a list"), Screen.Columns[0].bShow && Screen.Columns[0].Lines.Num() == FSumoLook::PickCount);
+	TestTrue(TEXT("P1 has a list, with the arena at the end"), Screen.Columns[0].bShow &&
+		Screen.Columns[0].Lines.Num() == FSumoLook::PickCount + 1 && Screen.Columns[0].Lines.Last().Title == TEXT("Arena"));
 	TestTrue(TEXT("Its first line is chosen"), Screen.Columns[0].Lines[0].bChosen && !Screen.Columns[0].Lines[1].bChosen);
 	TestTrue(TEXT("The next one can join"), Screen.Columns[1].Below.Contains(TEXT("Right Ctrl")) &&
 		!Screen.Columns[1].Below.Contains(TEXT("Space")) && !Screen.Columns[2].bShow);
@@ -296,7 +297,15 @@ bool FSumoScreensTest::RunTest(const FString& Parameters)
 		Wardrobe.Move(FSumoControls::RightKeys, 0, 1);
 		Wardrobe.Move(FSumoControls::FirstController, 0, 1);
 	}
-	TestTrue(FString::Printf(TEXT("The lists are %.0f by %.0f"), Most.X, Most.Y), Most.X < 409.0f && Most.Y < 385.0f);
+	for (int32 Place = 0; Place < static_cast<int32>(ESumoPlace::Count); ++Place)
+	{
+		Screen = Look(TEXT("Picking the arena"), Session, State);
+		Most = FVector2f::Max(Most, Widget->MeasureColumns());
+		TestTrue(TEXT("Everyone sees the same one"), Screen.Columns[1].Lines.Last().bChosen && !Screen.Columns[3].Lines.Last().bChosen &&
+			Screen.Columns[1].Lines.Last().Choice == Screen.Columns[3].Lines.Last().Choice);
+		Wardrobe.Move(FSumoControls::RightKeys, 1, 0);
+	}
+	TestTrue(FString::Printf(TEXT("The lists are %.0f by %.0f"), Most.X, Most.Y), Most.X < 409.0f && Most.Y < 405.0f);
 	TestTrue(TEXT("P1 is ready and P2 isn't"), Screen.Columns[0].Name.Contains(TEXT("Ready!")) && Screen.Columns[0].Lines.IsEmpty() &&
 		!Screen.Columns[1].Lines.IsEmpty());
 	for (const int32 Device : {FSumoControls::RightKeys, FSumoControls::FirstController, FSumoControls::FirstController + 1})
@@ -468,6 +477,10 @@ bool FSumoLaunchOptionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Address"), Join.JoinAddress, FString(TEXT("10.0.0.2:9000")));
 	TestEqual(TEXT("Tuning"), FSumoLaunchOptions::Parse(TEXT("--tuning /tmp/feel")).TuningFolder,
 		FString(TEXT("/tmp/feel")));
+	TestTrue(TEXT("Four wrestlers"), FSumoLaunchOptions::Parse(TEXT("Sumo --scripted --players 4")).Players == 4 && None.Players == 2 &&
+		FSumoLaunchOptions::Parse(TEXT("Sumo --players 9")).Players == 4);
+	TestTrue(TEXT("An arena"), FSumoLaunchOptions::Parse(TEXT("Sumo --arena Cookie")).Arena.Get(ESumoPlace::Count) == ESumoPlace::Cookie && !None.Arena &&
+		!FSumoLaunchOptions::Parse(TEXT("Sumo --arena Moon")).Arena);
 	TestTrue(TEXT("Plain"), FSumoLaunchOptions::Parse(TEXT("Sumo --plain")).bPlain && !None.bPlain);
 	TestEqual(TEXT("Picture"), FSumoLaunchOptions::Parse(TEXT("--picture /tmp/a.png")).PictureFile,
 		FString(TEXT("/tmp/a.png")));
